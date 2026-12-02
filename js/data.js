@@ -208,7 +208,7 @@
   Sync.createFamily = async (name) => { const { data, error } = await Sync.client.rpc("hub_create_family", { fam_name: name }); if (error) throw error; Sync.family = data; Store.meta.syncedOnce = Date.now(); await Sync.push(true); await Sync.start(); return data; };
   /* A joining device must not upload its own starter samples, or they'd reappear on every device
      after someone cleared them. Drop local-only sample records; the family copy comes down in pull(). */
-  const dropLocalSamples = () => { [...Store.dirty].forEach((id) => { const r = Store.recs[id]; if (r && r.demo) { delete Store.recs[id]; Store.dirty.delete(id); } }); Store.save(); };
+  const dropLocalSamples = () => { [...Store.dirty].forEach((id) => { const r = Store.recs[id]; if (r && r.demo && !r.deleted) { delete Store.recs[id]; Store.dirty.delete(id); } }); Store.save(); };
   Sync.join = async (code) => { const { data, error } = await Sync.client.rpc("hub_join_family", { code }); if (error) throw error; Sync.family = data; Store.meta.seeded = Date.now(); dropLocalSamples(); await Sync.start(); return data; };
   Sync.invite = async () => { const { data, error } = await Sync.client.rpc("hub_invite_code"); if (error) throw error; return data; };
   Sync.pull = async (full) => {
