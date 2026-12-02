@@ -47,13 +47,18 @@
   const SEC = [["today", "Today", "☀️"], ["weekly", "This week", "📅"], ["monthly", "This month", "🗓️"], ["asneeded", "As needed", "🔁"]];
   const whoName = (id) => (H.member(id) || {}).name || "";
   const ago = (t) => { const d = new Date(t); return U.sameDay(d, U.today()) ? `today ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : U.relDay(d).toLowerCase(); };
+  const CADL = { 2: "Every few days", 7: "Weekly", 14: "Every 2 weeks", 30: "Monthly", 90: "Every 3 months" };
+  const cadLabel = (n) => (n ? CADL[n] || `Every ${n} days` : "Whenever");
+  /* days until due (negative = late); null when there is no cadence */
+  const dueIn = (c) => { if (!c.every) return null; const last = L.lastDone(c); if (!last) return 0; return c.every - U.daysBetween(new Date(last.at), U.today()); };
+  H.choreDueIn = dueIn; H.choreCadence = cadLabel;
   /* A chore row: big check / Done button on the left-most tap area, name opens edit */
   const row = (c, kind, today) => {
     const m = H.member(c.who), last = L.lastDone(c);
     const done = kind === "asneeded" ? (last && U.sameDay(new Date(last.at), today) ? last : null) : L.doneRec(c, today);
     let sub = "";
-    if (done) sub = `✓ ${U.esc(whoName(done.by))} · ${ago(done.at)}`;
-    else if (kind === "asneeded") sub = last ? `Last: ${U.esc(whoName(last.by))} · ${ago(last.at)}` : "Not done yet";
+    if (done) sub = `${kind === "asneeded" && c.every ? cadLabel(c.every) + " · " : ""}✓ ${U.esc(whoName(done.by))} · ${ago(done.at)}`;
+    else if (kind === "asneeded") { const cad = cadLabel(c.every), d = dueIn(c); sub = [cad, last ? `Last: ${U.esc(whoName(last.by))} · ${ago(last.at)}` : "Not done yet", d !== null && d <= 0 ? `<b class="cdue">Due${d < 0 ? ` · ${-d}d late` : " now"}</b>` : d !== null && d <= 2 ? `due in ${d}d` : ""].filter(Boolean).join(" · "); }
     else if (kind === "weekly") sub = L.anyDay(c) ? "Any day this week" : `Due ${U.relDay(L.dueDate(c, today)).toLowerCase()}`;
     else if (kind === "monthly") { const due = L.dueDate(c, today); sub = due < today ? "Overdue" : `Due ${U.relDay(due).toLowerCase()}`; }
     else sub = c.days && c.days.length ? c.days.map((x) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][x]).join(" · ") : "Every day";
@@ -70,7 +75,8 @@
     let list = kind === "today" ? all.filter((c) => c.freq === "daily" && L.isDueOn(c, today))
       : all.filter((c) => c.freq === kind);
     const isDone = (c) => (kind === "asneeded" ? false : !!L.doneRec(c, today));
-    return list.sort((a, b) => isDone(a) - isDone(b) || (a.order ?? 99) - (b.order ?? 99) || a.title.localeCompare(b.title));
+    const due = (c) => (kind === "asneeded" ? (dueIn(c) ?? 999) : 0);
+    return list.sort((a, b) => isDone(a) - isDone(b) || due(a) - due(b) || (a.order ?? 99) - (b.order ?? 99) || a.title.localeCompare(b.title));
   };
   const sameName = () => { const seen = {}; Store.all("chore", (c) => !c.paused).forEach((c) => { const k = c.title.trim().toLowerCase(); seen[k] = (seen[k] || 0) + 1; }); return Object.entries(seen).filter(([, n]) => n > 1).map(([k]) => k); };
 
@@ -195,6 +201,7 @@
         <div class="field"><span class="lbl">How often</span>${ui.textPicker("freq", c.freq || "daily", Object.entries(L.FREQ))}</div>
         <div class="field days" ${["daily", "weekly"].includes(c.freq || "daily") ? "" : "hidden"}><span class="lbl">On these days <span class="faint">(leave empty: daily = every day · weekly = any day that week)</span></span>
           <div class="pick text" data-pick="days" data-multi="1"><input type="hidden" name="days" value="${(c.days || []).join(",")}">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, i) => `<button type="button" class="${(c.days || []).includes(i) ? "on" : ""}" data-v="${i}">${d}</button>`).join("")}</div></div>
+        <div class="field cad" ${c.freq === "asneeded" ? "" : "hidden"}><span class="lbl">About how often? <span class="faint">(shows a gentle “due” nudge, never a deadline)</span></span>${ui.textPicker("every", c.every ? String(c.every) : "", [["", "Whenever"], ["2", "Every few days"], ["7", "Weekly"], ["14", "Every 2 weeks"], ["30", "Monthly"], ["90", "Every 3 months"]])}</div>
         <div class="field dom" ${c.freq === "monthly" ? "" : "hidden"}><label>Day of the month</label><input class="input" type="number" name="dom" min="1" max="31" value="${c.dom || 1}"></div>
         <div class="row2"><div class="field"><label>Stars earned (kids)</label><input class="input" type="number" name="stars" min="0" max="10" value="${c.stars ?? 0}"></div>
           <div class="field"><label style="display:flex;align-items:center;gap:10px;margin-top:30px"><input type="checkbox" class="check" name="kid" ${c.kid ? "checked" : ""}> Show on kid board</label></div></div>
@@ -204,11 +211,11 @@
       foot: `${!isNew ? `<button class="btn danger" data-del>${I.trash} Delete</button>` : ""}<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>${isNew ? "Add chore" : "Save"}</button></div>`,
       onMount: (el, s) => {
         const f = el.querySelector("#cf");
-        f.addEventListener("change", (e) => { if (e.target.name === "freq") { el.querySelector(".days").hidden = !["daily", "weekly"].includes(e.target.value); el.querySelector(".dom").hidden = e.target.value !== "monthly"; } if (e.target.name === "who" && e.target.value && (H.member(e.target.value) || {}).kid) { f.kid.checked = true; if (!+f.stars.value) f.stars.value = 1; } });
+        f.addEventListener("change", (e) => { if (e.target.name === "freq") { el.querySelector(".days").hidden = !["daily", "weekly"].includes(e.target.value); el.querySelector(".dom").hidden = e.target.value !== "monthly"; el.querySelector(".cad").hidden = e.target.value !== "asneeded"; } if (e.target.name === "who" && e.target.value && (H.member(e.target.value) || {}).kid) { f.kid.checked = true; if (!+f.stars.value) f.stars.value = 1; } });
         el.querySelector("[data-save]").onclick = () => {
           if (!f.reportValidity()) return;
           const d = ui.formData(f);
-          Store.put("chore", Object.assign({}, c, { title: d.title, emoji: d.emoji, who: d.who || "family", freq: d.freq, days: d.days ? d.days.split(",").map(Number) : [], dom: +d.dom || 1, stars: +d.stars || 0, kid: !!f.kid.checked, notes: d.notes, paused: f.paused ? f.paused.checked : false, demo: false, order: c.order ?? Store.all("chore").length }));
+          Store.put("chore", Object.assign({}, c, { title: d.title, emoji: d.emoji, who: d.who || "family", freq: d.freq, days: d.days ? d.days.split(",").map(Number) : [], dom: +d.dom || 1, every: d.freq === "asneeded" ? (+d.every || 0) : 0, stars: +d.stars || 0, kid: !!f.kid.checked, notes: d.notes, paused: f.paused ? f.paused.checked : false, demo: false, order: c.order ?? Store.all("chore").length }));
           s.close(); ui.toast(isNew ? "Chore added" : "Chore saved");
         };
         const del = el.querySelector("[data-del]");

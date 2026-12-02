@@ -150,7 +150,8 @@
         ${chores.length > 8 ? `<a class="link" href="#chores">See all ${chores.length} ›</a>` : ""}
         ${(() => { const an = Store.all("chore", (c) => !c.paused && c.freq === "asneeded"); if (!an.length) return "";
           return `<div class="eyebrow" style="margin:16px 0 6px">🔁 As needed</div><div class="an-chips">${an.map((c) => { const last = L.lastDone(c), today2 = last && U.sameDay(new Date(last.at), U.today());
-            return `<button class="an-chip ${today2 ? "on" : ""}" data-act="logChore" data-id="${c.id}" title="${last ? "Last done " + U.relDay(new Date(last.at)).toLowerCase() : "Not done yet"}">${today2 ? "✓ " : ""}${c.emoji || "🔁"} ${U.esc(c.title)}</button>`; }).join("")}</div>`; })()}
+            const dn = H.choreDueIn ? H.choreDueIn(c) : null, cad = H.choreCadence && c.every ? H.choreCadence(c.every) : "";
+            return `<button class="an-chip ${today2 ? "on" : dn !== null && dn <= 0 ? "due" : ""}" data-act="logChore" data-id="${c.id}" title="${last ? "Last done " + U.relDay(new Date(last.at)).toLowerCase() : "Not done yet"}">${today2 ? "✓ " : ""}${c.emoji || "🔁"} ${U.esc(c.title)}${cad ? `<span class="an-cad">${cad}${!today2 && dn !== null && dn <= 0 ? " · due" : ""}</span>` : ""}</button>`; }).join("")}</div>`; })()}
       </section>
 
       <section class="card col-5 cheer">
