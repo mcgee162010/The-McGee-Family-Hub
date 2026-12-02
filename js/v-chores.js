@@ -1,0 +1,169 @@
+/* ==========================================================================
+   CHORES — family board, Levi’s kid board, rewards, completion tracking
+   ========================================================================== */
+(function () {
+  "use strict";
+  const H = window.H, U = H.U, Store = H.Store, L = H.L, ui = H.ui, I = H.icon;
+  const st = { tab: "today" };
+  const KID_CHEERS = ["Awesome job! 🌟", "You’re a superstar! ⭐", "Way to go, Levi! 🎉", "High five! ✋", "So proud of you! 💛", "Teamwork! 🙌"];
+
+  /* Toggle a chore for the current period. Records who + when. */
+  H.toggleChore = async (choreId, { by } = {}) => {
+    const c = Store.get(choreId); if (!c) return;
+    const today = U.today(), existing = L.doneRec(c, today);
+    if (existing) { const snap = Store.del(existing.id); ui.toast(`Unchecked “${c.title}”`, { undo: () => Store.restore(snap) }); return; }
+    let who = by || (c.who !== "family" ? c.who : null);
+    if (!who) { const me = H.me(); who = me !== "family" ? me : await H.pickMe(); if (!who) return; }
+    const per = L.period(c, today) || "x" + Date.now();
+    Store.put("done", { id: `done_${c.id}_${per}`, chore: c.id, period: per, by: who, at: Date.now(), stars: c.stars || (c.kid ? 1 : 0) });
+    const all = L.todayChores(today), left = all.filter((x) => !L.doneRec(x, today)).length;
+    if (c.kid) { const mine = L.choresFor(c.who).filter((x) => x.freq === "daily" && L.isDueOn(x, today)); if (mine.length && mine.every((x) => L.doneRec(x, today))) ui.celebrate("All done for today, Levi!", "🏆", `+${c.stars || 1} ⭐  You earned every star today.`); else { ui.confetti(30); ui.toast(KID_CHEERS[Math.floor(Math.random() * KID_CHEERS.length)]); } }
+    else if (!left && all.length) ui.celebrate("Every chore is done today!", "🎉", "Look what we accomplished together.");
+    else ui.toast(`${(H.member(who) || {}).name || "Someone"} finished “${c.title}”`);
+  };
+  H.act("toggleChore", (el, e) => { e.preventDefault(); H.toggleChore(el.dataset.id); });
+
+  H.choreRow = (c, d = U.today()) => {
+    const done = L.doneRec(c, d), m = H.member(c.who);
+    return `<div class="item ${done ? "done" : ""}">
+      <input type="checkbox" class="check" ${done ? "checked" : ""} data-act="toggleChore" data-id="${c.id}" style="--c:${U.esc(m ? m.color : "#3E5E4A")}" aria-label="${U.esc(c.title)}">
+      <div class="grow"><div class="title">${c.emoji || ""} ${U.esc(c.title)}</div>
+        <div class="small muted">${done ? `✓ ${U.esc((H.member(done.by) || {}).name || "")} · ${new Date(done.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : `${L.FREQ[c.freq]}${c.freq === "weekly" && c.days && c.days.length ? " · " + c.days.map((x) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][x]).join(", ") : ""}`}</div></div>
+      ${ui.avatar(m, 32)}</div>`;
+  };
+
+  H.view("chores", (arg) => {
+    if (arg === "levi") st.tab = "levi";
+    const today = U.today(), wk = L.weekStats(today);
+    const tabs = [["today", "Today"], ["board", "By person"], ["all", "All chores"], ["levi", "⭐ Levi’s board"], ["history", "History"]];
+    return `
+      <div class="page-head"><div><div class="eyebrow">Chores &amp; Responsibilities</div><h1 class="display">Teamwork makes the dream work</h1></div>
+        <div class="actions"><button class="btn primary" data-act="newChore">${I.plus} New chore</button></div></div>
+      <div class="grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:var(--gap)" id="chore-stats">
+        <div class="card"><div class="eyebrow">This week</div><div style="display:flex;align-items:center;gap:14px;margin-top:10px"><div class="ring" style="--p:${wk.pct};--s:64px"><span class="num" style="font-size:15px">${wk.pct}%</span></div><div class="small muted">${wk.done} of ${wk.expected} due chores done</div></div></div>
+        ${H.members().filter((m) => !m.baby).map((m) => `<div class="card" style="display:flex;align-items:center;gap:12px">${ui.avatar(m, 48)}<div><div class="h3">${U.esc(m.name)}</div><div class="small muted"><b class="num" style="color:var(--ink)">${wk.byPerson[m.id] || 0}</b> done this week${m.kid ? ` · ⭐ ${L.stars(m.id).balance}` : ""}</div></div></div>`).join("")}
+      </div>
+      <div class="seg" style="margin-bottom:18px">${tabs.map(([k, l]) => `<button class="${st.tab === k ? "on" : ""}" data-act="choreTab" data-t="${k}">${l}</button>`).join("")}</div>
+      ${st.tab === "today" ? todayTab(today) : st.tab === "board" ? boardTab(today) : st.tab === "all" ? allTab() : st.tab === "levi" ? H.kidBoard() : historyTab()}`;
+  });
+  H.act("choreTab", (el) => { st.tab = el.dataset.t; H.go(st.tab === "levi" ? "chores/levi" : "chores"); H.render(); });
+
+  const todayTab = (today) => {
+    const list = L.todayChores(today), left = list.filter((c) => !L.doneRec(c, today)), done = list.filter((c) => L.doneRec(c, today));
+    return `<div class="grid" style="grid-template-columns:1fr 1fr;align-items:start">
+      <div class="card"><div class="card-head"><div class="h2">To do</div><span class="chip">${left.length}</span></div><div class="list">${left.length ? left.map((c) => H.choreRow(c, today)).join("") : `<div class="empty"><div class="art">🎉</div>Everything’s done. Nice work, team!</div>`}</div></div>
+      <div class="card"><div class="card-head"><div class="h2">Done</div><span class="chip" style="background:var(--sage-pale);color:var(--forest)">${done.length}</span></div><div class="list">${done.length ? done.map((c) => H.choreRow(c, today)).join("") : `<div class="empty"><div class="art">🌱</div>Let’s make today count!</div>`}</div></div>
+    </div>`;
+  };
+  const boardTab = (today) => `<div class="board">${[...H.members().filter((m) => !m.baby), H.member("family")].map((m) => {
+    const list = L.todayChores(today).filter((c) => c.who === m.id), d = list.filter((c) => L.doneRec(c, today)).length;
+    return `<div class="col-card" style="--c:${U.esc(m.color)}"><div class="col-top">${ui.avatar(m, 48)}<div class="grow"><div class="h2">${U.esc(m.id === "family" ? "Everyone" : m.name)}</div><div class="small muted">${d} of ${list.length} today</div></div></div>
+      <div class="col-list">${list.length ? list.map((c) => { const done = L.doneRec(c, today); return `<div class="chore ${done ? "done" : ""}"><input type="checkbox" class="check" style="--c:${U.esc(m.color)}" ${done ? "checked" : ""} data-act="toggleChore" data-id="${c.id}" aria-label="${U.esc(c.title)}"><div class="grow"><div class="title">${c.emoji || ""} ${U.esc(c.title)}</div><div class="by">${done ? `✓ ${U.esc((H.member(done.by) || {}).name)} at ${new Date(done.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : L.FREQ[c.freq]}</div></div><button class="btn sm icon ghost edit" data-act="editChore" data-id="${c.id}" aria-label="Edit">${I.edit}</button></div>`; }).join("") : `<div class="empty" style="padding:20px">Free day 🌿</div>`}</div></div>`;
+  }).join("")}</div>`;
+  const allTab = () => {
+    const groups = Object.entries(L.FREQ);
+    return `<div class="grid" style="grid-template-columns:1fr 1fr;align-items:start">${groups.map(([f, label]) => {
+      const list = Store.all("chore", (c) => c.freq === f).sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+      return `<div class="card"><div class="card-head"><div class="h2">${label}</div><span class="chip">${list.length}</span></div><div class="list">${list.length ? list.map((c) => { const last = L.lastDone(c), m = H.member(c.who), due = L.dueDate(c); return `<div class="item tap" data-act="editChore" data-id="${c.id}">
+        <span style="font-size:24px;width:32px;text-align:center">${c.emoji || "✅"}</span>
+        <div class="grow"><div class="title">${U.esc(c.title)} ${ui.demo(c)} ${c.paused ? '<span class="chip">Paused</span>' : ""}</div><div class="small muted">${due ? "Due " + U.relDay(due).toLowerCase() + " · " : ""}${last ? `Last done by ${U.esc((H.member(last.by) || {}).name || "")} ${U.relDay(new Date(last.at)).toLowerCase()}` : "Not done yet"}${c.stars ? ` · ${c.stars}⭐` : ""}</div></div>
+        ${ui.avatar(m, 32)}${f === "asneeded" ? `<button class="btn sm soft" data-act="toggleChore" data-id="${c.id}" onclick="event.stopPropagation()">Done</button>` : ""}</div>`; }).join("") : `<div class="empty">None yet.</div>`}</div></div>`;
+    }).join("")}</div>`;
+  };
+  const historyTab = () => {
+    const recs = Store.all("done").sort((a, b) => b.at - a.at).slice(0, 80);
+    if (!recs.length) return `<div class="card empty"><div class="art">📜</div>Completed chores will show up here.</div>`;
+    let lastDay = "";
+    return `<div class="card"><div class="list">${recs.map((r) => { const c = Store.get(r.chore) || Store.recs[r.chore] || { title: "Removed chore" }, d = new Date(r.at), day = U.relDay(d);
+      const head = day !== lastDay ? `<div class="eyebrow" style="margin:14px 0 4px">${day}</div>` : ""; lastDay = day;
+      return `${head}<div class="item">${ui.avatar(r.by, 36)}<div class="grow"><div class="title">${c.emoji || ""} ${U.esc(c.title)}</div><div class="small muted">${U.esc((H.member(r.by) || {}).name || "")} · ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${r.stars ? ` · +${r.stars}⭐` : ""}</div></div><button class="btn sm ghost" data-act="undoDone" data-id="${r.id}">Undo</button></div>`; }).join("")}</div></div>`;
+  };
+  H.act("undoDone", (el) => ui.softDelete(el.dataset.id, "Completion removed"));
+
+  /* ---------- Levi’s board ---------- */
+  H.kidBoard = (kidId = "levi") => {
+    const kid = H.member(kidId); if (!kid) return "";
+    const today = U.today();
+    const daily = L.choresFor(kidId).filter((c) => c.freq === "daily" && L.isDueOn(c, today));
+    const weekly = L.choresFor(kidId).filter((c) => c.freq === "weekly");
+    const dd = daily.filter((c) => L.doneRec(c, today)).length;
+    const st2 = L.stars(kidId), rewards = Store.all("reward", (r) => r.who === kidId).sort((a, b) => a.cost - b.cost);
+    const nextR = rewards.find((r) => r.cost > st2.balance);
+    const side = L.sideNow();
+    const card = (c) => { const done = L.doneRec(c, today); return `<button class="kcard ${done ? "done" : ""}" data-act="toggleChore" data-id="${c.id}" aria-pressed="${!!done}">
+      <span class="ke">${c.emoji || "⭐"}</span><span class="kt">${U.esc(c.title)}</span><span class="kbox">${done ? "✓" : ""}</span><span class="tiny" style="font-weight:800;color:#B07A12">${"⭐".repeat(c.stars || 1)}</span></button>`; };
+    return `<div class="kid">
+      <div class="kid-head">${ui.avatar(kid, 84)}<div><div class="hey">Hi ${U.esc(kid.name)}! 👋</div><div style="font:600 17px var(--round);color:#7A5A22">${side === "dad" ? "You’re at Dad’s this week. Your stars are waiting here for you! 💛" : dd === daily.length && daily.length ? "You did everything today. Amazing! 🏆" : "Let’s earn some stars today!"}</div></div>
+        <div class="kid-stars">⭐ <span class="num">${st2.balance}</span></div></div>
+      <div class="kid-prog"><span style="font:800 18px var(--round);color:#7A5A22">Today</span><div class="bar"><i style="width:${daily.length ? (dd / daily.length) * 100 : 0}%"></i></div><span style="font:800 18px var(--round);color:#7A5A22" class="num">${dd}/${daily.length}</span></div>
+      <div class="kid-grid">${daily.map(card).join("") || `<div class="empty">No chores today. Go play! 🎈</div>`}</div>
+      ${weekly.length ? `<div style="font:800 22px var(--round);color:#5A3E12;margin:26px 0 12px">This week</div><div class="kid-grid">${weekly.map(card).join("")}</div>` : ""}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:26px">
+        <div><div style="font:800 22px var(--round);color:#5A3E12;margin-bottom:12px">🎁 Rewards</div>
+          ${rewards.map((r) => `<div class="reward" style="margin-bottom:10px"><span style="font-size:34px">${r.emoji}</span><div class="grow" style="flex:1"><div style="font:800 17px var(--round);color:#3F2E14">${U.esc(r.title)}</div><div class="bar" style="height:8px;margin-top:6px"><i style="width:${Math.min(100, (st2.balance / r.cost) * 100)}%;background:linear-gradient(90deg,#F2C14E,#E58E3A)"></i></div></div>
+            <button class="btn sm ${st2.balance >= r.cost ? "primary" : ""}" ${st2.balance >= r.cost ? "" : "disabled"} data-act="redeem" data-id="${r.id}">${r.cost} ⭐</button></div>`).join("") || `<div class="reward">Ask Mom or Dad to add a reward!</div>`}
+          <button class="btn sm ghost" data-act="newReward" data-who="${kidId}" style="margin-top:4px">${I.plus} Add reward</button></div>
+        <div><div style="font:800 22px var(--round);color:#5A3E12;margin-bottom:12px">🏅 Milestones</div>
+          ${[10, 25, 50, 100, 250].map((n) => `<div class="reward" style="margin-bottom:10px;${st2.earned >= n ? "" : "opacity:.45"}"><span style="font-size:30px">${st2.earned >= n ? "🏅" : "🔒"}</span><div style="font:800 17px var(--round);color:#3F2E14">${n} stars earned</div><span style="margin-left:auto;font-weight:800;color:#B07A12">${st2.earned >= n ? "Unlocked!" : `${n - st2.earned} to go`}</span></div>`).join("")}
+          ${nextR ? `<p style="font:700 15px var(--round);color:#7A5A22">Only ${nextR.cost - st2.balance} more ⭐ until “${U.esc(nextR.title)}”!</p>` : ""}</div>
+      </div></div>`;
+  };
+  H.act("redeem", async (el) => {
+    const r = Store.get(el.dataset.id), bal = L.stars(r.who).balance;
+    if (bal < r.cost) return;
+    if (!(await ui.confirm(`Use ${r.cost} ⭐ for “${r.title}”?`, { ok: "Yes, let’s do it!", danger: false, detail: "A grown-up should say OK first." }))) return;
+    Store.put("redeem", { who: r.who, reward: r.id, title: r.title, cost: r.cost, at: Date.now() });
+    ui.celebrate(`${r.title}!`, r.emoji, "Reward unlocked. Enjoy!");
+  });
+  H.act("newReward", (el) => rewardForm({ who: el.dataset.who }));
+  const rewardForm = (r) => {
+    ui.sheet({
+      title: r.id ? "Edit reward" : "New reward",
+      body: `<form id="rf"><div class="field"><label>Reward</label><input class="input" name="title" required value="${U.esc(r.title || "")}" placeholder="Pick dessert, park trip…"></div>
+        <div class="row2"><div class="field"><label>Stars needed</label><input class="input" name="cost" type="number" min="1" value="${r.cost || 10}"></div><div class="field"><label>Icon</label>${ui.emojiPicker("emoji", r.emoji || "🎁", ["🎁", "🍦", "🎬", "🎮", "📱", "🏞️", "🍕", "🧸", "🎨", "⚽"])}</div></div></form>`,
+      foot: `${r.id ? `<button class="btn danger" data-del>${I.trash}</button>` : ""}<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Save</button></div>`,
+      onMount: (el, s) => {
+        const f = el.querySelector("#rf");
+        el.querySelector("[data-save]").onclick = () => { if (!f.reportValidity()) return; const d = ui.formData(f); Store.put("reward", Object.assign({}, r, { title: d.title, cost: Math.max(1, +d.cost || 1), emoji: d.emoji, demo: false })); s.close(); };
+        const del = el.querySelector("[data-del]"); if (del) del.onclick = () => { s.close(); ui.softDelete(r.id, "Reward removed"); };
+      },
+    });
+  };
+
+  /* ---------- Chore form ---------- */
+  const EMO = ["🧹", "🧽", "🍽️", "🧺", "🛏️", "🗑️", "🚿", "🪥", "🎒", "🐕", "📚", "🧸", "🌱", "🚗", "🛒", "🍼", "🧊", "🌬️", "📝", "⭐"];
+  H.choreForm = (c = {}) => {
+    const isNew = !c.id;
+    ui.sheet({
+      title: isNew ? "New chore" : "Edit chore", eyebrow: c.demo ? "Sample chore" : "",
+      body: `<form id="cf">
+        <div class="field"><label>Chore</label><input class="input" name="title" required value="${U.esc(c.title || "")}" placeholder="Water the plants"></div>
+        <div class="field"><span class="lbl">Icon</span>${ui.emojiPicker("emoji", c.emoji || "🧹", EMO)}</div>
+        <div class="field"><span class="lbl">Who</span>${ui.whoPicker("who", c.who || "family")}</div>
+        <div class="field"><span class="lbl">How often</span>${ui.textPicker("freq", c.freq || "daily", Object.entries(L.FREQ))}</div>
+        <div class="field days" ${["daily", "weekly"].includes(c.freq || "daily") ? "" : "hidden"}><span class="lbl">On these days <span class="faint">(leave empty for every day / Sunday)</span></span>
+          <div class="pick text" data-pick="days" data-multi="1"><input type="hidden" name="days" value="${(c.days || []).join(",")}">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, i) => `<button type="button" class="${(c.days || []).includes(i) ? "on" : ""}" data-v="${i}">${d}</button>`).join("")}</div></div>
+        <div class="field dom" ${c.freq === "monthly" ? "" : "hidden"}><label>Day of the month</label><input class="input" type="number" name="dom" min="1" max="31" value="${c.dom || 1}"></div>
+        <div class="row2"><div class="field"><label>Stars earned (kids)</label><input class="input" type="number" name="stars" min="0" max="10" value="${c.stars ?? 0}"></div>
+          <div class="field"><label style="display:flex;align-items:center;gap:10px;margin-top:30px"><input type="checkbox" class="check" name="kid" ${c.kid ? "checked" : ""}> Show on kid board</label></div></div>
+        <div class="field"><label>Notes</label><textarea class="input" name="notes" placeholder="Tips, where supplies are…">${U.esc(c.notes || "")}</textarea></div>
+        ${!isNew ? `<div class="field"><label style="display:flex;align-items:center;gap:10px"><input type="checkbox" class="check" name="paused" ${c.paused ? "checked" : ""}> Pause this chore</label></div>` : ""}
+      </form>`,
+      foot: `${!isNew ? `<button class="btn danger" data-del>${I.trash} Delete</button>` : ""}<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>${isNew ? "Add chore" : "Save"}</button></div>`,
+      onMount: (el, s) => {
+        const f = el.querySelector("#cf");
+        f.addEventListener("change", (e) => { if (e.target.name === "freq") { el.querySelector(".days").hidden = !["daily", "weekly"].includes(e.target.value); el.querySelector(".dom").hidden = e.target.value !== "monthly"; } if (e.target.name === "who" && e.target.value && (H.member(e.target.value) || {}).kid) { f.kid.checked = true; if (!+f.stars.value) f.stars.value = 1; } });
+        el.querySelector("[data-save]").onclick = () => {
+          if (!f.reportValidity()) return;
+          const d = ui.formData(f);
+          Store.put("chore", Object.assign({}, c, { title: d.title, emoji: d.emoji, who: d.who || "family", freq: d.freq, days: d.days ? d.days.split(",").map(Number) : [], dom: +d.dom || 1, stars: +d.stars || 0, kid: !!f.kid.checked, notes: d.notes, paused: f.paused ? f.paused.checked : false, demo: false, order: c.order ?? Store.all("chore").length }));
+          s.close(); ui.toast(isNew ? "Chore added" : "Chore saved");
+        };
+        const del = el.querySelector("[data-del]");
+        if (del) del.onclick = async () => { if (!(await ui.confirm(`Delete “${c.title}”?`, { detail: "Past completions stay in History." }))) return; s.close(); ui.softDelete(c.id, "Chore deleted"); };
+      },
+    });
+  };
+  H.act("newChore", () => H.choreForm({}));
+  H.act("editChore", (el, e) => { e.stopPropagation(); H.choreForm(Store.get(el.dataset.id)); });
+})();

@@ -1,0 +1,5 @@
+# NEVER publish: Levi's schedule, school, birthdays, family details
+private/
+*.backup.json
+mcgee-hub-backup-*.json
+.DS_Store

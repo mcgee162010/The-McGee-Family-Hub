@@ -1,0 +1,14 @@
+/* Offline shell for the Family Hub. Network-first for code, cache-first for photos. */
+const V = "mcgee-hub-v8";
+const SHELL = ["./", "index.html", "css/hub.css", "js/core.js", "js/logic.js", "js/data.js", "js/menu.js", "js/app.js", "js/v-home.js", "js/v-calendar.js", "js/v-chores.js", "js/v-meals.js", "js/v-settings.js", "icon.svg", "manifest.webmanifest", "data/slideshow.js"];
+self.addEventListener("install", (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
+self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener("fetch", (e) => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== "GET" || u.hostname.endsWith("supabase.co") || u.hostname.includes("open-meteo")) return;
+  if (/\.(jpe?g|png|webp)$/i.test(u.pathname)) {
+    e.respondWith(caches.open(V + "-img").then(async (c) => (await c.match(e.request)) || fetch(e.request).then((r) => { if (r.ok) c.put(e.request, r.clone()); return r; })));
+    return;
+  }
+  e.respondWith(fetch(e.request).then((r) => { if (r.ok && u.origin === location.origin) caches.open(V).then((c) => c.put(e.request, r.clone())); return r; }).catch(() => caches.match(e.request)));
+});

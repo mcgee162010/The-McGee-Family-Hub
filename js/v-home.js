@@ -1,0 +1,249 @@
+/* ==========================================================================
+   HOME — the family dashboard
+   ========================================================================== */
+(function () {
+  "use strict";
+  const H = window.H, U = H.U, Store = H.Store, L = H.L, ui = H.ui, I = H.icon;
+
+  /* ---------- Hero slideshow (family photos) ---------- */
+  const Slides = (H.Slides = { list: [], i: 0, timer: null, playing: true });
+  Slides.load = () => {
+    const custom = Store.all("photo").map((p) => ({ src: p.src, album: p.album || "Family" }));
+    const site = (window.SLIDES || []).map((s) => ({ src: /^https?:/.test(s.src) ? s.src : "../" + s.src, album: s.album }));
+    const all = custom.concat(site);
+    for (let k = all.length - 1; k > 0; k--) { const j = (Math.random() * (k + 1)) | 0; [all[k], all[j]] = [all[j], all[k]]; }
+    Slides.list = all;
+  };
+  Slides.mount = (root) => {
+    const box = root.querySelector(".slides"); if (!box) return;
+    if (!Slides.list.length) Slides.load();
+    clearTimeout(Slides.timer);
+    if (!Slides.list.length) { box.innerHTML = H.heroArt(); return; }
+    box.innerHTML = `<img alt=""><img alt="">`;
+    const imgs = box.querySelectorAll("img");
+    let layer = 0;
+    const show = (step = 1) => {
+      Slides.i = (Slides.i + step + Slides.list.length) % Slides.list.length;
+      const s = Slides.list[Slides.i], img = imgs[layer], other = imgs[layer ^ 1];
+      img.onload = () => { img.classList.add("on"); other.classList.remove("on"); layer ^= 1; const n = Slides.list[(Slides.i + 1) % Slides.list.length]; if (n) new Image().src = n.src; };
+      img.onerror = () => { Slides.list.splice(Slides.i, 1); if (Slides.list.length) show(0); else box.innerHTML = H.heroArt(); };
+      img.src = s.src; img.alt = `${s.album} photo`;
+      clearTimeout(Slides.timer);
+      if (Slides.playing && !matchMedia("(prefers-reduced-motion: reduce)").matches) Slides.timer = setTimeout(() => document.contains(box) && show(1), 8000);
+    };
+    Slides.show = show;
+    show(0);
+  };
+  H.act("slideNext", () => Slides.show && Slides.show(1));
+  H.act("slidePrev", () => Slides.show && Slides.show(-1));
+  H.act("slidePlay", (el) => { Slides.playing = !Slides.playing; el.innerHTML = Slides.playing ? I.pause : I.play; if (Slides.playing) Slides.show(1); else clearTimeout(Slides.timer); });
+
+  /* Illustrated fallback when no photos are available (farmhouse at golden hour) */
+  H.heroArt = () => `<svg class="art" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E9C99A"/><stop offset=".55" stop-color="#F3DFC1"/><stop offset="1" stop-color="#E6EEE3"/></linearGradient>
+    <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8DA88F"/><stop offset="1" stop-color="#5C7E66"/></linearGradient></defs>
+    <rect width="800" height="400" fill="url(#sky)"/><circle cx="610" cy="150" r="56" fill="#F6E3B4" opacity=".9"/>
+    <path d="M0 290 C140 240 260 260 400 280 S660 240 800 270 V400 H0z" fill="#A9C0A6"/>
+    <path d="M0 320 C160 290 300 300 440 315 S700 300 800 310 V400 H0z" fill="url(#hill)"/>
+    <g transform="translate(300 200)"><path d="M0 70 L70 15 L140 70 V140 H0z" fill="#FBF8F2"/><path d="M-8 74 L70 10 L148 74" fill="none" stroke="#3E5E4A" stroke-width="9" stroke-linejoin="round"/>
+    <rect x="58" y="92" width="26" height="48" rx="3" fill="#B9785A"/><rect x="18" y="86" width="24" height="22" rx="3" fill="#E9D5A8"/><rect x="98" y="86" width="24" height="22" rx="3" fill="#E9D5A8"/>
+    <rect x="104" y="20" width="12" height="30" fill="#FBF8F2"/></g>
+    <g fill="#3E5E4A"><path d="M120 300 l18 -60 l18 60z"/><path d="M150 305 l14 -46 l14 46z"/><path d="M640 300 l20 -66 l20 66z"/></g></svg>`;
+
+  /* ---------- Weather ---------- */
+  H.weatherCard = () => `<div class="card weather" id="wx"><div class="card-head"><div class="h2"><span class="ico">${I.cloud}</span>Weather</div><span class="small faint" id="wx-loc">${U.esc((Store.settings().location || {}).name || "")}</span></div><div class="faint">Loading the forecast…</div></div>`;
+  H.weatherFill = async (root) => {
+    const el = root.querySelector("#wx"); if (!el) return;
+    try {
+      const w = await L.weather();
+      const [label, emoji] = L.wmo(w.current.weather_code), d = w.daily;
+      el.innerHTML = `<div class="card-head" style="margin-bottom:6px"><div class="h2"><span class="ico">${I.cloud}</span>Weather</div><span class="small faint">${U.esc(w.locName)}</span></div>
+        <div class="now"><span class="wico">${emoji}</span><div><div class="temp num">${Math.round(w.current.temperature_2m)}°</div><div class="muted">${label} · H ${Math.round(d.temperature_2m_max[0])}° L ${Math.round(d.temperature_2m_min[0])}°</div></div></div>
+        <div class="days">${d.time.slice(1, 6).map((t, i) => { const [, e] = L.wmo(d.weather_code[i + 1]); return `<div><span class="tiny faint">${U.dayName(U.parse(t))}</span><div style="font-size:24px;margin:2px 0">${e}</div><b class="num">${Math.round(d.temperature_2m_max[i + 1])}°</b><span class="tiny faint num">${Math.round(d.temperature_2m_min[i + 1])}°</span></div>`; }).join("")}</div>`;
+    } catch (e) {
+      el.innerHTML = `<div class="card-head"><div class="h2"><span class="ico">${I.cloud}</span>Weather</div></div><div class="empty" style="padding:10px"><div class="art">🌤️</div>Weather is unavailable offline.<br><button class="link" data-act="wxRetry">Try again</button></div>`;
+    }
+  };
+  H.act("wxRetry", () => { Store.local("weather", null); H.render(); });
+
+  /* ---------- Home view ---------- */
+  H.view("home", () => {
+    const today = U.today(), iso = U.iso(today), s = Store.settings();
+    const members = H.members();
+    const evs = L.eventsIn(iso, iso);
+    const hol = L.holidays(today.getFullYear()).filter((h) => h.date === iso).concat(L.peopleDates(today.getFullYear()).filter((h) => h.date === iso));
+    const meals = L.planFor(iso);
+    const chores = L.todayChores(today);
+    const doneCount = chores.filter((c) => L.doneRec(c, today)).length;
+    const week = L.weekStats(today);
+    const sideNow = L.sideNow(), next = L.nextHandoff();
+    const sn = L.schoolNote(iso);
+    const upcoming = upcomingList(today);
+    const msg = doneCount && doneCount === chores.length ? "Look what we accomplished together!" : L.cheer(today);
+
+    return `
+    ${H.banner()}
+    <div class="home">
+      <section class="hero" aria-label="Family photos">
+        <div class="slides"></div>
+        <div class="hero-top">
+          <button class="glass-pill" data-act="slidePrev" aria-label="Previous photo">${I.left}</button>
+          <button class="glass-pill" data-act="slidePlay" aria-label="Pause or play">${Slides.playing ? I.pause : I.play}</button>
+          <button class="glass-pill" data-act="slideNext" aria-label="Next photo">${I.right}</button>
+        </div>
+        <div class="hero-in">
+          <div class="date">${U.fmtDate(today, { weekday: "long", month: "long", day: "numeric" })}</div>
+          <div class="greet">${L.greeting()}, McGees</div>
+          <div class="say">${U.esc(msg)}</div>
+        </div>
+      </section>
+      ${H.weatherCard()}
+
+      <section class="family" aria-label="Family members">
+        ${members.map((m) => personCard(m, today, week)).join("")}
+      </section>
+
+      <section class="quick" aria-label="Quick add">
+        ${[["newEvent", "Add event", I.cal, "var(--sky-pale)", "var(--ben)"], ["quickGrocery", "Add groceries", I.cart, "var(--sage-pale)", "var(--forest)"], ["quickMeal", "Plan a meal", I.meal, "var(--clay-pale)", "var(--clay)"], ["quickChore", "Add a chore", I.chore, "var(--wheat-pale)", "#9A7420"]]
+          .map(([a, l, ic, bg, fg]) => `<button data-act="${a}"><span class="qi" style="background:${bg};color:${fg}">${ic}</span>${l}<span style="margin-left:auto;color:var(--ink-3)">${I.plus}</span></button>`).join("")}
+      </section>
+
+      <section class="card col-5 sched">
+        <div class="card-head"><div class="h2"><span class="ico">${I.cal}</span>Today</div><a class="link" href="#calendar/week">Week ›</a></div>
+        ${sideNow ? `<div class="levi-card card" style="padding:14px;margin-bottom:12px;box-shadow:none">
+            <div class="big">${L.sideEmoji(sideNow)}</div>
+            <div><div class="h3">${sideNow === "home" ? "Levi is home with us" : "Levi is at Dad’s this week"}</div>
+            ${next ? `<div class="small muted" style="margin-top:3px">${next.to === "home" ? "Comes home" : "Goes to Dad’s"} ${U.relDay(next.at).toLowerCase()} at ${U.fmtTime(next.at)}${next.rule ? ` · ${next.rule.emoji} ${U.esc(next.rule.name)}` : ""}</div>` : ""}</div></div>` : ""}
+        ${hol.map((h) => `<div class="ev" style="--c:var(--clay)"><div class="t">${h.emoji}</div><div class="ln"></div><div class="title">${U.esc(h.name)}</div></div>`).join("")}
+        ${sn ? `<div class="ev" style="--c:var(--levi)"><div class="t">🎒</div><div class="ln"></div><div class="title">${sn.label}</div></div>` : ""}
+        ${evs.length ? evs.map((e) => `<div class="ev tap" style="--c:${L.eventColor(e)};cursor:pointer" data-act="editEvent" data-id="${e.id}" data-occ="${e.occ}"><div class="t">${e.allDay || !e.start ? "All day" : U.fmtHM(e.start)}</div><div class="ln"></div><div><div class="title">${e.emoji || ""} ${U.esc(e.title)} ${ui.demo(e)}</div><div class="av-stack" style="margin-top:4px">${(e.who || []).map((w) => ui.avatar(w, 30)).join("")}</div></div></div>`).join("")
+          : `<div class="empty" style="padding:18px"><div class="art">☀️</div>A wide-open day.</div>`}
+        <button class="btn soft sm" data-act="newEvent" data-date="${iso}" style="margin-top:8px">${I.plus} Add to today</button>
+      </section>
+
+      <section class="card col-7">
+        <div class="card-head"><div class="h2"><span class="ico">${I.meal}</span>Today’s meals</div><a class="link" href="#meals">Plan ›</a></div>
+        <div class="meal-today">
+          ${["breakfast", "lunch", "dinner"].map((slot) => {
+            const p = meals.find((m) => m.slot === slot), r = p && Store.get(p.recipe), sl = L.SLOTS.find((x) => x[0] === slot);
+            return r ? `<button class="meal-tile" data-act="openPlan" data-id="${p.id}"><div class="ph" style="${r.g ? `--g:${r.g}` : ""}">${r.photo ? `<img src="${U.esc(r.photo)}" alt="" style="width:100%;height:100%;object-fit:cover">` : r.emoji || "🍽️"}</div><div class="cap"><div class="eyebrow">${sl[1]}</div><div class="title">${U.esc(r.name)}</div>${p.cook && p.cook !== "family" ? `<div class="tiny faint" style="margin-top:2px">${I.chef.replace("<svg", '<svg width="12" height="12" style="vertical-align:-2px"')} ${U.esc((H.member(p.cook) || {}).name || "")}</div>` : ""}</div></button>`
+              : `<button class="meal-tile" data-act="planSlot" data-date="${iso}" data-slot="${slot}" style="border:1.5px dashed var(--hair-2);background:transparent"><div class="ph" style="background:none;font-size:30px;color:var(--ink-3)">${sl[2]}</div><div class="cap" style="background:none"><div class="eyebrow">${sl[1]}</div><div class="title faint">Tap to plan</div></div></button>`;
+          }).join("")}
+        </div>
+      </section>
+
+      <section class="card col-7">
+        <div class="card-head"><div class="h2"><span class="ico">${I.chore}</span>Today’s chores</div><span class="small muted num">${doneCount} of ${chores.length} done</span></div>
+        <div class="bar" style="margin-bottom:10px"><i style="width:${chores.length ? (doneCount / chores.length) * 100 : 0}%"></i></div>
+        <div class="list">${chores.length ? chores.slice(0, 8).map((c) => H.choreRow(c, today)).join("") : `<div class="empty"><div class="art">✨</div>No chores today.</div>`}</div>
+        ${chores.length > 8 ? `<a class="link" href="#chores">See all ${chores.length} ›</a>` : ""}
+      </section>
+
+      <section class="card col-5 cheer">
+        <div class="card-head"><div class="h2">This week together</div><span style="font-size:26px">${week.pct >= 80 ? "🏆" : week.pct >= 50 ? "🌱" : "💪"}</span></div>
+        <div class="stat"><b class="num">${week.pct}%</b><span>of chores done</span></div>
+        <div class="bar" style="margin:12px 0 16px"><i style="width:${week.pct}%"></i></div>
+        <div class="muted small" style="margin-bottom:10px">${week.total ? `${U.plural(week.total, "chore")} finished this week. ${week.pct >= 80 ? "Teamwork makes the dream work!" : "Small steps, big goals."}` : "Let’s make today count!"}</div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap">${members.filter((m) => !m.baby).map((m) => `<div style="display:flex;align-items:center;gap:8px">${ui.avatar(m, 34)}<div><div style="font:700 18px var(--round);color:#fff" class="num">${week.byPerson[m.id] || 0}</div><div class="tiny" style="opacity:.8">${U.esc(m.name)}</div></div></div>`).join("")}</div>
+        <a href="#chores" class="btn sm" style="margin-top:16px;background:rgba(255,255,255,.14);color:#fff;box-shadow:none">See the board</a>
+      </section>
+
+      <section class="card col-6">
+        <div class="card-head"><div class="h2"><span class="ico">${I.star}</span>Coming up</div><a class="link" href="#calendar/month">Month ›</a></div>
+        <div class="list">${upcoming.length ? upcoming.map((u) => `<div class="item ${u.ev ? "tap" : ""}" ${u.ev ? `data-act="editEvent" data-id="${u.ev.id}" data-occ="${u.date}"` : `data-act="day" data-date="${u.date}"`} style="cursor:pointer">
+            <div style="width:52px;text-align:center;flex:none"><div class="eyebrow" style="font-size:10px">${U.monthName(U.parse(u.date), "short")}</div><div style="font:600 24px var(--round)">${U.parse(u.date).getDate()}</div></div>
+            <div class="grow"><div class="title">${u.emoji} ${U.esc(u.name)}</div><div class="small muted">${U.relDay(U.parse(u.date))}${u.sub ? " · " + u.sub : ""}</div></div></div>`).join("") : `<div class="empty">Nothing on the horizon.</div>`}</div>
+      </section>
+
+      <section class="card col-6">
+        <div class="card-head"><div class="h2"><span class="ico">${I.walk}</span>Steps today</div><span class="small muted">Goal ${U.nf(L.stepGoal("ben"))} each</span></div>
+        <div style="display:grid;grid-template-columns:repeat(${members.filter((m) => !m.baby).length},1fr);gap:12px;text-align:center">
+          ${members.filter((m) => !m.baby).map((m) => { const n = L.steps(m.id), g = L.stepGoal(m.id), pct = Math.min(100, Math.round((n / g) * 100)); return `<button class="btn ghost" data-act="logSteps" data-who="${m.id}" style="flex-direction:column;height:auto;padding:10px 4px;gap:8px">
+            <div class="ring" style="--p:${pct};--c:${m.color};--s:84px"><span class="num" style="font-size:17px">${pct}%</span></div>
+            <div style="font-weight:700">${U.esc(m.name)}</div><div class="small muted num">${U.nf(n)}</div></button>`; }).join("")}
+        </div>
+        <p class="tiny faint" style="margin:10px 0 0;text-align:center">Tap a ring to log steps from Apple Health.</p>
+      </section>
+
+      <section class="col-12" style="text-align:center;padding:10px 0 4px">${H.wordmark().replace('display:flex', 'display:inline-flex')}</section>
+    </div>`;
+  });
+  H.views.home.after = (root) => { Slides.mount(root); H.weatherFill(root); };
+
+  const personCard = (m, today, week) => {
+    const mine = L.todayChores(today).filter((c) => c.who === m.id);
+    const done = mine.filter((c) => L.doneRec(c, today)).length;
+    const n = L.steps(m.id);
+    let meta = m.role || "";
+    if (m.id === "levi") { const sd = L.sideNow(); if (sd) meta = sd === "home" ? "Home with us 🏡" : "At Dad’s this week 🚙"; }
+    if (m.baby) { const b = m.birthday ? U.parse(m.birthday) : null; if (b) { const wks = Math.floor(U.daysBetween(b, today) / 7); meta = wks < 26 ? `${wks} weeks old` : `${Math.floor(wks / 4.345)} months old`; } }
+    return `<button class="person" style="--c:${U.esc(m.color)}" data-act="person" data-id="${m.id}">${ui.avatar(m, 64)}
+      <div style="min-width:0"><div class="name">${U.esc(m.name)}</div><div class="meta">${U.esc(meta)}</div>
+      ${m.baby ? "" : `<div class="mini"><span>${I.check.replace("<svg", '<svg width="14" height="14"')} ${done}/${mine.length}</span><span>${I.walk.replace("<svg", '<svg width="14" height="14"')} ${U.nf(n)}</span>${m.kid ? `<span>⭐ ${L.stars(m.id).balance}</span>` : ""}</div>`}</div></button>`;
+  };
+
+  const upcomingList = (today) => {
+    const to = U.addDays(today, 45), out = [];
+    const fromIso = U.iso(U.addDays(today, 1)), toIso = U.iso(to);
+    L.eventsIn(fromIso, toIso, { runs: false }).forEach((e) => { if (e.recur && e.recur.freq && e.recur.freq !== "none" && e.recur.freq !== "yearly") return; out.push({ date: e.occ, name: e.title, emoji: e.emoji || "📅", ev: e, sub: e.allDay || !e.start ? "" : U.fmtHM(e.start) }); });
+    [today.getFullYear(), today.getFullYear() + 1].forEach((y) => {
+      L.holidays(y).forEach((h) => { if (h.date >= fromIso && h.date <= toIso) out.push({ date: h.date, name: h.name, emoji: h.emoji }); });
+      L.peopleDates(y).forEach((h) => { if (h.date >= fromIso && h.date <= toIso) out.push({ date: h.date, name: h.name, emoji: h.emoji }); });
+      if (L.plan()) L.annual(y).forEach((r) => { const d = U.iso(r.from); if (d >= fromIso && d <= toIso && ["spring", "fall", "winter1"].includes(r.key)) out.push({ date: d, name: r.name.replace(" · Week 1", ""), emoji: r.emoji, sub: (L.schoolNote(d) || {}).kind === "short" ? `Starts after ${L.schoolNote(d).label.toLowerCase()}` : "Break begins" }); });
+    });
+    const seen = new Set();
+    return out.sort((a, b) => a.date.localeCompare(b.date)).filter((u) => { const k = u.date + u.name; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 6);
+  };
+
+  /* Person dashboard (sheet) */
+  H.act("person", (el) => {
+    const m = H.member(el.dataset.id), today = U.today();
+    if (m.kid) { H.go("chores/levi"); return; }
+    const mine = L.todayChores(today).filter((c) => c.who === m.id);
+    const iso = U.iso(today), evs = L.eventsIn(iso, U.iso(U.addDays(today, 6))).filter((e) => (e.who || []).includes(m.id) || (e.who || []).includes("family"));
+    ui.sheet({
+      title: `${m.name}’s day`, eyebrow: m.role || "", wide: true,
+      body: `<div style="display:flex;align-items:center;gap:18px;margin-bottom:18px">${ui.avatar(m, 84)}<div><div class="h1">${U.esc(m.name)}</div><div class="muted">${U.esc(m.role || "")}</div></div></div>
+        <div class="grid" style="grid-template-columns:1fr 1fr;gap:16px">
+          <div class="card"><div class="h3" style="margin-bottom:8px">Chores today</div><div class="list">${mine.length ? mine.map((c) => H.choreRow(c, today)).join("") : `<div class="empty">All clear.</div>`}</div></div>
+          <div class="card"><div class="h3" style="margin-bottom:8px">This week</div><div class="list">${evs.length ? evs.slice(0, 8).map((e) => `<div class="item"><span style="font-size:22px">${e.emoji || "📅"}</span><div class="grow"><div class="title">${U.esc(e.title)}</div><div class="small muted">${U.relDay(U.parse(e.occ))}${e.start && !e.allDay ? " · " + U.fmtHM(e.start) : ""}</div></div></div>`).join("") : `<div class="empty">Nothing scheduled.</div>`}</div></div>
+        </div>`,
+    });
+  });
+
+  /* Step logging */
+  H.act("logSteps", (el) => {
+    const who = el.dataset.who, m = H.member(who), iso = U.iso(U.today()), cur = L.steps(who, iso);
+    ui.sheet({
+      title: `${m.name}’s steps`, eyebrow: "Today",
+      body: `<div class="field"><label>Steps from Apple Health</label><input class="input num" id="stepsN" type="number" inputmode="numeric" min="0" step="1" value="${cur || ""}" placeholder="e.g. 8,450" style="font-size:28px;text-align:center"></div>
+        <div class="pick text">${[2500, 5000, 7500, 10000].map((n) => `<button type="button" data-n="${n}">${U.nf(n)}</button>`).join("")}</div>
+        <p class="small faint">Goal: ${U.nf(L.stepGoal(who))} steps. Open the Health app, tap Steps, and enter today’s total.</p>`,
+      foot: `<button class="btn" data-close>Cancel</button><div class="r"><button class="btn primary" data-save>Save</button></div>`,
+      onMount: (s, api) => {
+        const inp = s.querySelector("#stepsN");
+        s.querySelectorAll("[data-n]").forEach((b) => (b.onclick = () => { inp.value = b.dataset.n; }));
+        s.querySelector("[data-save]").onclick = () => {
+          const n = Math.max(0, Math.round(+inp.value || 0));
+          Store.put("steps", { id: `steps_${who}_${iso}`, who, date: iso, n });
+          api.close();
+          if (n >= L.stepGoal(who) && cur < L.stepGoal(who)) ui.celebrate(`${m.name} hit ${U.nf(L.stepGoal(who))} steps!`, "👟");
+          else ui.toast("Steps saved");
+        };
+      },
+    });
+  });
+
+  /* Setup banner (sync, samples) */
+  H.banner = () => {
+    const s = H.sampleCount();
+    if (!s || Store.local("hideSampleBanner")) return "";
+    return `<div class="banner">✨ <span>You’re looking at <b>sample meals, chores and events</b> to show how the hub works. Edit anything, or clear them all when you’re ready.</span>
+      <button class="btn sm" data-act="clearSamples">Clear samples</button><button class="btn sm ghost" data-act="hideBanner" aria-label="Hide">${I.close}</button></div>`;
+  };
+  H.act("hideBanner", () => { Store.local("hideSampleBanner", true); H.render(); });
+  H.act("clearSamples", async () => {
+    if (!(await ui.confirm(`Remove ${H.sampleCount()} sample items?`, { ok: "Clear samples", detail: "Your family, Levi’s calendar and anything you’ve added or edited stay put." }))) return;
+    const n = H.clearSamples(); ui.toast(`Cleared ${n} sample items`);
+  });
+})();
