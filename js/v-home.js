@@ -110,6 +110,7 @@
       <section class="family" aria-label="Family members">
         ${members.map((m) => personCard(m, today, week)).join("")}
       </section>
+      ${verseCard(today)}
 
       <section class="quick" aria-label="Quick add">
         ${[["newEvent", "Add event", I.cal, "var(--sky-pale)", "var(--ben)"], ["quickGrocery", "Add groceries", I.cart, "var(--sage-pale)", "var(--forest)"], ["quickMeal", "Plan a meal", I.meal, "var(--clay-pale)", "var(--clay)"], ["quickChore", "Add a chore", I.chore, "var(--wheat-pale)", "#9A7420"]]
@@ -164,7 +165,7 @@
       </section>
 
       <section class="card col-6">
-        <div class="card-head"><div class="h2"><span class="ico">${I.walk}</span>Steps today</div><span class="small muted">Goal ${U.nf(L.stepGoal("ben"))} each</span></div>
+        <div class="card-head"><div class="h2"><span class="ico">${I.walk}</span>Steps today</div><a class="link" href="#fitness">Trends ›</a></div>
         <div style="display:grid;grid-template-columns:repeat(${members.filter((m) => !m.baby).length},1fr);gap:12px;text-align:center">
           ${members.filter((m) => !m.baby).map((m) => { const n = L.steps(m.id), g = L.stepGoal(m.id), pct = Math.min(100, Math.round((n / g) * 100)); return `<button class="btn ghost" data-act="logSteps" data-who="${m.id}" style="flex-direction:column;height:auto;padding:10px 4px;gap:8px">
             <div class="ring" style="--p:${pct};--c:${m.color};--s:84px"><span class="num" style="font-size:17px">${pct}%</span></div>
@@ -218,6 +219,22 @@
         </div>`,
     });
   });
+
+  /* Verse of the day: same on every device; "Another" peeks ahead without changing tomorrow's */
+  let verseOffset = 0, verseDay = "";
+  const verseCard = (today) => {
+    const key = U.iso(today); if (verseDay !== key) { verseDay = key; verseOffset = 0; }
+    const v = L.verse(today, verseOffset);
+    return `<section class="card col-12 verse" aria-label="Verse of the day">
+      <div class="verse-top"><div class="eyebrow">${verseOffset ? "Another verse" : "Today’s verse"}</div>
+        <div class="verse-acts">${verseOffset ? `<button class="btn sm ghost" data-act="verseReset">Today’s</button>` : ""}<button class="btn sm ghost" data-act="verseNext" aria-label="Show another verse">${I.right}</button></div></div>
+      <blockquote class="verse-text">“${U.esc(v.text)}”</blockquote>
+      <div class="verse-ref">${U.esc(v.ref)} <span class="faint">NIV</span></div>
+      <div class="verse-focus"><span aria-hidden="true">🙏</span><div><b>Today’s focus</b> ${U.esc(v.focus)}</div></div>
+    </section>`;
+  };
+  H.act("verseNext", () => { verseOffset++; H.render(); });
+  H.act("verseReset", () => { verseOffset = 0; H.render(); });
 
   /* Step logging: any day (today or past), edit existing entries, change goal */
   H.saveSteps = (who, iso, n) => {

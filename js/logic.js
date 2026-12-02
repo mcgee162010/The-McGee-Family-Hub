@@ -491,5 +491,53 @@
   /* ---------- greetings & encouragement ---------- */
   L.greeting = (d = new Date()) => { const h = d.getHours(); return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; };
   const CHEERS = ["Let’s make today count!", "Small steps, big goals.", "Teamwork makes the dream work.", "Together is our favorite place.", "One good choice at a time.", "We’ve got this, McGees.", "Progress over perfection."];
+  /* ---------- Verse of the day (NIV). Same verse on every device; changes at midnight. ---------- */
+  const VERSES = [
+    ["Joshua 1:9", "Be strong and courageous. Do not be afraid; do not be discouraged, for the LORD your God will be with you wherever you go.", "Do one brave thing today, and share it at dinner."],
+    ["Proverbs 3:5–6", "Trust in the LORD with all your heart and lean not on your own understanding; in all your ways submit to him, and he will make your paths straight.", "Pray together before a big decision today."],
+    ["Philippians 4:13", "I can do all this through him who gives me strength.", "Tackle the hardest task first."],
+    ["Isaiah 40:31", "But those who hope in the LORD will renew their strength. They will soar on wings like eagles; they will run and not grow weary, they will walk and not be faint.", "Take a family walk, even ten minutes."],
+    ["Joshua 24:15", "But as for me and my household, we will serve the LORD.", "Find one way to serve someone outside our home."],
+    ["Colossians 3:23", "Whatever you do, work at it with all your heart, as working for the Lord, not for human masters.", "Do today’s chores with joy, no reminders needed."],
+    ["Galatians 6:9", "Let us not become weary in doing good, for at the proper time we will reap a harvest if we do not give up.", "Finish every chore on the board today."],
+    ["Psalm 118:24", "The LORD has done it this very day; let us rejoice today and be glad.", "Share one thing you’re thankful for at dinner."],
+    ["Lamentations 3:22–23", "Because of the LORD’s great love we are not consumed, for his compassions never fail. They are new every morning; great is your faithfulness.", "Fresh start: let go of yesterday’s frustrations."],
+    ["1 Corinthians 16:14", "Do everything in love.", "Speak kindly, especially when you’re tired."],
+    ["Ephesians 4:32", "Be kind and compassionate to one another, forgiving each other, just as in Christ God forgave you.", "Be quick to say “I’m sorry” and “I forgive you.”"],
+    ["Psalm 46:1", "God is our refuge and strength, an ever-present help in trouble.", "Bring one worry to God together tonight."],
+    ["Matthew 6:33", "But seek first his kingdom and his righteousness, and all these things will be given to you as well.", "Start the day with five quiet minutes of prayer."],
+    ["Romans 8:28", "And we know that in all things God works for the good of those who love him, who have been called according to his purpose.", "Look for the good in a hard moment."],
+    ["Proverbs 22:6", "Start children off on the way they should go, and even when they are old they will not turn from it.", "Teach the kids something new today."],
+    ["Psalm 127:3", "Children are a heritage from the LORD, offspring a reward from him.", "Give each child ten minutes of undivided attention."],
+    ["1 Thessalonians 5:16–18", "Rejoice always, pray continually, give thanks in all circumstances; for this is God’s will for you in Christ Jesus.", "Gratitude round at dinner: three things each."],
+    ["Hebrews 12:1", "…let us run with perseverance the race marked out for us.", "Hit your step goal, and cheer each other on."],
+    ["1 Timothy 4:8", "For physical training is of some value, but godliness has value for all things, holding promise for both the present life and the life to come.", "Move your body and feed your spirit today."],
+    ["1 Corinthians 6:19", "Do you not know that your bodies are temples of the Holy Spirit, who is in you, whom you have received from God?", "Choose a nourishing meal and drink plenty of water."],
+    ["Psalm 23:1", "The LORD is my shepherd, I lack nothing.", "Rest well tonight: screens off early."],
+    ["Matthew 11:28", "Come to me, all you who are weary and burdened, and I will give you rest.", "Trade off a 20-minute break for each other."],
+    ["Isaiah 41:10", "So do not fear, for I am with you; do not be dismayed, for I am your God. I will strengthen you and help you; I will uphold you with my righteous right hand.", "Pray for each other by name."],
+    ["Proverbs 16:3", "Commit to the LORD whatever you do, and he will establish your plans.", "Look over the week’s plan together tonight."],
+    ["Psalm 37:4", "Take delight in the LORD, and he will give you the desires of your heart.", "Talk about one dream for our family."],
+    ["John 13:34", "A new command I give you: Love one another. As I have loved you, so you must love one another.", "Do a secret kindness for someone at home."],
+    ["1 John 4:19", "We love because he first loved us.", "Tell each person one thing you love about them."],
+    ["Micah 6:8", "He has shown you, O mortal, what is good. And what does the LORD require of you? To act justly and to love mercy and to walk humbly with your God.", "Help a neighbor or friend this week."],
+    ["Romans 12:12", "Be joyful in hope, patient in affliction, faithful in prayer.", "Choose patience in one tough moment."],
+    ["Psalm 133:1", "How good and pleasant it is when God’s people live together in unity!", "Eat dinner together with no phones."],
+    ["Ecclesiastes 4:12", "Though one may be overpowered, two can defend themselves. A cord of three strands is not quickly broken.", "Mom and Dad: a 10-minute check-in tonight."],
+    ["Nehemiah 8:10", "Do not grieve, for the joy of the LORD is your strength.", "Put on music during cleanup."],
+    ["James 1:19", "Everyone should be quick to listen, slow to speak and slow to become angry.", "Listen first in every conversation today."],
+    ["Proverbs 17:22", "A cheerful heart is good medicine, but a crushed spirit dries up the bones.", "Share a laugh: bring a joke to dinner."],
+    ["2 Timothy 1:7", "For the Spirit God gave us does not make us timid, but gives us power, love and self-discipline.", "Keep one healthy habit, even when no one’s watching."],
+    ["Psalm 90:12", "Teach us to number our days, that we may gain a heart of wisdom.", "Make a memory: take a family photo today."],
+    ["Mark 10:27", "With man this is impossible, but not with God; all things are possible with God.", "Pray boldly about something big."],
+    ["Philippians 4:6", "Do not be anxious about anything, but in every situation, by prayer and petition, with thanksgiving, present your requests to God.", "Turn worries into prayers tonight."],
+    ["Zephaniah 3:17", "The LORD your God is with you, the Mighty Warrior who saves. He will take great delight in you; in his love he will no longer rebuke you, but will rejoice over you with singing.", "Sing a worship song together."],
+    ["Psalm 46:10", "Be still, and know that I am God.", "Find five quiet minutes together before bed."],
+  ];
+  L.verse = (d = U.today(), offset = 0) => {
+    const day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+    const [ref, text, focus] = VERSES[(((day + offset) % VERSES.length) + VERSES.length) % VERSES.length];
+    return { ref, text, focus };
+  };
   L.cheer = (d = U.today()) => CHEERS[(d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate()) % CHEERS.length];
 })();

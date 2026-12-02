@@ -275,5 +275,5 @@
   });
 
   /* ---------- Phase B/C placeholders (nav items are disabled; routes stay safe) ---------- */
-  ["goals", "fitness", "routines", "memories"].forEach((v) => H.view(v, () => `<div class="card empty" style="padding:60px"><div class="art">🌱</div><div class="h2">Coming in the next phase</div><p class="muted">This section is part of Phase ${v === "memories" ? "C" : "B"}.</p><a class="btn" href="#home">Back home</a></div>`));
+  ["routines", "memories"].filter((v) => !H.views[v]).forEach((v) => H.view(v, () => `<div class="card empty" style="padding:60px"><div class="art">🌱</div><div class="h2">Coming in the next phase</div><p class="muted">This section is part of Phase ${v === "memories" ? "C" : "B"}.</p><a class="btn" href="#home">Back home</a></div>`));
 })();

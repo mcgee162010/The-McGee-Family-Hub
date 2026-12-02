@@ -23,8 +23,8 @@
 
   /* ---------- Navigation ---------- */
   const NAV = [
-    ["home", "Home", I.home], ["calendar", "Calendar", I.cal], ["goals", "Goals", I.goal, true], ["meals", "Meals", I.meal],
-    ["grocery", "Grocery", I.cart], ["fitness", "Fitness", I.fit, true], ["chores", "Chores", I.chore], ["routines", "Routines", I.routine, true],
+    ["home", "Home", I.home], ["calendar", "Calendar", I.cal], ["goals", "Goals", I.goal], ["meals", "Meals", I.meal],
+    ["grocery", "Grocery", I.cart], ["fitness", "Fitness", I.fit], ["chores", "Chores", I.chore], ["routines", "Routines", I.routine, true],
     ["memories", "Memories", I.memory, true], ["settings", "Settings", I.gear],
   ];
   H.views = {};
