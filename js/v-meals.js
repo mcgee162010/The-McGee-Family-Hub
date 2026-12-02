@@ -5,82 +5,184 @@
 (function () {
   "use strict";
   const H = window.H, U = H.U, Store = H.Store, L = H.L, ui = H.ui, I = H.icon;
-  const mst = { monday: U.monday(U.today()), tab: "week" };
+  /* Meals and Grocery share one week: the Wednesday → Tuesday shopping week. */
+  const mst = { tab: "week", full: false, get monday() { return gst.monday; }, set monday(v) { gst.monday = v; } };
 
   const photo = (r, big) => r.photo ? `<img src="${U.esc(r.photo)}" alt="">` : `<span>${r.emoji || "🍽️"}</span>`;
 
-  /* ---------- Grocery status: when to shop next + what's covered ---------- */
+  /* ---------- Weekly routine: 1 Pick dinners → 2 Order on Fry's → 3 Pick up ---------- */
   const md = (iso) => U.fmtDate(U.parse(iso), { weekday: "short", month: "short", day: "numeric" });
+  const tm = (hhmm) => (hhmm ? U.fmtHM(hhmm) : "");
+  const FRYS = "https://www.frysfood.com/";
+  const frysSearch = (name) => `https://www.frysfood.com/search?query=${encodeURIComponent(String(name).replace(/\s*\(.*?\)\s*/g, " ").trim())}`;
+  const emptyDinners = (startIso) => [...Array(7)].map((_, i) => U.iso(U.addDays(U.parse(startIso), i))).filter((d) => !L.planFor(d).some((p) => p.slot === "dinner" && Store.get(p.recipe)));
+  /* step: 1 plan, 2 order, 3 pick up, 4 done */
+  const tripState = (startIso) => {
+    const rec = L.tripRec(startIso), empty = emptyDinners(startIso);
+    const step = rec && rec.pickedAt ? 4 : rec ? 3 : empty.length ? 1 : 2;
+    return { start: startIso, end: U.iso(U.addDays(U.parse(startIso), 6)), rec, empty, step, late: rec ? L.tripMeals(startIso).filter((p) => !L.inOrder(p)) : [] };
+  };
+  H.tripState = tripState;
+  const pickupText = (rec) => rec && rec.pickupDate ? `${U.relDay(U.parse(rec.pickupDate))}${rec.pickupTime ? " at " + tm(rec.pickupTime) : ""}` : "";
+
+  /* Compact status for Home and Meals: one line, one button */
   H.groceryBanner = ({ compact = false } = {}) => {
-    const g = L.groceryStatus(), nm = L.tripMeals(g.next).length;
-    let tone, icon, head, sub, btns = "";
-    if (g.rec) {
-      tone = g.missing.length ? "warn" : "good"; icon = g.missing.length ? "🟡" : "✅";
-      head = `Groceries ordered ${U.relDay(new Date(g.rec.at)).toLowerCase()} · covers ${md(g.start)} – ${md(g.end)}`;
-      sub = g.missing.length ? `${U.plural(g.missing.length, "meal")} added after ordering: ${g.missing.slice(0, 3).map((p) => U.esc((Store.get(p.recipe) || {}).name || "")).join(", ")}. Check the pantry or add to the next order.`
-        : g.nextRec ? `Next week is ordered too.` : `Next shop: <b>${U.dayName(U.parse(g.next), "long")}, ${md(g.next).replace(/^\w+, /, "")}</b> (${g.daysToNext === 1 ? "tomorrow" : `in ${g.daysToNext} days`})${nm ? ` · ${U.plural(nm, "meal")} planned` : " · no meals planned yet"}`;
-      btns = g.nextRec ? "" : `<button class="btn sm" data-act="gTripNext">${I.cart} Next week’s list</button>`;
-    } else {
-      const cnt = L.tripMeals(g.start).length;
-      tone = g.daysToNext <= 0 || g.shopToday ? "bad" : "warn"; icon = "🛒";
-      head = g.shopToday ? "Shopping day: groceries not ordered yet" : `Groceries for ${md(g.start)} – ${md(g.end)} aren’t marked as ordered`;
-      sub = cnt ? `${U.plural(cnt, "meal")} need groceries. Already ordered? Mark it so we know what’s covered.` : "No meals planned for this trip yet.";
-      btns = `<button class="btn sm primary" data-act="gMarkOrdered" data-trip="${g.start}">${I.check} Mark as ordered</button><button class="btn sm" data-act="gTripThis">${I.cart} See list</button>`;
-    }
-    return `<div class="gbanner ${tone} ${compact ? "compact" : ""}"><span class="gb-i" aria-hidden="true">${icon}</span><div class="grow"><div class="gb-h">${head}</div><div class="small muted">${sub}</div></div>${compact ? `<a class="link" href="#grocery">Grocery ›</a>` : `<div class="gb-b">${btns}</div>`}</div>`;
+    const cur = L.trip().start, t = tripState(cur), today = U.iso(U.today());
+    let tone = "warn", icon = "🛒", head = "", sub = "", btn = "";
+    if (t.step === 3 && t.rec.pickupDate === today) { tone = "bad"; icon = "🚗"; head = `Fry’s pickup today${t.rec.pickupTime ? " at " + tm(t.rec.pickupTime) : ""}`; sub = "Tap when the groceries are home."; btn = `<button class="btn primary" data-act="gPicked" data-trip="${cur}">${I.check} Picked up</button>`; }
+    else if (t.step === 3) { tone = "good"; icon = "📦"; head = `Fry’s order placed${t.rec.pickupDate ? ` · pickup ${pickupText(t.rec)}` : ""}`; sub = t.late.length ? `${U.plural(t.late.length, "meal")} added after ordering. Check the pantry.` : "This week’s meals are covered."; btn = `<a class="btn" href="#grocery">Open</a>`; }
+    else if (t.step === 4) { const nx = tripState(U.iso(U.addDays(U.parse(cur), 7))); tone = "good"; icon = "✅"; head = "Groceries are home for this week"; sub = nx.rec ? "Next week is ordered too." : `Next order: ${md(nx.start)}`; btn = `<button class="btn" data-act="wkGo" data-to="grocery" data-d="1">Next week ›</button>`; }
+    else if (t.step === 2) { head = "Ready to order on Fry’s"; sub = `All dinners picked for ${md(t.start)} – ${md(t.end)}.`; btn = `<a class="btn primary" href="#grocery">Order groceries</a>`; }
+    else { head = `${U.plural(t.empty.length, "dinner")} still to pick`; sub = `For ${md(t.start)} – ${md(t.end)}. Then order on Fry’s.`; btn = `<a class="btn primary" href="#meals">Pick dinners</a>`; }
+    return `<div class="gbanner ${tone} ${compact ? "compact" : ""}"><span class="gb-i" aria-hidden="true">${icon}</span><div class="grow"><div class="gb-h">${head}</div><div class="small muted">${sub}</div></div><div class="gb-b">${btn}</div></div>`;
   };
-  const markOrdered = async (trip) => {
-    const meals = L.tripMeals(trip);
-    if (!(await ui.confirm(`Mark groceries for ${md(trip)} – ${md(U.iso(U.addDays(U.parse(trip), 6)))} as ordered?`, { ok: "Mark ordered", danger: false, detail: `Covers ${U.plural(meals.length, "planned meal")}. Meals added later will be flagged so nothing gets missed.` }))) return;
-    Store.put("trip", { id: "trip_" + trip, start: trip, at: Date.now(), by: H.me(), meals: meals.map((p) => p.id) });
-    // Clear the list for that trip so it reads as done
-    H.groceryItems(U.parse(trip)).forEach((g) => (g.source === "plan" ? savePlanItem(g, { got: true }) : Store.patch(g.id, { got: true, gotAt: Date.now() })));
-    ui.toast("Marked as ordered");
+
+  /* Step 2 → 3: order placed (asks pickup day + time, adds it to the calendar) */
+  const orderPlaced = (trip) => {
+    const t = tripState(trip), today = U.iso(U.today()), rec = t.rec || {};
+    const SLOTS = [["09:00", "Morning"], ["12:00", "Midday"], ["15:00", "Afternoon"], ["17:00", "Evening"]];
+    ui.sheet({
+      title: rec.at ? "Change pickup" : "Order placed! 🎉", eyebrow: `Fry’s pickup · ${md(t.start)} – ${md(t.end)}`,
+      body: `<p class="muted" style="margin-top:0">When are you picking it up? We’ll put it on the calendar and remind you on Home.</p>
+        <div class="field"><label>Pickup day</label><input class="input big" type="date" id="pd" min="${today}" value="${rec.pickupDate || (trip > today ? trip : today)}"></div>
+        <div class="field"><span class="lbl">Pickup time</span><div class="pick text" id="pts">${SLOTS.map(([v, l]) => `<button type="button" data-v="${v}" class="${rec.pickupTime === v ? "on" : ""}">${l}<br><span class="tiny">${tm(v)}</span></button>`).join("")}</div>
+          <input class="input big" type="time" id="pt" value="${rec.pickupTime || ""}" style="margin-top:10px" aria-label="Exact pickup time"></div>`,
+      foot: `${rec.at ? `<button class="btn ghost" data-undo>Undo order</button>` : ""}<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>${I.check} Save</button></div>`,
+      onMount: (el, s) => {
+        const pt = el.querySelector("#pt");
+        el.querySelectorAll("#pts button").forEach((b) => (b.onclick = () => { pt.value = b.dataset.v; el.querySelectorAll("#pts button").forEach((x) => x.classList.toggle("on", x === b)); }));
+        el.querySelector("[data-save]").onclick = () => {
+          const pickupDate = el.querySelector("#pd").value || today, pickupTime = pt.value || "";
+          const meals = L.tripMeals(trip);
+          Store.put("trip", Object.assign({}, rec, { id: "trip_" + trip, start: trip, at: rec.at || Date.now(), by: rec.by || H.me(), meals: rec.meals || meals.map((p) => p.id), recipes: rec.recipes || L.snapshot(trip), pickupDate, pickupTime }));
+          if (!rec.at) H.groceryItems(U.parse(trip)).forEach((g) => (g.source === "plan" ? savePlanItem(g, { got: true }) : Store.patch(g.id, { got: true, gotAt: Date.now() })));
+          const [h, m] = (pickupTime || "00:00").split(":").map(Number);
+          Store.put("event", { id: "ev_pickup_" + trip, title: "Fry’s grocery pickup", emoji: "🛒", date: pickupDate, allDay: !pickupTime, start: pickupTime, endTime: pickupTime ? `${U.pad(Math.min(23, h + 1))}:${U.pad(m)}` : "", who: ["family"], category: "meal", notes: "Groceries for " + md(trip) + " – " + md(t.end) });
+          s.close(); ui.toast(rec.at ? "Pickup updated" : "Order saved · pickup is on the calendar");
+        };
+        const u = el.querySelector("[data-undo]"); if (u) u.onclick = () => { s.close(); undoOrder(trip); };
+      },
+    });
   };
-  H.act("gMarkOrdered", (el) => markOrdered(el.dataset.trip));
-  H.act("gUnmark", async (el) => { if (!(await ui.confirm("Undo “ordered” for this trip?", { ok: "Undo", danger: false }))) return; Store.del("trip_" + el.dataset.trip); });
-  H.act("gTripThis", () => { gst.monday = L.tripStart(U.today()); H.go("grocery"); H.render(); });
-  H.act("gTripNext", () => { gst.monday = U.addDays(L.tripStart(U.today()), 7); H.go("grocery"); H.render(); });
+  const undoOrder = async (trip) => {
+    if (!(await ui.confirm("Undo this Fry’s order?", { ok: "Undo", danger: false, detail: "The list goes back to “not ordered” and the pickup comes off the calendar." }))) return;
+    Store.del("trip_" + trip); Store.del("ev_pickup_" + trip);
+    H.groceryItems(U.parse(trip)).forEach((g) => (g.source === "plan" ? savePlanItem(g, { got: false }) : Store.patch(g.id, { got: false })));
+  };
+  /* Ordered weeks stay put: changing a meal whose groceries were already ordered asks first. */
+  H.orderedGuard = async (dates) => {
+    const hit = [].concat(dates).filter(Boolean).some((d) => { const t = L.tripRec(L.trip(U.parse(d)).start); return !!t && !(U.iso(U.today()) > t.start && U.daysBetween(U.parse(t.start), U.today()) > 6); });
+    if (!hit) return true;
+    return ui.confirm("These groceries are already ordered", { ok: "Change anyway", danger: false, detail: "This week’s Fry’s order was built from these meals. If you change one, you may be missing ingredients, and the hub will flag it." });
+  };
+  H.act("gOrdered", (el) => orderPlaced(el.dataset.trip));
+  H.act("gMarkOrdered", (el) => orderPlaced(el.dataset.trip));
+  H.act("gUndoOrder", (el) => undoOrder(el.dataset.trip));
+  H.act("gPicked", (el) => {
+    const rec = L.tripRec(el.dataset.trip); if (!rec) return;
+    Store.patch(rec.id, { pickedAt: Date.now() });
+    ui.celebrate("Groceries are home!", "🛍️", "Cold things in the fridge first.");
+  });
+  H.act("gUnpick", (el) => { const rec = L.tripRec(el.dataset.trip); if (rec) Store.patch(rec.id, { pickedAt: null }); });
+  H.act("wkNav", (el) => { const d = +el.dataset.d; gst.monday = d ? U.addDays(gst.monday, 7 * d) : L.tripStart(U.today()); H.render(); });
+  H.act("wkGo", (el) => { gst.monday = U.addDays(L.tripStart(U.today()), 7 * (+el.dataset.d || 0)); H.go(el.dataset.to); H.render(); });
+  /* Week switcher shared by Meals and Grocery */
+  const weekSwitch = () => {
+    const s = gst.monday, cur = L.tripStart(U.today()), diff = Math.round(U.daysBetween(cur, s) / 7);
+    const label = diff === 0 ? "This week" : diff === 1 ? "Next week" : diff === -1 ? "Last week" : diff > 0 ? `In ${diff} weeks` : `${-diff} weeks ago`;
+    return `<div class="wswitch"><button class="btn icon" data-act="wkNav" data-d="-1" aria-label="Previous week">${I.left}</button>
+      <div class="ws-t"><div class="ws-l">${label}</div><div class="small muted">${md(U.iso(s))} – ${md(U.iso(U.addDays(s, 6)))}</div></div>
+      <button class="btn icon" data-act="wkNav" data-d="1" aria-label="Next week">${I.right}</button>
+      ${diff ? `<button class="btn sm ghost ws-back" data-act="wkNav" data-d="0">Back to this week</button>` : ""}</div>`;
+  };
+
+  /* Fill empty days: favorites + meals we haven't had lately; leftovers become next-day lunch */
+  const fillWeek = async () => {
+    const start = gst.monday, days = [...Array(7)].map((_, i) => U.addDays(start, i));
+    const empty = days.filter((d) => !L.planFor(U.iso(d)).some((p) => p.slot === "dinner" && Store.get(p.recipe)));
+    if (!empty.length) { ui.toast("Every dinner is already picked"); return; }
+    if (!(await ui.confirm(`Pick ${U.plural(empty.length, "dinner")} for me?`, { ok: "Pick for me", danger: false, detail: "Favorites and meals you haven’t had in a while. Leftovers fill the next day’s lunch. Tap any dinner to swap it." }))) return;
+    const lastUsed = {}; Store.all("plan", (p) => p.slot === "dinner").forEach((p) => { if (!lastUsed[p.recipe] || p.date > lastUsed[p.recipe]) lastUsed[p.recipe] = p.date; });
+    const pool = Store.all("recipe", (r) => (r.tags || []).includes("dinner") && (r.ingredients || []).length && !/dinner out/i.test(r.name));
+    const used = new Set(days.map((d) => (L.planFor(U.iso(d)).find((p) => p.slot === "dinner") || {}).recipe).filter(Boolean));
+    const pizza = pool.find((r) => /pizza/i.test(r.name));
+    const eggs = Store.get("recipe_m_eggbites"), bfast = Store.all("recipe", (r) => (r.tags || []).includes("breakfast") && r.id !== "recipe_m_eggbites" && !(r.tags || []).includes("holiday"));
+    let n = 0;
+    empty.forEach((d, k) => {
+      const iso = U.iso(d);
+      const ranked = pool.filter((r) => !used.has(r.id)).sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (lastUsed[a.id] || "0").localeCompare(lastUsed[b.id] || "0"));
+      const r = d.getDay() === 5 && pizza && !used.has(pizza.id) ? pizza : ranked[0] || pool[k % pool.length]; if (!r) return;
+      used.add(r.id); n++;
+      Store.put("plan", { date: iso, slot: "dinner", recipe: r.id, cook: "family", auto: true });
+      const nd = U.iso(U.addDays(d, 1));
+      if (!L.planFor(nd).some((p) => p.slot === "lunch")) Store.put("plan", { date: nd, slot: "lunch", recipe: r.id, leftover: true, cook: "family", auto: true });
+      if (!L.planFor(iso).some((p) => p.slot === "breakfast")) { const wk = d.getDay() >= 1 && d.getDay() <= 5, b = wk && eggs ? eggs : bfast[(d.getDate()) % Math.max(1, bfast.length)]; if (b) Store.put("plan", { date: iso, slot: "breakfast", recipe: b.id, cook: "family", auto: true }); }
+    });
+    ui.toast(`Picked ${U.plural(n, "dinner")}. Tap any to swap.`);
+  };
+  H.act("fillWeek", fillWeek);
+  H.act("swapPlan", async (el, e) => { e && e.stopPropagation && e.stopPropagation(); const p = Store.get(el.dataset.id); if (!p || !(await H.orderedGuard(p.date))) return; H.mealPick({ date: p.date, slot: p.slot, planId: p.id }); });
+  H.act("mealsFull", () => { mst.full = !mst.full; H.render(); });
 
   H.view("meals", () => {
-    const mon = mst.monday, days = [...Array(7)].map((_, i) => U.addDays(mon, i)), today = U.today();
-    const plans = L.planWeek(mon);
-    const favs = Store.all("recipe", (r) => r.fav).sort((a, b) => a.name.localeCompare(b.name));
-    const ahead = Object.values(plans).flat().map((p) => ({ p, r: Store.get(p.recipe) })).filter((x) => x.r && (x.r.tags || []).some((t) => ["make-ahead", "leftovers", "instant-pot"].includes(t)));
-    const prepTasks = Store.all("prep", (t) => t.week === U.iso(mon)).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
-    return `
-      <div class="page-head"><div><div class="eyebrow">Meal Planner</div><h1 class="display">What’s for dinner?</h1></div>
-        <div class="actions"><button class="btn" data-act="mealsTab" data-t="${mst.tab === "week" ? "recipes" : "week"}">${mst.tab === "week" ? "📖 Recipe box" : "🗓️ Week view"}</button><button class="btn primary" data-act="newRecipe">${I.plus} New recipe</button></div></div>
-      ${mst.tab === "recipes" ? recipeBox() : `
-      <div class="cal-bar"><div class="nav"><button class="btn icon sm" data-act="mealWeek" data-d="-1" aria-label="Previous week">${I.left}</button>
-        <div class="ttl">${U.fmtDate(mon, { month: "short", day: "numeric" })} – ${U.fmtDate(days[6], { month: "short", day: "numeric" })}</div>
-        <button class="btn icon sm" data-act="mealWeek" data-d="1" aria-label="Next week">${I.right}</button><button class="btn sm" data-act="mealWeek" data-d="0">This week</button></div>
-        <div class="actions" style="display:flex;gap:8px"><button class="btn sm" data-act="copyWeek">${I.copy} Copy last week</button><button class="btn sm soft" data-act="toGrocery">${I.cart} Build grocery list</button></div></div>
-      ${H.groceryBanner()}
-      <div class="card" style="padding:16px;margin-bottom:var(--gap)">
+    const head = `<div class="page-head"><div><div class="eyebrow">Meals</div><h1 class="display">What’s for dinner?</h1></div>
+      <div class="actions"><button class="btn" data-act="mealsTab" data-t="${mst.tab === "week" ? "recipes" : "week"}">${mst.tab === "week" ? "📖 Recipes" : "🗓️ This week’s meals"}</button>${mst.tab === "recipes" ? `<button class="btn primary" data-act="newRecipe">${I.plus} New recipe</button>` : ""}</div></div>`;
+    if (mst.tab === "recipes") return head + recipeBox();
+    const start = mst.monday, days = [...Array(7)].map((_, i) => U.addDays(start, i)), today = U.today(), tIso = U.iso(today);
+    const plans = L.planWeek(start), t = tripState(U.iso(start));
+    const inWeek = days.some((d) => U.iso(d) === tIso);
+    const dn = (iso) => (L.planFor(iso).find((p) => p.slot === "dinner") || null);
+    const tonight = inWeek ? dn(tIso) : null, tr = tonight && Store.get(tonight.recipe);
+    const tmw = inWeek ? dn(U.iso(U.addDays(today, 1))) : null, tmr = tmw && Store.get(tmw.recipe);
+    const meat = tmr && !tmw.leftover ? (tmr.ingredients || []).filter((g) => g.aisle === "meat" && !/deli|bacon|sausage/i.test(g.item)).map((g) => g.item.toLowerCase().replace(/,.*$/, "")) : [];
+    const ord = (p, d) => (!p || p.leftover || !L.tripRec(L.trip(d).start) ? "" : L.inOrder(p) ? `<span class="dc-ord ok">✓ In Fry’s order</span>` : `<span class="dc-ord miss">Not in order</span>`);
+    const time = (r) => (r.prep || 0) + (r.cook || 0);
+    const nextStep = t.step === 1
+      ? `<div class="nextstep"><div class="ns-n">1</div><div class="grow"><div class="ns-h">${U.plural(t.empty.length, "dinner")} to pick</div><div class="small muted">Pick them yourself, or let the hub choose favorites you haven’t had lately.</div></div><button class="btn primary big" data-act="fillWeek">✨ Pick for me</button></div>`
+      : t.step === 2 ? `<div class="nextstep good"><div class="ns-n">✓</div><div class="grow"><div class="ns-h">All 7 dinners picked</div><div class="small muted">Next: order the groceries on Fry’s.</div></div><a class="btn primary big" href="#grocery">${I.cart} Order groceries</a></div>`
+      : H.groceryBanner();
+    return `${head}
+      ${weekSwitch()}
+      ${tr ? `<section class="tonight" data-act="openPlan" data-id="${tonight.id}" role="button">
+          <div class="tn-e">${tr.emoji || "🍽️"}</div>
+          <div class="grow"><div class="eyebrow">Tonight</div><div class="tn-t">${tonight.leftover ? "Leftovers: " : ""}${U.esc(tr.name)}</div>
+            <div class="tn-s">${time(tr) ? `⏱️ ${time(tr)} min` : ""}${L.servings(tonight) ? ` · Serves ${L.servings(tonight)}` : ""}${tonight.cook && tonight.cook !== "family" ? ` · ${U.esc((H.member(tonight.cook) || {}).name || "")} cooks` : ""}</div>
+            ${tmr ? `<div class="tn-next">Tomorrow: <b>${U.esc(tmr.name)}</b>${meat.length ? ` · 🧊 If the ${U.esc(meat[0])} is frozen, move it to the fridge tonight.` : ""}</div>` : ""}</div>
+          <span class="btn primary">Recipe</span></section>` : ""}
+      ${nextStep}
+      <div class="sec-h"><h2 class="h2">Dinners</h2><span class="small muted">Tap a dinner for the recipe</span></div>
+      <section class="dinners">${days.map((d) => {
+        const iso = U.iso(d), p = dn(iso), r = p && Store.get(p.recipe), isT = iso === tIso, shop = iso === L.trip(d).start;
+        return `<article class="dcard ${isT ? "today" : ""} ${r ? "" : "empty"}">
+          <div class="dc-day"><span class="dc-dw">${isT ? "Today" : U.dayName(d, "long")}</span><span class="dc-dt">${U.fmtDate(d, { month: "short", day: "numeric" })}</span>${shop ? `<span class="dc-shop" title="Grocery day">🛒</span>` : ""}</div>
+          ${r ? `<button class="dc-main" data-act="openPlan" data-id="${p.id}"><span class="dc-e">${r.emoji || "🍽️"}</span><span class="dc-txt"><span class="dc-t">${p.leftover ? "Leftovers: " : ""}${U.esc(r.name)}</span><span class="dc-s">${time(r) ? `${time(r)} min` : "No cooking"}${p.cook && p.cook !== "family" ? ` · ${U.esc((H.member(p.cook) || {}).name || "")}` : ""}</span></span></button>
+              <div class="dc-foot">${ord(p, d)}<button class="btn sm ghost" data-act="swapPlan" data-id="${p.id}">${L.tripRec(L.trip(d).start) ? "🔒 Change" : "Swap"}</button></div>`
+            : `<button class="dc-add" data-act="planSlot" data-date="${iso}" data-slot="dinner">${I.plus}<span>Pick dinner</span></button>`}
+        </article>`; }).join("")}</section>
+
+      <button class="more-toggle" data-act="mealsFull" aria-expanded="${mst.full}">${mst.full ? "▾" : "▸"} Breakfast, lunch &amp; snacks <span class="small muted">(${Object.values(plans).flat().filter((p) => p.slot !== "dinner").length} planned)</span></button>
+      ${mst.full ? fullWeek(start, days, plans, today) : ""}`;
+  });
+  /* The complete grid (all meals, drag & drop) lives behind “Breakfast, lunch & snacks” */
+  const fullWeek = (mon, days, plans, today) => {
+    const prepTasks = Store.all("prep", (t) => (t.date && t.date >= U.iso(mon) && t.date <= U.iso(days[6])) || t.week === U.iso(mon)).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+    return `<div class="card" style="padding:16px;margin-bottom:var(--gap)">
         <div class="mweek" role="grid" aria-label="Meal plan">
-          <div></div>${days.map((d) => `<div class="dh ${U.sameDay(d, today) ? "today" : ""} ${L.tripRec(L.trip(d).start) ? "stocked" : ""}"><div class="eyebrow">${U.dayName(d)}</div><div class="d">${d.getDate()}</div>${U.iso(d) === L.trip(d).start ? `<div class="shopday" title="Shopping day">🛒</div>` : ""}</div>`).join("")}
+          <div></div>${days.map((d) => `<div class="dh ${U.sameDay(d, today) ? "today" : ""}"><div class="eyebrow">${U.dayName(d)}</div><div class="d">${d.getDate()}</div></div>`).join("")}
           ${L.SLOTS.map(([slot, label, emoji]) => `<div class="rh">${emoji} ${label}</div>` + days.map((d) => {
             const iso = U.iso(d), p = (plans[iso] || []).find((x) => x.slot === slot), r = p && Store.get(p.recipe);
             return `<div class="slot" data-drop="${iso}|${slot}">${r ? `<button class="mcard" draggable="true" data-drag="${p.id}" data-act="openPlan" data-id="${p.id}" style="${r.g ? `--g:${r.g}` : ""}">
-                <div class="ph">${photo(r)}</div><div class="tx"><div class="title">${U.esc(r.name)}</div><div class="tiny">${p.leftover ? `Leftovers · ${L.leftoverServings(p)}` : `${L.servings(p) ? "Serves " + L.servings(p) : r.prep + r.cook ? r.prep + r.cook + " min" : ""}${p.cook && p.cook !== "family" ? ` · ${U.esc((H.member(p.cook) || {}).name || "")}` : ""}`}</div></div>${r.fav ? `<span class="fav">❤️</span>` : ""}${!p.leftover && L.tripRec(L.trip(d).start) ? (L.inOrder(p) ? `<span class="ord ok" title="Ingredients ordered">✓</span>` : `<span class="ord miss" title="Added after the order">!</span>`) : ""}</button>`
-              : `<button class="btn ghost" style="width:100%;height:100%;min-height:104px;color:var(--ink-3)" data-act="planSlot" data-date="${iso}" data-slot="${slot}" aria-label="Plan ${label} ${U.dayName(d, "long")}">${I.plus}</button>`}</div>`;
+                <div class="ph">${photo(r)}</div><div class="tx"><div class="title">${U.esc(r.name)}</div><div class="tiny">${p.leftover ? "Leftovers" : L.servings(p) ? "Serves " + L.servings(p) : ""}</div></div>${r.fav ? `<span class="fav">❤️</span>` : ""}</button>`
+              : `<button class="btn ghost" style="width:100%;height:100%;min-height:96px;color:var(--ink-3)" data-act="planSlot" data-date="${iso}" data-slot="${slot}" aria-label="Plan ${label} ${U.dayName(d, "long")}">${I.plus}</button>`}</div>`;
           }).join("")).join("")}
         </div>
-        <p class="tiny faint" style="margin:10px 0 0">✓ = ingredients ordered · ! = added after ordering · 🛒 = shopping day. Drag a meal to another day to move it. Tap a meal to see the recipe, change it, duplicate it or remove it.</p>
-      </div>
-      <div class="grid" style="grid-template-columns:1.2fr 1fr;align-items:start">
-        <div class="card"><div class="card-head"><div class="h2"><span class="ico">${I.chef}</span>Meal prep</div><button class="btn sm soft" data-act="newPrep">${I.plus} Prep task</button></div>
-          <div class="list">${prepTasks.length ? prepTasks.map((t) => `<div class="item ${t.done ? "done" : ""}"><input type="checkbox" class="check" ${t.done ? "checked" : ""} data-act="togglePrep" data-id="${t.id}" aria-label="${U.esc(t.title)}"><div class="grow"><div class="title">${U.esc(t.title)}</div><div class="small muted">${t.date ? U.relDay(U.parse(t.date)) : "Any day"}${t.who && t.who !== "family" ? " · " + U.esc((H.member(t.who) || {}).name || "") : ""}${t.mins ? ` · ${t.mins} min` : ""}</div></div><button class="btn sm icon ghost" data-act="editPrep" data-id="${t.id}" aria-label="Edit">${I.edit}</button></div>`).join("")
-            : `<div class="empty" style="padding:16px">No prep tasks yet. <button class="link" data-act="suggestPrep">Suggest from this week’s menu</button></div>`}</div></div>
-        <div class="card"><div class="card-head"><div class="h2"><span class="ico">${I.clock}</span>Make ahead</div></div>
-          <div class="list">${ahead.length ? [...new Map(ahead.map((x) => [x.r.id, x])).values()].map(({ p, r }) => `<div class="item"><span style="font-size:26px">${r.emoji}</span><div class="grow"><div class="title">${U.esc(r.name)}</div><div class="small muted">For ${U.dayName(U.parse(p.date), "long")} · ${(r.tags || []).filter((t) => ["make-ahead", "leftovers", "instant-pot"].includes(t)).join(", ")}</div></div></div>`).join("") : `<div class="empty" style="padding:16px">Recipes tagged “make-ahead” show up here.</div>`}</div>
-          ${favs.length ? `<div class="eyebrow" style="margin:16px 0 8px">❤️ Favorites</div><div style="display:flex;flex-wrap:wrap;gap:8px">${favs.map((r) => `<span class="chip" draggable="true" data-dragrecipe="${r.id}" style="cursor:grab">${r.emoji} ${U.esc(r.name)}</span>`).join("")}</div><p class="tiny faint">Drag a favorite onto any day.</p>` : ""}
-        </div>
-      </div>`}`;
-  });
+        <p class="tiny faint" style="margin:10px 0 0">Drag a meal to another day to move it.</p>
+        <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn sm" data-act="copyWeek">${I.copy} Copy last week</button><button class="btn sm soft" data-act="newPrep">${I.plus} Prep task</button>${prepTasks.length ? "" : `<button class="btn sm ghost" data-act="suggestPrep">Suggest prep</button>`}</div>
+        ${prepTasks.length ? `<div class="list" style="margin-top:12px">${prepTasks.map((t) => `<div class="item ${t.done ? "done" : ""}"><input type="checkbox" class="check" ${t.done ? "checked" : ""} data-act="togglePrep" data-id="${t.id}" aria-label="${U.esc(t.title)}"><div class="grow"><div class="title">${U.esc(t.title)}</div><div class="small muted">${t.date ? U.relDay(U.parse(t.date)) : "Any day"}${t.mins ? ` · ${t.mins} min` : ""}</div></div><button class="btn sm icon ghost" data-act="editPrep" data-id="${t.id}" aria-label="Edit">${I.edit}</button></div>`).join("")}</div>` : ""}
+      </div>`;
+  };
   H.act("mealsTab", (el) => { mst.tab = el.dataset.t; H.render(); });
-  H.act("mealWeek", (el) => { const d = +el.dataset.d; mst.monday = d ? U.addDays(mst.monday, 7 * d) : U.monday(U.today()); H.render(); });
+  H.act("mealWeek", (el) => { const d = +el.dataset.d; gst.monday = d ? U.addDays(gst.monday, 7 * d) : L.tripStart(U.today()); H.render(); });
 
   /* Drag & drop between slots (mouse + touch via pointer events) */
   let drag = null;
@@ -116,16 +218,18 @@
     if (touch.active) { e.preventDefault(); touch.card.classList.remove("dragging"); if (touch.over) { drag = { plan: touch.id }; dropOn(touch.over.dataset.drop); drag = null; } ui.$$(".slot.drop").forEach((x) => x.classList.remove("drop")); }
     touch = null;
   });
-  const dropOn = (key) => {
+  const dropOn = async (key) => {
     const [date, slot] = key.split("|");
     const target = L.planFor(date).find((x) => x.slot === slot);
-    if (drag.plan) {
-      const src = Store.get(drag.plan); if (!src || (src.date === date && src.slot === slot)) return;
+    const dp = drag.plan, dr = drag.recipe;
+    if (!(await H.orderedGuard([date, dp && (Store.get(dp) || {}).date]))) return;
+    if (dp) {
+      const src = Store.get(dp); if (!src || (src.date === date && src.slot === slot)) return;
       if (target) Store.patch(target.id, { date: src.date, slot: src.slot });
       Store.patch(src.id, { date, slot });
       ui.toast(target ? "Swapped meals" : `Moved to ${U.dayName(U.parse(date), "long")}`);
-    } else if (drag.recipe) {
-      if (target) Store.patch(target.id, { recipe: drag.recipe, demo: false }); else Store.put("plan", { date, slot, recipe: drag.recipe, cook: "family" });
+    } else if (dr) {
+      if (target) Store.patch(target.id, { recipe: dr, demo: false }); else Store.put("plan", { date, slot, recipe: dr, cook: "family" });
       ui.toast("Added to the plan");
     }
   };
@@ -176,8 +280,9 @@
             ${p.notes || r.notes ? `<div class="h3" style="margin:14px 0 6px">Notes</div><p class="muted">${U.esc(p.notes || r.notes)}</p>` : ""}</div>
         </div>`,
       foot: `<button class="btn danger" data-a="remove">${I.trash} Remove</button><div class="r"><button class="btn" data-a="fav">${r.fav ? I.heartFill : I.heart} ${r.fav ? "Favorite" : "Save favorite"}</button><button class="btn" data-a="dup">${I.copy} Duplicate</button><button class="btn" data-a="swap">Change</button><button class="btn primary" data-a="edit">${I.edit} Edit recipe</button></div>`,
-      onMount: (el2) => el2.querySelectorAll("[data-a]").forEach((b) => (b.onclick = () => {
+      onMount: (el2) => el2.querySelectorAll("[data-a]").forEach((b) => (b.onclick = async () => {
         const a = b.dataset.a; s.close();
+        if ((a === "remove" || a === "swap") && !(await H.orderedGuard(p.date))) return;
         if (a === "remove") ui.softDelete(p.id, "Meal removed");
         if (a === "fav") { Store.patch(r.id, { fav: !r.fav }); ui.toast(r.fav ? "Removed from favorites" : "Saved to favorites ❤️"); }
         if (a === "swap") H.mealPick({ date: p.date, slot: p.slot, planId: p.id });
@@ -199,6 +304,7 @@
     });
   };
   H.act("copyWeek", async () => {
+    if (!(await H.orderedGuard(U.iso(gst.monday)))) return;
     const prev = U.addDays(mst.monday, -7), src = Object.values(L.planWeek(prev)).flat();
     if (!src.length) { ui.toast("Last week has no meals to copy"); return; }
     if (Object.values(L.planWeek(mst.monday)).flat().length && !(await ui.confirm("Replace this week’s meals with last week’s?", { ok: "Replace", danger: false }))) return;
@@ -271,7 +377,7 @@
       foot: `${t.id ? `<button class="btn danger" data-del>${I.trash}</button>` : ""}<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Save</button></div>`,
       onMount: (el, s) => {
         const f = el.querySelector("#pf");
-        el.querySelector("[data-save]").onclick = () => { if (!f.reportValidity()) return; const d = ui.formData(f); Store.put("prep", Object.assign({}, t, d, { week: U.iso(mst.monday), mins: +d.mins || 0 })); s.close(); };
+        el.querySelector("[data-save]").onclick = () => { if (!f.reportValidity()) return; const d = ui.formData(f); Store.put("prep", Object.assign({}, t, d, { week: U.iso(gst.monday), mins: +d.mins || 0 })); s.close(); };
         const del = el.querySelector("[data-del]"); if (del) del.onclick = () => { s.close(); ui.softDelete(t.id, "Prep task removed"); };
       },
     });
@@ -281,8 +387,8 @@
   H.act("togglePrep", (el) => { const t = Store.get(el.dataset.id); Store.patch(t.id, { done: !t.done, doneAt: Date.now() }); if (!t.done) ui.toast("Prep done ✓"); });
   H.act("suggestPrep", () => {
     const plans = Object.values(L.planWeek(mst.monday)).flat(), sun = U.iso(U.addDays(mst.monday, 6)), seen = new Set();
-    plans.forEach((p) => { const r = Store.get(p.recipe); if (!r || seen.has(r.id) || !(r.tags || []).some((t) => ["make-ahead", "instant-pot"].includes(t))) return; seen.add(r.id); Store.put("prep", { week: U.iso(mst.monday), title: `Make ${r.name.toLowerCase()}`, date: U.iso(U.addDays(U.parse(p.date), -1)) < U.iso(mst.monday) ? U.iso(mst.monday) : U.iso(U.addDays(U.parse(p.date), -1)), mins: r.prep + r.cook, who: "family" }); });
-    Store.put("prep", { week: U.iso(mst.monday), title: "Wash & chop produce for the week", date: U.iso(mst.monday), mins: 30, who: "family" });
+    plans.forEach((p) => { const r = Store.get(p.recipe); if (!r || seen.has(r.id) || !(r.tags || []).some((t) => ["make-ahead", "instant-pot"].includes(t))) return; seen.add(r.id); Store.put("prep", { week: U.iso(gst.monday), title: `Make ${r.name.toLowerCase()}`, date: U.iso(U.addDays(U.parse(p.date), -1)) < U.iso(mst.monday) ? U.iso(mst.monday) : U.iso(U.addDays(U.parse(p.date), -1)), mins: r.prep + r.cook, who: "family" }); });
+    Store.put("prep", { week: U.iso(gst.monday), title: "Wash & chop produce for the week", date: U.iso(mst.monday), mins: 30, who: "family" });
     ui.toast("Prep plan created");
   });
 
@@ -300,68 +406,55 @@
   const manual = () => Store.all("grocery").filter((g) => !g.hidden && (!g.trip || g.trip <= U.iso(U.addDays(gst.monday, 6))));
   H.groceryItems = (monday = gst.monday) => [...fromPlan(monday), ...manual()];
 
-  /* Week picker + that trip's menu, at the top of the grocery list */
-  const tripBar = () => {
-    const start = gst.monday, end = U.addDays(start, 6), isNow = U.iso(start) === L.trip().start, today = U.iso(U.today());
-    const days = [...Array(7)].map((_, i) => U.addDays(start, i));
-    const SL = { breakfast: "🍳", lunch: "🥗", dinner: "🍽️", snack: "🍎" };
-    return `<section class="card tripbar">
-      <div class="tb-head">
-        <button class="btn icon" data-act="gWeek" data-d="-1" aria-label="Previous week">${I.left}</button>
-        <div class="tb-title"><div class="eyebrow">${isNow ? "This week’s groceries" : U.iso(start) > L.trip().start ? "Upcoming groceries" : "Past groceries"}</div><div class="h2">${U.fmtDate(start, { weekday: "short", month: "short", day: "numeric" })} – ${U.fmtDate(end, { weekday: "short", month: "short", day: "numeric" })}</div></div>
-        <button class="btn icon" data-act="gWeek" data-d="1" aria-label="Next week">${I.right}</button>
-        ${isNow ? "" : `<button class="btn sm" data-act="gWeek" data-d="0">This week</button>`}
-      </div>
-      <div class="tb-days" role="list">${days.map((d) => {
-        const iso = U.iso(d), plans = L.planFor(iso).filter((p) => p.recipe && Store.get(p.recipe));
-        const din = plans.find((p) => p.slot === "dinner"), r = din && Store.get(din.recipe), others = plans.filter((p) => p !== din);
-        return `<div class="tb-day ${iso === today ? "today" : ""}" role="listitem">
-          <div class="tb-dn"><span class="eyebrow">${U.dayName(d)}</span><b>${d.getDate()}</b></div>
-          ${r ? `<button class="tb-meal" data-act="openPlan" data-id="${din.id}"><span>${r.emoji || "🍽️"}</span><span class="tb-mt">${din.leftover ? "Leftovers: " : ""}${U.esc(r.name)}</span></button>` : `<button class="tb-meal empty" data-act="planSlot" data-date="${iso}" data-slot="dinner">${I.plus} Dinner</button>`}
-          ${others.length ? `<div class="tb-more">${others.map((p) => `<span title="${U.esc((Store.get(p.recipe) || {}).name || "")}">${SL[p.slot] || "•"}</span>`).join("")}</div>` : ""}
-        </div>`; }).join("")}</div>
-    </section>`;
+  /* That week's dinners, swipeable, at the top of the grocery screen */
+  const menuStrip = () => {
+    const start = gst.monday, today = U.iso(U.today());
+    return `<div class="tb-days" role="list" aria-label="This week’s dinners">${[...Array(7)].map((_, i) => {
+      const d = U.addDays(start, i), iso = U.iso(d), p = L.planFor(iso).find((x) => x.slot === "dinner"), r = p && Store.get(p.recipe);
+      return `<div class="tb-day ${iso === today ? "today" : ""}" role="listitem"><div class="tb-dn"><span class="eyebrow">${U.dayName(d)}</span><b>${d.getDate()}</b></div>
+        ${r ? `<button class="tb-meal" data-act="openPlan" data-id="${p.id}"><span>${r.emoji || "🍽️"}</span><span class="tb-mt">${p.leftover ? "Leftovers: " : ""}${U.esc(r.name)}</span></button>` : `<button class="tb-meal empty" data-act="planSlot" data-date="${iso}" data-slot="dinner">${I.plus} Dinner</button>`}</div>`;
+    }).join("")}</div>`;
   };
-
-  /* Banner for whichever trip the grocery list is showing */
-  const tripBanner = () => {
-    const t = U.iso(gst.monday), rec = L.tripRec(t), meals = L.tripMeals(t), end = U.iso(U.addDays(gst.monday, 6));
-    if (rec) { const late = meals.filter((p) => !L.inOrder(p)); return `<div class="gbanner ${late.length ? "warn" : "good"}"><span class="gb-i">${late.length ? "🟡" : "✅"}</span><div class="grow"><div class="gb-h">Ordered ${U.relDay(new Date(rec.at)).toLowerCase()}${rec.by && H.member(rec.by) ? ` by ${U.esc(H.member(rec.by).name)}` : ""} · ${md(t)} – ${md(end)}</div><div class="small muted">${late.length ? `Not in the order: ${late.map((p) => U.esc((Store.get(p.recipe) || {}).name || "")).join(", ")}` : `Covers all ${U.plural(meals.length, "planned meal")}.`}</div></div><div class="gb-b"><button class="btn sm ghost" data-act="gUnmark" data-trip="${t}">Undo</button></div></div>`; }
-    return `<div class="gbanner warn"><span class="gb-i">🛒</span><div class="grow"><div class="gb-h">Trip ${md(t)} – ${md(end)} · not ordered yet</div><div class="small muted">${meals.length ? `Covers ${U.plural(meals.length, "planned meal")}. When you place the order (Fry’s pickup or in store), mark it here.` : "No meals planned for this trip yet."}</div></div><div class="gb-b"><button class="btn sm primary" data-act="gMarkOrdered" data-trip="${t}">${I.check} Mark as ordered</button></div></div>`;
+  /* The three steps, with exactly one big next action */
+  const steps = (t, items) => {
+    const left = items.filter((g) => !g.got).length;
+    const pill = (n, label, done, on) => `<li class="${done ? "done" : ""} ${on ? "on" : ""}"><span class="sp-n">${done ? "✓" : n}</span>${label}</li>`;
+    let body = "";
+    if (t.step === 1) body = `<div class="ns-h">Pick ${U.plural(t.empty.length, "more dinner")} first</div><div class="small muted">The list builds itself from the dinners you pick.</div>
+      <div class="st-b"><a class="btn primary big" href="#meals">🍽️ Pick dinners</a><button class="btn ghost" data-act="gSkipPlan" data-trip="${t.start}">Order anyway</button></div>`;
+    else if (t.step === 2) body = `<div class="ns-h">Order on Fry’s</div>
+      <ol class="howto"><li><b>Copy the list</b> (or tap 🔍 next to each item to find it on Fry’s)</li><li><b>Add it all</b> to your Fry’s pickup cart</li><li>Come back and tap <b>I placed the order</b></li></ol>
+      <div class="st-b"><button class="btn big" data-act="copyList">${I.copy} Copy list</button><a class="btn big" href="${FRYS}" target="_blank" rel="noopener">Open Fry’s ↗</a><button class="btn primary big" data-act="gOrdered" data-trip="${t.start}">${I.check} I placed the order</button></div>
+      <div class="small muted">${left ? `${U.plural(left, "item")} on the list` : "Everything’s checked off"}</div>`;
+    else if (t.step === 3) body = `<div class="ns-h">Pick up${t.rec.pickupDate ? ` ${U.esc(pickupText(t.rec))}` : ""}</div><div class="small muted">${t.rec.pickupDate ? "It’s on the calendar, and Home will remind you that day." : "Add the pickup time so it shows on the calendar."}${t.late.length ? ` · ⚠️ Not in the order: ${t.late.map((p) => U.esc((Store.get(p.recipe) || {}).name || "")).join(", ")}` : ""}</div>
+      <div class="st-b"><button class="btn primary big" data-act="gPicked" data-trip="${t.start}">${I.check} Picked up</button><button class="btn" data-act="gOrdered" data-trip="${t.start}">${t.rec.pickupDate ? "Change pickup" : "Add pickup time"}</button></div>`;
+    else body = `<div class="ns-h">Done! Groceries are home 🎉</div><div class="small muted">Picked up ${U.relDay(new Date(t.rec.pickedAt)).toLowerCase()}. Nice work.</div>
+      <div class="st-b"><button class="btn primary big" data-act="wkNav" data-d="1">Plan next week ›</button><button class="btn ghost" data-act="gUnpick" data-trip="${t.start}">Not picked up yet</button></div>`;
+    return `<section class="steps card"><ol class="step-pills">${pill(1, "Pick dinners", t.step > 1, t.step === 1)}${pill(2, "Order on Fry’s", t.step > 2, t.step === 2)}${pill(3, "Pick up", t.step > 3, t.step === 3)}</ol><div class="st-body">${body}</div></section>`;
   };
 
   H.view("grocery", () => {
-    const items = H.groceryItems();
+    const t = tripState(U.iso(gst.monday)), items = H.groceryItems();
     const left = items.filter((g) => !g.got), got = items.filter((g) => g.got);
     const byCat = (list) => L.AISLES.map(([k, l, e]) => [k, l, e, list.filter((g) => g.cat === k)]).filter((x) => x[3].length);
+    const ordered = t.step >= 3;
     return `
-      <div class="page-head"><div><div class="eyebrow">Smart Grocery List</div><h1 class="display">Let’s stock up</h1></div>
-        <div class="actions"><button class="btn primary" data-act="shopMode" ${left.length ? "" : "disabled"}>${I.cart} Shopping mode</button></div></div>
-      ${tripBar()}
-      ${tripBanner()}
-      <div class="gro">
-        <div>
-          <form class="add-bar" id="gadd" autocomplete="off"><input class="input" name="name" placeholder="Add an item… (e.g. 2 lb grapes)" aria-label="Add grocery item">
-            <select class="input" name="cat" style="max-width:190px" aria-label="Aisle">${L.AISLES.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>
-            <button class="btn primary">${I.plus} Add</button></form>
-          ${left.length ? byCat(left).map(([k, l, e, list]) => `<div class="gcat"><div class="gcat-h"><span class="e">${e}</span><div class="h3">${l}</div><span class="chip">${list.length}</span></div>${list.map(gRow).join("")}</div>`).join("") : `<div class="card empty"><div class="art">🧺</div>All done! Nothing left to buy.</div>`}
-          ${got.length ? `<details class="gcat" ${left.length ? "" : "open"}><summary class="gcat-h" style="cursor:pointer;list-style:none"><span class="e">✅</span><div class="h3">In the cart</div><span class="chip">${got.length}</span></summary><div style="margin-top:8px">${got.map(gRow).join("")}</div></details>` : ""}
-        </div>
-        <aside class="grid" style="position:sticky;top:20px">
-          <div class="card"><div class="h3">Trip summary</div>
-            <div style="display:flex;align-items:center;gap:16px;margin:14px 0"><div class="ring" style="--p:${items.length ? Math.round((got.length / items.length) * 100) : 0};--s:76px"><span class="num" style="font-size:16px">${got.length}/${items.length}</span></div><div class="small muted">${left.length ? `${left.length} items left` : "Everything’s in the cart"}</div></div>
-            <div style="display:flex;flex-direction:column;gap:8px">
-              <button class="btn sm" data-act="clearGot" ${got.length ? "" : "disabled"}>${I.check} Finish trip &amp; clear the cart</button>
-              <button class="btn sm" data-act="copyList">${I.copy} Copy list</button>
-            </div>
-            <p class="tiny faint" style="margin:12px 0 0">Unchecked items carry over to the next trip automatically.</p></div>
-          <div class="card"><div class="h3" style="margin-bottom:8px">From the meal plan</div><p class="small muted" style="margin:0">${fromPlan(gst.monday).length} ingredients combined from ${new Set(Object.values(L.planWeek(gst.monday)).flat().map((p) => p.recipe)).size} recipes. Change a recipe’s ingredients and this list updates by itself.</p></div>
-        </aside>
-      </div>`;
+      <div class="page-head"><div><div class="eyebrow">Groceries</div><h1 class="display">${t.step === 4 ? "All set this week" : t.step === 3 ? "Ready for pickup" : "Let’s get groceries"}</h1></div></div>
+      ${weekSwitch()}
+      ${menuStrip()}
+      ${steps(t, items)}
+      ${ordered ? `<details class="card ordered-list"><summary class="h3">📦 What we ordered <span class="chip">${items.length}</span></summary><div style="margin-top:12px">${byCat(items).map(([k, l, e, list]) => `<div class="gcat"><div class="gcat-h"><span class="e">${e}</span><div class="h3">${l}</div></div>${list.map((g) => gRow(g, true)).join("")}</div>`).join("")}</div></details>
+          <div class="small muted" style="margin:12px 4px">Need something extra? Add it to next week’s list.</div>`
+      : `<div class="sec-h"><h2 class="h2">Shopping list</h2><span class="small muted">${left.length ? `${U.plural(left.length, "item")} left · tap to check off` : "All checked off"}</span></div>
+      <form class="add-bar" id="gadd" autocomplete="off"><input class="input big" name="name" placeholder="Add something… (diapers, 2 lb grapes)" aria-label="Add grocery item"><button class="btn primary big">${I.plus} Add</button></form>
+      ${left.length ? byCat(left).map(([k, l, e, list]) => `<div class="gcat"><div class="gcat-h"><span class="e">${e}</span><div class="h3">${l}</div><span class="chip">${list.length}</span></div>${list.map((g) => gRow(g)).join("")}</div>`).join("") : `<div class="card empty"><div class="art">🧺</div>${items.length ? "Everything’s checked off." : "No groceries yet. Pick some dinners and the list fills in."}</div>`}
+      ${got.length ? `<details class="gcat"><summary class="gcat-h" style="cursor:pointer;list-style:none"><span class="e">✅</span><div class="h3">Checked off</div><span class="chip">${got.length}</span></summary><div style="margin-top:8px">${got.map((g) => gRow(g)).join("")}</div></details>` : ""}
+      <p class="small muted" style="margin:18px 4px">Shopping in the store instead? <button class="link" data-act="shopMode" ${left.length ? "" : "disabled"}>Open the big-button store list</button></p>`}`;
   });
+  H.act("gSkipPlan", (el) => orderPlaced(el.dataset.trip));
   H.views.grocery.after = (root) => {
     const f = root.querySelector("#gadd");
-    f.onsubmit = (e) => { e.preventDefault(); const d = ui.formData(f); if (!d.name) return; addManual(d.name, d.cat); f.name.value = ""; f.name.focus(); };
+    if (f) f.onsubmit = (e) => { e.preventDefault(); const d = ui.formData(f); if (!d.name) return; addManual(d.name, ""); f.name.value = ""; f.name.focus(); };
   };
   const parseItem = (txt) => { const m = txt.match(/^\s*(\d+(?:\.\d+)?|\d+\/\d+)\s*([a-zA-Z]+\.?)?\s+(.+)$/); if (!m) return { name: txt.trim(), qty: 1, unit: "" }; const units = ["lb", "lbs", "oz", "cup", "cups", "bag", "bags", "box", "boxes", "can", "cans", "jar", "jars", "pack", "packs", "dozen", "gal", "bunch", "head", "heads", "loaf"]; const q = m[1].includes("/") ? m[1].split("/").reduce((a, b) => a / b) : +m[1]; if (m[2] && units.includes(m[2].toLowerCase().replace(".", ""))) return { name: m[3].trim(), qty: q, unit: m[2].toLowerCase() }; return { name: ((m[2] || "") + " " + m[3]).trim(), qty: q, unit: "" }; };
   const guessCat = (n) => { n = n.toLowerCase(); const map = [["baby", /diaper|wipe|formula|baby|pacifier/], ["household", /paper|towel|soap|detergent|trash bag|foil|cleaner|tissue/], ["beverages", /water|juice|coffee|tea|soda|milk(?!.*almond)/], ["produce", /apple|banana|berr|grape|lettuce|spinach|onion|tomato|potato|carrot|pepper|avocado|lemon|lime|herb|cilantro|broccoli|zucchini|cucumber/], ["meat", /chicken|beef|turkey|pork|salmon|fish|shrimp|steak|bacon|sausage/], ["dairy", /egg|cheese|yogurt|butter|cream|milk/], ["bakery", /bread|bun|bagel|tortilla|muffin/], ["frozen", /frozen|ice cream/], ["snacks", /chip|cracker|cookie|bar|popcorn|pretzel/]]; const hit = map.find(([, re]) => re.test(n)); return hit ? hit[0] : null; };
@@ -374,13 +467,12 @@
       onMount: (el, s) => el.querySelector("[data-save]").onclick = () => { const f = el.querySelector("#ga"), d = ui.formData(f); const lines = d.items.split("\n").map((x) => x.trim()).filter(Boolean); lines.forEach((t) => { const p = parseItem(t); Store.put("grocery", { name: p.name, qty: p.qty, unit: p.unit, cat: guessCat(p.name) || "other", who: d.who === "family" ? "" : d.who, source: "manual", got: false }); }); s.close(); ui.toast(`Added ${U.plural(lines.length, "item")}`); },
     });
   };
-  const qtyLabel = (g) => { const q = (g.qty || 0) + (g.adj || 0); if (g.staple) return "Pantry staple"; const need = L.qtyText(q || null, g.unit); const buy = !g.adj && g.buy; return buy ? `Buy ${buy} · ${need} needed` : need; };
-  const gRow = (g) => `<div class="gitem ${g.got ? "got" : ""}">
-      <input type="checkbox" class="check" ${g.got ? "checked" : ""} data-act="gToggle" data-id="${g.id}" aria-label="${U.esc(g.name)}">
-      <div class="grow"><div class="title">${U.esc(g.name)}</div><div class="sub">${U.esc(qtyLabel(g))}${g.meals ? ` · for ${U.esc(g.meals.slice(0, 2).join(", "))}${g.meals.length > 2 ? "…" : ""}` : ""}${g.note ? ` · 📝 ${U.esc(g.note)}` : ""}${g.carried ? " · carried over" : ""}</div></div>
-      ${g.who ? ui.avatar(g.who, 30) : ""}
-      ${!g.staple ? `<span class="qty"><button data-act="gQty" data-id="${g.id}" data-d="-1" aria-label="Less">−</button><span class="num">${U.frac((g.qty || 0) + (g.adj || 0)) || 0}</span><button data-act="gQty" data-id="${g.id}" data-d="1" aria-label="More">+</button></span>` : ""}
-      <button class="btn sm icon ghost" data-act="gEdit" data-id="${g.id}" aria-label="Edit">${I.edit}</button></div>`;
+  const qtyLabel = (g) => { const q = (g.qty || 0) + (g.adj || 0); if (g.staple) return "Check the pantry"; const need = L.qtyText(q || null, g.unit); const buy = !g.adj && g.buy; return buy ? `Buy ${buy}` : need; };
+  const gRow = (g, ro) => `<div class="gitem ${g.got ? "got" : ""}">
+      ${ro ? "" : `<input type="checkbox" class="check" ${g.got ? "checked" : ""} data-act="gToggle" data-id="${g.id}" aria-label="${U.esc(g.name)}">`}
+      <div class="grow" ${ro ? "" : `data-act="gToggle" data-id="${g.id}" role="button"`}><div class="title">${U.esc(g.name)}</div><div class="sub">${U.esc(qtyLabel(g))}${g.note ? ` · ${U.esc(g.note)}` : ""}</div></div>
+      ${ro ? "" : `<a class="btn sm icon ghost" href="${frysSearch(g.name)}" target="_blank" rel="noopener" aria-label="Find ${U.esc(g.name)} on Fry’s" title="Find on Fry’s">🔍</a>
+      <button class="btn sm icon ghost" data-act="gEdit" data-id="${g.id}" aria-label="Change ${U.esc(g.name)}">${I.edit}</button>`}</div>`;
   const findItem = (id) => H.groceryItems().find((g) => g.id === id) || H.groceryItems(U.addDays(gst.monday, -7)).find((g) => g.id === id);
   const savePlanItem = (g, patch) => Store.put("gstate", Object.assign({ id: g.id, week: g.week, got: g.got, note: g.note, who: g.who, adj: g.adj }, patch));
   const upd = (g, patch) => (g.source === "plan" ? savePlanItem(g, patch) : Store.patch(g.id, patch));
@@ -393,13 +485,13 @@
       title: g.name, eyebrow: g.source === "plan" ? "From the meal plan" : "Grocery item",
       body: `<form id="ge">${g.source === "manual" ? `<div class="field"><label>Item</label><input class="input" name="name" value="${U.esc(g.name)}"></div><div class="row2"><div class="field"><label>Quantity</label><input class="input" name="qty" type="number" step="0.25" min="0" value="${g.qty || 1}"></div><div class="field"><label>Unit</label><input class="input" name="unit" value="${U.esc(g.unit || "")}"></div></div>
         <div class="field"><label>Aisle</label><select class="input" name="cat">${L.AISLES.map(([k, l]) => `<option value="${k}" ${g.cat === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>` : `<p class="muted small">Used in: ${U.esc((g.meals || []).join(", "))}</p>`}
-        <div class="field"><span class="lbl">Who’s getting it?</span>${ui.whoPicker("who", g.who || "family")}</div>
+        ${g.source === "plan" && !g.staple ? `<div class="field"><label>How much to buy ${g.unit ? `<span class="faint">(${U.esc(g.unit)})</span>` : ""}</label><input class="input big" name="amt" type="number" step="0.25" min="0" value="${(g.qty || 0) + (g.adj || 0)}"></div>` : ""}
         <div class="field"><label>Note</label><input class="input" name="note" value="${U.esc(g.note || "")}" placeholder="Brand, size, organic…"></div></form>`,
-      foot: `<button class="btn danger" data-del>${I.trash} Remove</button><div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Save</button></div>`,
+      foot: `<button class="btn" data-del>🏠 We have it</button><div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Save</button></div>`,
       onMount: (el2, s) => {
         const f = el2.querySelector("#ge");
-        el2.querySelector("[data-save]").onclick = () => { const d = ui.formData(f); const patch = { note: d.note, who: d.who === "family" ? "" : d.who }; if (g.source === "manual") Object.assign(patch, { name: d.name || g.name, qty: +d.qty || 0, unit: d.unit, cat: d.cat }); upd(g, patch); s.close(); };
-        el2.querySelector("[data-del]").onclick = () => { s.close(); if (g.source === "plan") { savePlanItem(g, { hidden: true }); ui.toast("Removed from this week’s list", { undo: () => savePlanItem(g, { hidden: false }) }); } else ui.softDelete(g.id, "Item removed"); };
+        el2.querySelector("[data-save]").onclick = () => { const d = ui.formData(f); const patch = { note: d.note }; if (g.source === "plan" && d.amt !== undefined && d.amt !== "") patch.adj = +d.amt - (g.qty || 0); if (g.source === "manual") Object.assign(patch, { name: d.name || g.name, qty: +d.qty || 0, unit: d.unit, cat: d.cat }); upd(g, patch); s.close(); };
+        el2.querySelector("[data-del]").onclick = () => { s.close(); if (g.source === "plan") { savePlanItem(g, { hidden: true }); ui.toast("Off the list. We have it.", { undo: () => savePlanItem(g, { hidden: false }) }); } else ui.softDelete(g.id, "Off the list"); };
       },
     });
   });
@@ -411,9 +503,9 @@
     ui.celebrate("Groceries done!", "🛒", "Unfinished items carried over.");
   });
   H.act("copyList", () => {
-    const items = H.groceryItems().filter((g) => !g.got);
-    const txt = L.AISLES.map(([k, l]) => { const list = items.filter((g) => g.cat === k); return list.length ? `${l.toUpperCase()}\n` + list.map((g) => `• ${g.name}${qtyLabel(g) ? " · " + qtyLabel(g) : ""}`).join("\n") : ""; }).filter(Boolean).join("\n\n");
-    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => ui.toast("List copied"), () => ui.download("grocery-list.txt", txt, "text/plain"));
+    const items = H.groceryItems().filter((g) => !g.got && !g.staple);
+    const txt = `Fry’s order · ${md(U.iso(gst.monday))} – ${md(U.iso(U.addDays(gst.monday, 6)))}\n\n` + L.AISLES.map(([k, l]) => { const list = items.filter((g) => g.cat === k); return list.length ? `${l.toUpperCase()}\n` + list.map((g) => `☐ ${g.name}${qtyLabel(g) ? " (" + qtyLabel(g).replace(/^Buy /, "") + ")" : ""}`).join("\n") : ""; }).filter(Boolean).join("\n\n");
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => ui.toast(`List copied (${U.plural(items.length, "item")}). Paste it in Notes next to the Fry’s app.`), () => ui.download("frys-list.txt", txt, "text/plain"));
   });
   H.act("toGrocery", () => { gst.monday = L.tripStart(U.addDays(mst.monday, 2)); H.go("grocery"); });
 

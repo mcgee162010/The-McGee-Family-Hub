@@ -197,7 +197,17 @@
       if (error) throw error;
       Sync.family = fam;
       if (!fam) { Sync.setStatus("nofamily"); return; }
-      if (!Store.meta.syncedOnce) { dropLocalSamples(); Store.meta.syncedOnce = Date.now(); }
+      if (!Store.meta.syncedOnce) {
+        /* First sync on a device joining an existing family: the family copy wins. Throw away anything this
+           device built on its own before signing in (starter menu, samples) so it can't overwrite the
+           family's meals, orders or edits. Levi's calendar is kept only if the family doesn't have one yet. */
+        const keep = Store.dirty.has("levi-plan") ? Store.recs["levi-plan"] : null;
+        [...Store.dirty].forEach((id) => delete Store.recs[id]); Store.dirty.clear();
+        Store.meta.pulledAt = 0; Store.save();
+        await Sync.pull(true);
+        if (keep && !Store.get("levi-plan")) { Store.recs["levi-plan"] = keep; Store.dirty.add("levi-plan"); }
+        Store.meta.syncedOnce = Date.now(); Store.save(); Store.emit();
+      }
       await Sync.pull(true);
       await Sync.push();
       Sync.subscribe();

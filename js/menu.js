@@ -155,4 +155,22 @@
       Store.put("prep", { id: "prep_m_eggbites_1203", week: "2026-11-30", title: "Bake 2 dozen egg bites", date: "2026-12-03", mins: 40, who: "family" });
     Store.meta.packs = Object.assign({}, Store.meta.packs, { "eggbites-start-1203": Date.now() }); Store.save();
   };
+
+  /* This week's groceries were already ordered on Fry's (Dec 2). Record it with an exact snapshot of the
+     meals, so the hub keeps them as-is and flags anything that changes. Old timestamp: a real record from
+     another device (e.g. one with a pickup time) always wins. */
+  const base3 = H.applyMenuPacks;
+  H.applyMenuPacks = () => {
+    base3();
+    if ((Store.meta.packs || {})["ordered-2026-12-02"]) return;
+    const have = Store.get("trip_2026-12-02");
+    if (have && !have.recipes) Store.patch(have.id, { recipes: L.snapshot("2026-12-02") });
+    if (!have) {
+      const at = Date.UTC(2026, 11, 2, 19, 0);
+      const meals = L.tripMeals("2026-12-02");
+      const rec = Store.put("trip", { id: "trip_2026-12-02", start: "2026-12-02", at, by: "ben", meals: meals.map((x) => x.id), recipes: L.snapshot("2026-12-02"), pickupDate: "", pickupTime: "" });
+      rec.updatedAt = at; Store.save();
+    }
+    Store.meta.packs = Object.assign({}, Store.meta.packs, { "ordered-2026-12-02": Date.now() }); Store.save();
+  };
 })();

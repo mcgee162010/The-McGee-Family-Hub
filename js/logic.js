@@ -428,7 +428,12 @@
   L.tripRec = (startIso) => Store.get("trip_" + startIso);
   L.tripMeals = (startIso) => { const out = []; for (let i = 0; i < 7; i++) { const k = U.iso(U.addDays(U.parse(startIso), i)); L.planFor(k).forEach((p) => { if (!p.leftover && p.recipe && Store.get(p.recipe)) out.push(p); }); } return out; };
   /* Meals added after the order was placed aren't in it. */
-  L.inOrder = (p) => { const t = L.tripRec(L.trip(U.parse(p.date)).start); return !!t && (!p.createdAt || p.createdAt <= (t.at || 0)); };
+  L.inOrder = (p) => {
+    const t = L.tripRec(L.trip(U.parse(p.date)).start); if (!t) return false;
+    if (t.recipes) return t.recipes[p.id] === p.recipe;            // exact snapshot taken when ordered
+    return !p.createdAt || p.createdAt <= (t.at || 0);
+  };
+  L.snapshot = (startIso) => Object.fromEntries(L.tripMeals(startIso).map((p) => [p.id, p.recipe]));
   L.groceryStatus = (d = U.today()) => {
     const cur = L.trip(d), rec = L.tripRec(cur.start), next = U.iso(U.addDays(cur.startD, 7)), nextRec = L.tripRec(next);
     const missing = rec ? L.tripMeals(cur.start).filter((p) => p.date >= U.iso(d) && !L.inOrder(p)) : [];
