@@ -42,21 +42,63 @@
       ${ui.avatar(m, 32)}<button class="btn sm icon ghost edit" data-act="editChore" data-id="${c.id}" aria-label="Edit ${U.esc(c.title)}">${I.edit}</button></div>`;
   };
 
+  /* One page, everything visible: Today · This week · This month · As needed.
+     Every row has one big button. Tabs only for Levi's board and History. */
+  const SEC = [["today", "Today", "☀️"], ["weekly", "This week", "📅"], ["monthly", "This month", "🗓️"], ["asneeded", "As needed", "🔁"]];
+  const whoName = (id) => (H.member(id) || {}).name || "";
+  const ago = (t) => { const d = new Date(t); return U.sameDay(d, U.today()) ? `today ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : U.relDay(d).toLowerCase(); };
+  /* A chore row: big check / Done button on the left-most tap area, name opens edit */
+  const row = (c, kind, today) => {
+    const m = H.member(c.who), last = L.lastDone(c);
+    const done = kind === "asneeded" ? (last && U.sameDay(new Date(last.at), today) ? last : null) : L.doneRec(c, today);
+    let sub = "";
+    if (done) sub = `✓ ${U.esc(whoName(done.by))} · ${ago(done.at)}`;
+    else if (kind === "asneeded") sub = last ? `Last: ${U.esc(whoName(last.by))} · ${ago(last.at)}` : "Not done yet";
+    else if (kind === "weekly") sub = L.anyDay(c) ? "Any day this week" : `Due ${U.relDay(L.dueDate(c, today)).toLowerCase()}`;
+    else if (kind === "monthly") { const due = L.dueDate(c, today); sub = due < today ? "Overdue" : `Due ${U.relDay(due).toLowerCase()}`; }
+    else sub = c.days && c.days.length ? c.days.map((x) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][x]).join(" · ") : "Every day";
+    const btn = kind === "asneeded"
+      ? `<button class="cbtn log ${done ? "on" : ""}" data-act="logChore" data-id="${c.id}" aria-label="Log ${U.esc(c.title)}">${done ? "✓" : "Done"}</button>`
+      : `<button class="cbtn ${done ? "on" : ""}" data-act="toggleChore" data-id="${c.id}" aria-pressed="${!!done}" aria-label="${done ? "Undo" : "Mark done"}: ${U.esc(c.title)}" style="--c:${U.esc(m ? m.color : "#3E5E4A")}">${done ? "✓" : ""}</button>`;
+    return `<div class="crow ${done ? "done" : ""}" style="--c:${U.esc(m ? m.color : "#3E5E4A")}">
+      ${btn}
+      <button class="ctext" data-act="editChore" data-id="${c.id}"><span class="ct">${c.emoji ? c.emoji + " " : ""}${U.esc(c.title)}${c.stars ? ` <span class="cstar">${c.stars}⭐</span>` : ""}</span><span class="cs">${sub}</span></button>
+      ${ui.avatar(m, 34)}</div>`;
+  };
+  const listFor = (kind, today) => {
+    const all = Store.all("chore", (c) => !c.paused);
+    let list = kind === "today" ? all.filter((c) => c.freq === "daily" && L.isDueOn(c, today))
+      : all.filter((c) => c.freq === kind);
+    const isDone = (c) => (kind === "asneeded" ? false : !!L.doneRec(c, today));
+    return list.sort((a, b) => isDone(a) - isDone(b) || (a.order ?? 99) - (b.order ?? 99) || a.title.localeCompare(b.title));
+  };
+  const sameName = () => { const seen = {}; Store.all("chore", (c) => !c.paused).forEach((c) => { const k = c.title.trim().toLowerCase(); seen[k] = (seen[k] || 0) + 1; }); return Object.entries(seen).filter(([, n]) => n > 1).map(([k]) => k); };
+
   H.view("chores", (arg) => {
-    if (arg === "levi") st.tab = "levi";
+    if (arg === "levi") st.tab = "levi"; else if (arg === "history") st.tab = "history"; else if (!arg) st.tab = st.tab === "levi" || st.tab === "history" ? st.tab : "all";
     const today = U.today(), wk = L.weekStats(today);
-    const tabs = [["today", "Today"], ["board", "By person"], ["all", "All chores"], ["levi", "⭐ Levi’s board"], ["history", "History"]];
-    return `
-      <div class="page-head"><div><div class="eyebrow">Chores &amp; Responsibilities</div><h1 class="display">Teamwork makes the dream work</h1></div>
-        <div class="actions"><button class="btn primary" data-act="newChore">${I.plus} New chore</button></div></div>
-      <div class="grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:var(--gap)" id="chore-stats">
-        <div class="card"><div class="eyebrow">This week</div><div style="display:flex;align-items:center;gap:14px;margin-top:10px"><div class="ring" style="--p:${wk.pct};--s:64px"><span class="num" style="font-size:15px">${wk.pct}%</span></div><div class="small muted">${wk.done} of ${wk.expected} due chores done</div></div></div>
-        ${H.members().filter((m) => !m.baby).map((m) => `<div class="card" style="display:flex;align-items:center;gap:12px">${ui.avatar(m, 48)}<div><div class="h3">${U.esc(m.name)}</div><div class="small muted"><b class="num" style="color:var(--ink)">${wk.byPerson[m.id] || 0}</b> done this week${m.kid ? ` · ⭐ ${L.stars(m.id).balance}` : ""}</div></div></div>`).join("")}
+    const head = `<div class="page-head"><div><div class="eyebrow">Chores</div><h1 class="display">Teamwork makes the dream work</h1></div>
+        <div class="actions"><button class="btn primary big" data-act="newChore">${I.plus} New chore</button></div></div>
+      <div class="seg" style="margin-bottom:18px">${[["all", "All chores"], ["levi", "⭐ Levi’s board"], ["history", "History"]].map(([k, l]) => `<button class="${st.tab === k ? "on" : ""}" data-act="choreTab" data-t="${k}">${l}</button>`).join("")}</div>`;
+    if (st.tab === "levi") return head + H.kidBoard();
+    if (st.tab === "history") return head + historyTab();
+    const dupes = sameName();
+    const people = H.members().filter((m) => !m.baby);
+    return head + `
+      <div class="chips-sum">
+        <div class="sum-pill"><div class="ring" style="--p:${wk.pct};--s:46px"><span class="num" style="font-size:12px">${wk.pct}%</span></div><div><b>This week</b><div class="small muted">${wk.done} of ${wk.expected} done</div></div></div>
+        ${people.map((m) => `<div class="sum-pill" style="--c:${U.esc(m.color)}">${ui.avatar(m, 40)}<div><b>${U.esc(m.name)}</b><div class="small muted">${wk.byPerson[m.id] || 0} this week${m.kid ? ` · ⭐ ${L.stars(m.id).balance}` : ""}</div></div></div>`).join("")}
       </div>
-      <div class="seg" style="margin-bottom:18px">${tabs.map(([k, l]) => `<button class="${st.tab === k ? "on" : ""}" data-act="choreTab" data-t="${k}">${l}</button>`).join("")}</div>
-      ${st.tab === "today" ? todayTab(today) : st.tab === "board" ? boardTab(today) : st.tab === "all" ? allTab() : st.tab === "levi" ? H.kidBoard() : historyTab()}`;
+      ${dupes.length ? `<div class="gbanner warn"><span class="gb-i">🧹</span><div class="grow"><div class="gb-h">Some chores are listed twice</div><div class="small muted">${dupes.map((d) => `“${U.esc(d)}”`).join(", ")}. Tap one to edit or delete the extra.</div></div></div>` : ""}
+      <div class="csecs">${SEC.map(([kind, label, e]) => {
+        const list = listFor(kind, today), left = kind === "asneeded" ? list.length : list.filter((c) => !L.doneRec(c, today)).length;
+        return `<section class="card csec">
+          <div class="csec-h"><span class="ce">${e}</span><h2 class="h2">${label}</h2>${kind === "asneeded" ? `<span class="chip">${list.length}</span>` : `<span class="chip ${left ? "" : "ok"}">${left ? `${left} to do` : "All done ✓"}</span>`}</div>
+          ${list.length ? `<div class="clist">${list.map((c) => row(c, kind, today)).join("")}</div>` : `<div class="cempty">${kind === "asneeded" ? "Things you do whenever they come up (laundry, air filters) go here." : "Nothing here."} <button class="link" data-act="newChoreFreq" data-f="${kind === "today" ? "daily" : kind}">Add one</button></div>`}
+        </section>`; }).join("")}</div>`;
   });
-  H.act("choreTab", (el) => { st.tab = el.dataset.t; H.go(st.tab === "levi" ? "chores/levi" : "chores"); H.render(); });
+  H.act("choreTab", (el) => { st.tab = el.dataset.t; H.go(st.tab === "all" ? "chores" : "chores/" + st.tab); H.render(); });
+  H.act("newChoreFreq", (el) => H.choreForm({ freq: el.dataset.f }));
 
   const todayTab = (today) => {
     const list = L.todayChores(today), left = list.filter((c) => !L.doneRec(c, today)), done = list.filter((c) => L.doneRec(c, today));

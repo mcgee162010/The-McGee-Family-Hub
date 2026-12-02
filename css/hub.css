@@ -879,3 +879,28 @@ a.btn { text-decoration: none; }
 .rv-gal figure { margin: 0; flex: none; } .rv-gal img { width: 120px; height: 90px; object-fit: cover; border-radius: 10px; display: block; }
 .rv-gal figcaption { font-size: 12px; color: var(--ink-3); text-align: center; margin-top: 3px; }
 @media (max-width: 640px) { .star { width: 44px; height: 44px; font-size: 28px; } .rr-n { min-width: 0; } }
+
+/* ---------- Chores: one page ---------- */
+.chips-sum { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: var(--gap); }
+.sum-pill { display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 10px; border-radius: 999px; background: var(--card-solid); box-shadow: 0 0 0 1px var(--hair); }
+.sum-pill b { font-size: 15px; }
+.csecs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); align-items: start; }
+.csec { padding: 18px 18px 10px; }
+.csec-h { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; } .csec-h .h2 { margin: 0; flex: 1; } .ce { font-size: 24px; }
+.chip.ok { background: var(--sage-pale); color: var(--forest); }
+.clist { display: flex; flex-direction: column; }
+.crow { display: flex; align-items: center; gap: 12px; padding: 8px 2px; border-top: 1px solid var(--hair); min-height: 64px; }
+.crow:first-child { border-top: 0; }
+.cbtn { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 2.5px solid color-mix(in srgb, var(--c) 55%, var(--hair-2)); background: transparent; font: 700 22px var(--round); color: #fff; cursor: pointer; display: grid; place-items: center; transition: transform .15s var(--spring), background .2s; }
+.cbtn:active { transform: scale(.9); }
+.cbtn.on { background: var(--c); border-color: var(--c); }
+.cbtn.log { width: auto; min-width: 72px; padding: 0 16px; border-radius: 14px; border: 0; background: var(--sage-pale); color: var(--forest); font: 600 16px var(--sans); }
+.cbtn.log.on { background: var(--forest); color: #fff; font-size: 20px; }
+.ctext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; border: 0; background: none; padding: 6px 0; cursor: pointer; color: inherit; font: inherit; min-height: 48px; justify-content: center; }
+.ct { font: 600 17px/1.25 var(--sans); } .cs { font-size: 14px; color: var(--ink-3); } .cstar { font-size: 13px; font-weight: 600; color: #B07A12; }
+.crow.done .ct { color: var(--ink-3); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--ink) 30%, transparent); }
+.cempty { padding: 18px 4px; color: var(--ink-3); font-size: 15px; }
+.an-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.an-chip { min-height: 48px; padding: 0 16px; border-radius: 14px; border: 1.5px solid var(--hair-2); background: transparent; font: 600 15px var(--sans); color: var(--ink); cursor: pointer; }
+.an-chip.on { background: var(--sage-pale); border-color: var(--sage); color: var(--forest); }
+@media (max-width: 900px) { .csecs { grid-template-columns: 1fr; } }

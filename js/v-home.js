@@ -144,10 +144,13 @@
       </section>
 
       <section class="card col-7">
-        <div class="card-head"><div class="h2"><span class="ico">${I.chore}</span>Today’s chores</div><span class="small muted num">${doneCount} of ${chores.length} done</span></div>
+        <div class="card-head"><div class="h2"><span class="ico">${I.chore}</span>Today’s chores</div><a class="link" href="#chores">All ›</a><span class="small muted num">${doneCount} of ${chores.length} done</span></div>
         <div class="bar" style="margin-bottom:10px"><i style="width:${chores.length ? (doneCount / chores.length) * 100 : 0}%"></i></div>
         <div class="list">${chores.length ? chores.slice(0, 8).map((c) => H.choreRow(c, today)).join("") : `<div class="empty"><div class="art">✨</div>No chores today.</div>`}</div>
         ${chores.length > 8 ? `<a class="link" href="#chores">See all ${chores.length} ›</a>` : ""}
+        ${(() => { const an = Store.all("chore", (c) => !c.paused && c.freq === "asneeded"); if (!an.length) return "";
+          return `<div class="eyebrow" style="margin:16px 0 6px">🔁 As needed</div><div class="an-chips">${an.map((c) => { const last = L.lastDone(c), today2 = last && U.sameDay(new Date(last.at), U.today());
+            return `<button class="an-chip ${today2 ? "on" : ""}" data-act="logChore" data-id="${c.id}" title="${last ? "Last done " + U.relDay(new Date(last.at)).toLowerCase() : "Not done yet"}">${today2 ? "✓ " : ""}${c.emoji || "🔁"} ${U.esc(c.title)}</button>`; }).join("")}</div>`; })()}
       </section>
 
       <section class="card col-5 cheer">
