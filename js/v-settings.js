@@ -182,7 +182,7 @@
       <button class="btn primary" data-act="saveSupabase">Connect</button></form>`;
     if (S.status === "signedout" || S.status === "connecting") return `<form id="sif"><div class="field"><label>Your email</label><input class="input" type="email" name="email" required placeholder="you@icloud.com" value="${U.esc(Store.local("email") || "")}"></div>
       <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" data-act="sendCode">Email me a code</button></div>
-      <div class="field" style="margin-top:14px"><label>6-digit code</label><div style="display:flex;gap:8px"><input class="input num" name="code" inputmode="numeric" maxlength="6" placeholder="123456"><button class="btn" data-act="verifyCode">Sign in</button></div></div></form>
+      <div class="field" style="margin-top:14px"><label>Code from the email</label><div style="display:flex;gap:8px"><input class="input num" name="code" inputmode="numeric" maxlength="10" autocomplete="one-time-code" placeholder="Code"><button class="btn" data-act="verifyCode">Sign in</button></div></div></form>
       <button class="link" data-act="forgetSupabase">Disconnect project</button>`;
     if (S.status === "nofamily") return `<p class="small muted" style="margin-top:0">Signed in as ${U.esc(S.user && S.user.email)}. Is this the first device?</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" data-act="createFamily">Create our family (uploads this device)</button></div>

@@ -118,6 +118,12 @@ end $$;
 
 grant execute on function public.hub_my_family, public.hub_create_family, public.hub_invite_code, public.hub_join_family to authenticated;
 
+-- Table access for signed-in users (row-level security above still limits them to their own family)
+grant usage on schema public to authenticated;
+grant select on public.hub_families, public.hub_members to authenticated;
+grant select, insert, update on public.hub_records to authenticated;
+revoke all on public.hub_families, public.hub_members, public.hub_invites, public.hub_records from anon;
+
 -- Realtime: stream record changes to open devices
 do $$ begin
   alter publication supabase_realtime add table public.hub_records;

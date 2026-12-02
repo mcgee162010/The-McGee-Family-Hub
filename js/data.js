@@ -150,7 +150,7 @@
   const Sync = (H.Sync = { status: "local", client: null, user: null, family: null, channel: null });
   /* Family sync project. The anon key is public by design; row-level security keeps the data family-only.
      Fill these in once and every device connects automatically (no typing keys on each iPad). */
-  const BUILTIN = { url: "", key: "" };
+  const BUILTIN = { url: "https://piluuhobjignbukryrlq.supabase.co", key: "sb_publishable_uK1BTXS0TPlYEmg53bsWtA_DIGUWx0v" };
   const cfg = () => { const c = Store.local("supabase"); return c && c.url ? c : BUILTIN; };
   Sync.configured = () => { const c = cfg(); return !!(c.url && c.key); };
   Sync.setStatus = (s, detail = "") => { Sync.status = s; Sync.detail = detail; document.dispatchEvent(new CustomEvent("hub:sync", { detail: { status: s, detail } })); };
