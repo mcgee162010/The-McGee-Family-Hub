@@ -27,9 +27,9 @@
     const done = L.doneRec(c, d), m = H.member(c.who);
     return `<div class="item ${done ? "done" : ""}">
       <input type="checkbox" class="check" ${done ? "checked" : ""} data-act="toggleChore" data-id="${c.id}" style="--c:${U.esc(m ? m.color : "#3E5E4A")}" aria-label="${U.esc(c.title)}">
-      <div class="grow"><div class="title">${c.emoji || ""} ${U.esc(c.title)}</div>
+      <div class="grow tap" data-act="editChore" data-id="${c.id}" role="button" aria-label="Edit ${U.esc(c.title)}"><div class="title">${c.emoji || ""} ${U.esc(c.title)}</div>
         <div class="small muted">${done ? `✓ ${U.esc((H.member(done.by) || {}).name || "")} · ${new Date(done.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : `${L.FREQ[c.freq]}${c.freq === "weekly" && c.days && c.days.length ? " · " + c.days.map((x) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][x]).join(", ") : ""}`}</div></div>
-      ${ui.avatar(m, 32)}</div>`;
+      ${ui.avatar(m, 32)}<button class="btn sm icon ghost edit" data-act="editChore" data-id="${c.id}" aria-label="Edit ${U.esc(c.title)}">${I.edit}</button></div>`;
   };
 
   H.view("chores", (arg) => {
@@ -58,7 +58,7 @@
   const boardTab = (today) => `<div class="board">${[...H.members().filter((m) => !m.baby), H.member("family")].map((m) => {
     const list = L.todayChores(today).filter((c) => c.who === m.id), d = list.filter((c) => L.doneRec(c, today)).length;
     return `<div class="col-card" style="--c:${U.esc(m.color)}"><div class="col-top">${ui.avatar(m, 48)}<div class="grow"><div class="h2">${U.esc(m.id === "family" ? "Everyone" : m.name)}</div><div class="small muted">${d} of ${list.length} today</div></div></div>
-      <div class="col-list">${list.length ? list.map((c) => { const done = L.doneRec(c, today); return `<div class="chore ${done ? "done" : ""}"><input type="checkbox" class="check" style="--c:${U.esc(m.color)}" ${done ? "checked" : ""} data-act="toggleChore" data-id="${c.id}" aria-label="${U.esc(c.title)}"><div class="grow"><div class="title">${c.emoji || ""} ${U.esc(c.title)}</div><div class="by">${done ? `✓ ${U.esc((H.member(done.by) || {}).name)} at ${new Date(done.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : L.FREQ[c.freq]}</div></div><button class="btn sm icon ghost edit" data-act="editChore" data-id="${c.id}" aria-label="Edit">${I.edit}</button></div>`; }).join("") : `<div class="empty" style="padding:20px">Free day 🌿</div>`}</div></div>`;
+      <div class="col-list">${list.length ? list.map((c) => { const done = L.doneRec(c, today); return `<div class="chore ${done ? "done" : ""}"><input type="checkbox" class="check" style="--c:${U.esc(m.color)}" ${done ? "checked" : ""} data-act="toggleChore" data-id="${c.id}" aria-label="${U.esc(c.title)}"><div class="grow tap" data-act="editChore" data-id="${c.id}" role="button"><div class="title">${c.emoji || ""} ${U.esc(c.title)}</div><div class="by">${done ? `✓ ${U.esc((H.member(done.by) || {}).name)} at ${new Date(done.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : L.FREQ[c.freq]}</div></div><button class="btn sm icon ghost edit" data-act="editChore" data-id="${c.id}" aria-label="Edit ${U.esc(c.title)}">${I.edit}</button></div>`; }).join("") : `<div class="empty" style="padding:20px">Free day 🌿</div>`}</div></div>`;
   }).join("")}</div>`;
   const allTab = () => {
     const groups = Object.entries(L.FREQ);

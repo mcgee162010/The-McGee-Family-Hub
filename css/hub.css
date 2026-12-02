@@ -442,9 +442,10 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
 .chore .title { font-weight: 600; font-size: 16px; }
 .chore.done .title { color: var(--ink-3); text-decoration: line-through; }
 .chore .by { font-size: 12px; color: var(--ink-3); }
-.chore .edit { opacity: 0; transition: opacity .2s; }
-.chore:hover .edit { opacity: 1; }
-@media (hover: none) { .chore .edit { opacity: .55; } }
+/* Edit is always visible (touch-first: no hover-only controls) */
+.chore .edit, .item .edit { opacity: .7; min-width: 44px; min-height: 44px; flex: none; }
+.chore .edit:hover, .item .edit:hover { opacity: 1; }
+.grow.tap { cursor: pointer; }
 
 /* Levi kid mode */
 .kid { background: linear-gradient(160deg, #FFF5DB, #FCE9D9 60%, #E9F2E3); border-radius: var(--r-xl); padding: 26px; box-shadow: var(--shadow-2); }
