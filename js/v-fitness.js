@@ -42,7 +42,14 @@
   };
 
   /* ---------- view ---------- */
-  H.view("fitness", () => {
+  st.tab = st.tab || "steps";
+  const tabs = () => `<div class="seg fit-tabs">${[["steps", "👣 Steps"], ["workouts", "🏋️ Workouts"]].map(([k, l]) => `<button class="${st.tab === k ? "on" : ""}" data-act="fitTab" data-t="${k}">${l}</button>`).join("")}</div>`;
+  H.fitTabs = tabs;
+  H.act("fitTab", (el) => { st.tab = el.dataset.t; H.go(st.tab === "workouts" ? "fitness/workouts" : "fitness"); });
+
+  H.view("fitness", (arg) => {
+    st.tab = arg === "workouts" ? "workouts" : "steps";
+    if (st.tab === "workouts" && H.workoutsView) return H.workoutsView();
     const map = stepMap(), ppl = people(), today = U.iso(U.today());
     const r = range(st.period, st.offset), days = isoList(r.start, r.end).filter((d) => d <= today);
     // Compare like with like: the same number of days into the previous period (a partial week vs a partial week)
@@ -56,6 +63,7 @@
     return `
       <div class="page-head"><div><div class="eyebrow">Fitness &amp; Wellness</div><h1 class="display">Stronger together</h1></div>
         <div class="actions">${ppl.map((m) => `<button class="btn" data-act="logSteps" data-who="${m.id}">${ui.avatar(m, 26)} Log</button>`).join("")}</div></div>
+      ${tabs()}
 
       ${champ ? `<div class="card champ"><span class="champ-cup" aria-hidden="true">🏆</span><div><div class="eyebrow">Last week’s champion</div><div class="h2">${U.esc(champ.m.name)} · ${U.nf(champ.avg)} steps a day</div></div>${ui.avatar(champ.m, 56)}</div>` : ""}
 
@@ -66,7 +74,7 @@
 
       <div class="grid fit-kpis">
         ${kpi("👣", "Family steps", U.nf(famTotal), trendTxt(famTotal, rows.reduce((a, x) => a + x.p.total, 0)))}
-        ${kpi("🗺️", "Family miles", `${U.nf(Math.round(famTotal / STEPS_PER_MILE))}`, `about ${U.nf(STEPS_PER_MILE)} steps a mile`)}
+        ${kpi("🛣️", "Family miles", `${U.nf(Math.round(famTotal / STEPS_PER_MILE))}`, `about ${U.nf(STEPS_PER_MILE)} steps a mile`)}
         ${kpi("🎯", "Goal days hit", U.nf(famGoal), `${U.plural(days.length, "day")} so far`)}
         ${kpi("🔥", "Hottest streak", topStreak && topStreak.streak ? `${topStreak.streak} ${topStreak.streak === 1 ? "day" : "days"}` : "—", topStreak && topStreak.streak ? U.esc(topStreak.m.name) : "Hit a goal to start one")}
       </div>
