@@ -73,6 +73,10 @@
     const t = e.touches[0], el = document.elementFromPoint(t.clientX, t.clientY), s = el && el.closest("[data-drop]");
     ui.$$(".slot.drop").forEach((x) => x !== s && x.classList.remove("drop")); if (s) s.classList.add("drop"); touch.over = s;
   }, { passive: false });
+  /* If iOS cancels the gesture (scroll, notification), reset so nothing stays stuck mid-drag. */
+  document.addEventListener("touchcancel", () => { if (!touch) return; clearTimeout(touch.t); touch.card.classList.remove("dragging"); ui.$$(".slot.drop").forEach((x) => x.classList.remove("drop")); touch = null; });
+  /* Long-press opens the iOS context menu on images; suppress it on meal cards so drag works. */
+  document.addEventListener("contextmenu", (e) => { if (e.target.closest("[data-drag]")) e.preventDefault(); });
   document.addEventListener("touchend", (e) => {
     if (!touch) return; clearTimeout(touch.t);
     if (touch.active) { e.preventDefault(); touch.card.classList.remove("dragging"); if (touch.over) { drag = { plan: touch.id }; dropOn(touch.over.dataset.drop); drag = null; } ui.$$(".slot.drop").forEach((x) => x.classList.remove("drop")); }
