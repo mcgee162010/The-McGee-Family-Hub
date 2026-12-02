@@ -24,7 +24,9 @@
           <button class="btn icon sm" data-act="calNav" data-d="1" aria-label="Next">${I.right}</button>
           <button class="btn sm" data-act="calToday">Today</button></div>
       </div>
+      ${!L.plan() ? `<div class="gbanner warn"><span class="gb-i">🏡</span><div class="grow"><div class="gb-h">Levi’s co-parenting schedule isn’t on this device yet</div><div class="small muted">Open the family link once on any signed-in device. It saves to the family database and shows up on every device within seconds.</div></div></div>` : ""}
       ${st.mode !== "levi" ? `<div class="filters">${[H.member("family"), ...H.members()].map((m) => `<button class="${st.hidden.has(m.id) ? "off" : ""}" data-act="calFilter" data-id="${m.id}" aria-pressed="${!st.hidden.has(m.id)}">${ui.avatar(m, 28)}${U.esc(m.id === "family" ? "Everyone" : m.name)}</button>`).join("")}
+        ${H.Ext && (H.Ext.events.length || H.Ext.status === "error") ? `<button class="${Store.local("hideBB") ? "off" : ""}" data-act="calBB" aria-pressed="${!Store.local("hideBB")}" title="${H.Ext.status === "error" ? "B&amp;B calendar: " + U.esc(H.Ext.error) : "Shared B&amp;B Google Calendar"}"><span class="av" style="--c:#2E7D7A;--s:28px">📅</span>B&amp;B${H.Ext.status === "error" ? " ⚠️" : ""}</button>` : ""}
         ${L.plan() ? `<button data-act="calLevi" aria-label="Levi’s weeks are always shown"><span class="av" style="--c:var(--levi);--s:28px">🏡</span>Levi’s weeks 🔒</button>` : ""}</div>` : ""}
       ${body}`;
   });
@@ -42,6 +44,7 @@
   });
   H.act("calFilter", (el) => { const id = el.dataset.id; st.hidden.has(id) ? st.hidden.delete(id) : st.hidden.add(id); Store.local("calHidden", [...st.hidden]); H.render(); });
   H.act("calLevi", () => { ui.toast("Levi’s weeks always stay on the calendar"); });
+  H.act("calBB", () => { Store.local("hideBB", !Store.local("hideBB")); H.render(); });
   H.act("gotoMonth", (el) => { st.cursor = new Date(+el.dataset.y, +el.dataset.m, 1); st.mode = "month"; H.go("calendar/month"); });
 
   const weekTitle = (c) => { const s = U.startOfWeek(c, 0), e = U.addDays(s, 6); return s.getMonth() === e.getMonth() ? `${U.monthName(s)} ${s.getDate()}–${e.getDate()}` : `${U.monthName(s, "short")} ${s.getDate()} – ${U.monthName(e, "short")} ${e.getDate()}`; };
@@ -73,10 +76,12 @@
         ...dayEv.map((e) => `<div class="ev-pill" style="--c:${L.eventColor(e)}">${e.allDay || !e.start ? "" : `<b>${U.fmtHM(e.start).replace(":00", "").replace(" ", "").toLowerCase()}</b> `}${U.esc(e.title)}</div>`),
       ];
       const maxShow = 3;
-      cells += `<div class="day ${d.getMonth() !== c.getMonth() ? "out" : ""} ${U.sameDay(d, today) ? "today" : ""}" data-act="day" data-date="${iso}" role="button" aria-label="${U.fmtDate(d, { weekday: "long", month: "long", day: "numeric" })}">
+      // Label Levi's side at the start of each week row and whenever it changes, and tint the day
+      const lvTag = lv && (i % 7 === 0 || lv.handoffs.length) ? `<div class="lv-tag ${lv.end}">${L.sideEmoji(lv.end)} ${lv.end === "home" ? "Levi home" : "Levi at Dad’s"}</div>` : "";
+      cells += `<div class="day ${d.getMonth() !== c.getMonth() ? "out" : ""} ${U.sameDay(d, today) ? "today" : ""} ${lv ? "lv-" + lv.end : ""}" data-act="day" data-date="${iso}" role="button" aria-label="${U.fmtDate(d, { weekday: "long", month: "long", day: "numeric" })}">
         <div style="display:flex;justify-content:space-between;align-items:center"><span class="dn">${d.getDate()}</span>${lv && lv.handoffs.length ? `<span class="tiny" title="Exchange day" style="font-weight:700;color:var(--ink-2)">⇄ ${U.fmtTime(lv.handoffs[lv.handoffs.length - 1].at).replace(":00", "")}</span>` : ""}</div>
-        ${items.slice(0, maxShow).join("")}${items.length > maxShow ? `<div class="more">+${items.length - maxShow} more</div>` : ""}
-        ${lv ? `<div class="levi" style="background:${lv.handoffs.length ? `linear-gradient(90deg,${leviColor(lv.start)} 50%,${leviColor(lv.end)} 50%)` : leviColor(lv.start)};opacity:.75"></div>` : ""}
+        ${lvTag}${items.slice(0, maxShow).join("")}${items.length > maxShow ? `<div class="more">+${items.length - maxShow} more</div>` : ""}
+        ${lv ? `<div class="levi" style="background:${lv.handoffs.length ? `linear-gradient(90deg,${leviColor(lv.start)} 50%,${leviColor(lv.end)} 50%)` : leviColor(lv.start)}"></div>` : ""}
       </div>`;
     }
     return `<div class="month">${cells}</div>

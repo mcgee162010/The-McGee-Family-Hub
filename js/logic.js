@@ -423,6 +423,18 @@
   L.leftoverServings = (p) => (p && p.leftover ? L.diners(p.date, p.slot).length : 0);
   /* Shopping trips start on the family shop day (default Wednesday). */
   L.tripStart = (d = U.today()) => { const sd = Store.settings().shopDay ?? 3; const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() - sd + 7) % 7)); return x; };
+  /* A shopping trip covers shop day → the day before the next shop day. Ordering records a "trip" so every screen knows what's stocked. */
+  L.trip = (d = U.today()) => { const s = L.tripStart(d); return { start: U.iso(s), end: U.iso(U.addDays(s, 6)), startD: s }; };
+  L.tripRec = (startIso) => Store.get("trip_" + startIso);
+  L.tripMeals = (startIso) => { const out = []; for (let i = 0; i < 7; i++) { const k = U.iso(U.addDays(U.parse(startIso), i)); L.planFor(k).forEach((p) => { if (!p.leftover && p.recipe && Store.get(p.recipe)) out.push(p); }); } return out; };
+  /* Meals added after the order was placed aren't in it. */
+  L.inOrder = (p) => { const t = L.tripRec(L.trip(U.parse(p.date)).start); return !!t && (!p.createdAt || p.createdAt <= (t.at || 0)); };
+  L.groceryStatus = (d = U.today()) => {
+    const cur = L.trip(d), rec = L.tripRec(cur.start), next = U.iso(U.addDays(cur.startD, 7)), nextRec = L.tripRec(next);
+    const missing = rec ? L.tripMeals(cur.start).filter((p) => p.date >= U.iso(d) && !L.inOrder(p)) : [];
+    const stockedThrough = nextRec ? U.iso(U.addDays(U.parse(next), 6)) : rec ? cur.end : null;
+    return { ...cur, rec, next, nextRec, missing, stockedThrough, daysToNext: U.daysBetween(d, U.parse(next)), shopToday: U.iso(d) === cur.start && !rec };
+  };
   /* Store package sizes, so "7 cups spinach" becomes "2 × 5 oz tub". */
   L.BUY = {
     "eggs|": [12, "dozen"], "spinach|cups": [5, "5 oz tub"], "spring mix|cups": [10, "10 oz clamshell"], "berries|cups": [3, "1 lb clamshell"],

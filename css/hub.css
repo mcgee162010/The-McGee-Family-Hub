@@ -528,17 +528,6 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
 /* ==========================================================================
    KIOSK
    ========================================================================== */
-.kiosk { position: fixed; inset: 0; z-index: 60; background: var(--ivory); display: grid; grid-template-columns: 1.15fr 1fr; gap: 22px; padding: calc(22px + env(safe-area-inset-top)) 22px calc(22px + env(safe-area-inset-bottom)); }
-.kiosk .k-left { display: grid; grid-template-rows: auto 1fr; gap: 22px; min-height: 0; }
-.kiosk .k-right { display: grid; grid-template-rows: auto auto 1fr; gap: 22px; min-height: 0; }
-.kiosk .hero { min-height: 0; grid-column: auto; }
-.kiosk .clock { font: 200 clamp(60px, 8vw, 110px)/.95 var(--round); letter-spacing: -.04em; }
-.kiosk .scroll { overflow: auto; min-height: 0; }
-.kiosk .exit { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 14px; z-index: 5; }
-.kiosk .who { display: flex; gap: 10px; flex-wrap: wrap; }
-.kiosk .who button { border: 0; background: var(--card-solid); border-radius: 999px; padding: 6px 16px 6px 6px; min-height: 56px; display: flex; align-items: center; gap: 10px; font: 600 17px var(--sans); box-shadow: var(--shadow-1); }
-.kiosk .who button .av { --s: 44px; box-shadow: none; }
-.kiosk .who button.on { box-shadow: inset 0 0 0 3px var(--c); }
 
 /* ==========================================================================
    SETTINGS & misc
@@ -582,7 +571,6 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
   .year { grid-template-columns: repeat(2, 1fr); }
   .month .day { min-height: 84px; }
   .month .ev-pill { font-size: 10px; padding: 2px 4px; }
-  .kiosk { grid-template-columns: 1fr; overflow: auto; }
   .set-grid { grid-template-columns: 1fr; }
   .meal-today { grid-template-columns: 1fr; }
 }
@@ -736,3 +724,28 @@ button, .kcard, .shop-item, .mcard, .rail a, .person, .quick button, .seg button
 .set .num { text-align: center; } .set .input { min-height: 48px; font-size: 18px; text-align: center; }
 .pick.feel button { font-size: 24px; min-width: 52px; }
 @media (max-width: 900px) { .wk-row { grid-template-columns: 1fr auto; } .wk-dots { grid-column: 1 / -1; grid-row: 2; } }
+
+/* ---------- Grocery status ---------- */
+.gbanner { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: var(--r-md); margin-bottom: var(--gap); background: var(--card-solid); box-shadow: 0 0 0 1px var(--hair); border-left: 5px solid var(--ink-3); }
+.gbanner.good { border-left-color: var(--good); background: color-mix(in srgb, var(--good) 7%, var(--card-solid)); }
+.gbanner.warn { border-left-color: var(--warn); background: color-mix(in srgb, var(--warn) 8%, var(--card-solid)); }
+.gbanner.bad { border-left-color: var(--bad); background: color-mix(in srgb, var(--bad) 7%, var(--card-solid)); }
+.gbanner.compact { margin: 0 0 12px; padding: 10px 14px; box-shadow: none; }
+.gbanner .gb-i { font-size: 24px; flex: none; } .gb-h { font-weight: 600; margin-bottom: 2px; }
+.gb-b { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; } .gb-b .btn { min-height: 44px; }
+.mcard { position: relative; }
+.mcard .ord { position: absolute; top: 6px; left: 6px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 700 13px var(--round); color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+.mcard .ord.ok { background: var(--good); } .mcard .ord.miss { background: var(--warn); }
+.mweek .dh { position: relative; } .mweek .dh.stocked { box-shadow: inset 0 -3px 0 var(--good); }
+.mweek .dh .shopday { position: absolute; top: 4px; right: 6px; font-size: 14px; }
+@media (max-width: 640px) { .gbanner { flex-wrap: wrap; } .gb-b { width: 100%; justify-content: flex-start; } }
+
+/* Levi's weeks: easy to see at a glance */
+.month .day.lv-home { background: color-mix(in srgb, var(--brittney) 6%, var(--card-solid)); }
+.month .day.lv-dad { background: color-mix(in srgb, var(--ben) 6%, var(--card-solid)); }
+.month .day.out.lv-home, .month .day.out.lv-dad { opacity: .7; }
+.month .day .levi { height: 5px; }
+.lv-tag { font: 700 11px/1 var(--round); padding: 4px 7px; border-radius: 8px; margin: 2px 0 4px; width: fit-content; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv-tag.home { background: color-mix(in srgb, var(--brittney) 18%, transparent); color: #8A4A3A; }
+.lv-tag.dad { background: color-mix(in srgb, var(--ben) 18%, transparent); color: #2F5468; }
+[data-theme="dark"] .lv-tag.home { color: #F0C3B6; } [data-theme="dark"] .lv-tag.dad { color: #B8D3E2; }

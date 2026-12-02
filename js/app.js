@@ -36,7 +36,6 @@
         <nav>${NAV.map(([k, label, icon, soon]) => `<a href="#${k}" data-nav="${k}" class="${soon ? "soon" : ""}" ${soon ? 'aria-disabled="true" title="Coming in the next phase"' : ""}>${icon}<span>${label}</span></a>`).join("")}</nav>
         <div class="foot">
           <button class="nav" data-act="search" aria-label="Search">${I.search}<span>Search</span></button>
-          <button class="nav" data-act="kiosk" aria-label="Kiosk mode">${I.kiosk}<span>Kiosk</span></button>
         </div>
       </aside>
       <main class="main" id="main" tabindex="-1"></main>
@@ -79,8 +78,8 @@
     stepsLink();
     H.route();
     H.Sync.init();
-    // Re-render at midnight and every minute on Home/Kiosk (clock, Levi status)
-    setInterval(() => { if (current && (current.name === "home") && !document.querySelector(".scrim")) H.render(); if (H.kioskTick) H.kioskTick(); }, 60000);
+    // Re-render every minute on Home (clock, Levi status, grocery status)
+    setInterval(() => { if (current && (current.name === "home") && !document.querySelector(".scrim")) H.render(); }, 60000);
     document.addEventListener("click", (e) => { if (e.target.closest(".scrim") || e.target.closest(".shop")) return; if (H.pending) { H.pending = false; rerender(); } }, true);
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
   };
@@ -163,6 +162,10 @@
   H.act("editEvent", (el) => {
     const id = el.dataset.id || "", e = Store.get(id);
     if (e) return H.eventForm(e, el.dataset.occ);
+    const x = H.Ext && H.Ext.get(id);
+    if (x) return ui.sheet({ title: `📅 ${U.esc(x.title)}`, eyebrow: `B&amp;B calendar · ${U.fmtDate(U.parse(el.dataset.occ || x.date), { weekday: "long", month: "long", day: "numeric" })}`,
+      body: `<p class="muted" style="margin-top:0">${x.allDay ? "All day" : U.fmtHM(x.start) + (x.endTime ? " – " + U.fmtHM(x.endTime) : "")}${x.recur ? " · repeats" : ""}</p>${x.notes ? `<p style="white-space:pre-line">${U.esc(x.notes)}</p>` : ""}<p class="small faint">From your shared B&amp;B Google Calendar. To change it, edit it in the Calendar app or Google Calendar. The hub updates within about 10 minutes.</p>`,
+      foot: `<div class="r"><button class="btn" data-close>Close</button></div>` });
     if (id.startsWith("run_")) { const it = L.schoolRun(U.parse(id.slice(-10))).find((x) => x.id === id); if (!it) return;
       ui.sheet({ title: `${it.emoji} ${it.title}`, eyebrow: U.fmtDate(U.parse(it.date), { weekday: "long", month: "long", day: "numeric" }),
         body: `<p class="muted" style="margin-top:0">${U.esc(it.notes)}</p><div class="av-stack">${it.who.map((w) => ui.avatar(w, 40)).join("")}</div><p class="small faint">This shows automatically on school days Levi is with us.</p>`,

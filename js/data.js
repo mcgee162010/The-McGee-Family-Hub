@@ -110,7 +110,7 @@
     const m = location.hash.match(/^#setup=([A-Za-z0-9_-]+)/); if (!m) return false;
     const code = m[1];
     let h = 5381; for (let i = 0; i < code.length; i++) h = ((h << 5) + h + code.charCodeAt(i)) | 0;
-    if (Store.meta.linkImported === h) return false;
+    if (Store.meta.linkImported === h && Store.get("levi-plan")) return false; // re-import if Levi's calendar went missing
     try {
       const b64 = code.replace(/-/g, "+").replace(/_/g, "/"), bin = atob(b64 + "===".slice((b64.length + 3) % 4));
       const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));

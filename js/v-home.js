@@ -132,6 +132,7 @@
 
       <section class="card col-7">
         <div class="card-head"><div class="h2"><span class="ico">${I.meal}</span>Today’s meals</div><a class="link" href="#meals">Plan ›</a></div>
+        ${H.groceryBanner ? H.groceryBanner({ compact: true }) : ""}
         <div class="meal-today">
           ${["breakfast", "lunch", "dinner"].map((slot) => {
             const p = meals.find((m) => m.slot === slot), r = p && Store.get(p.recipe), sl = L.SLOTS.find((x) => x[0] === slot);

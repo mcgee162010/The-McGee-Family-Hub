@@ -1,5 +1,5 @@
 /* ==========================================================================
-   SETTINGS · KIOSK · Phase-B placeholders
+   SETTINGS · placeholders
    ========================================================================== */
 (function () {
   "use strict";
@@ -64,7 +64,6 @@
           <ol class="small" style="margin:0;padding-left:18px;line-height:1.8">
             <li>Open the hub in Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>.</li>
             <li>Settings → Display &amp; Brightness → Auto-Lock → <b>Never</b> (while plugged in).</li>
-            <li>Turn on <b>Kiosk</b> from the sidebar for the always-on family view.</li>
             <li>Optional: Settings → Accessibility → <b>Guided Access</b> keeps little hands inside the hub.</li>
           </ol>
           <button class="btn soft" data-act="notify" style="margin-top:12px">${I.bell} Turn on reminders</button>
@@ -228,51 +227,6 @@
     if (p === "granted") { H.reminders.schedule(); ui.toast("Reminders on while the hub is open"); } else ui.toast("Reminders are off");
   });
 
-  /* ---------- Kiosk ---------- */
-  H.act("kiosk", () => {
-    const k = document.createElement("div");
-    k.className = "kiosk"; k.setAttribute("role", "dialog"); k.setAttribute("aria-label", "Family kiosk");
-    let who = "all";
-    const draw = () => {
-      const now = new Date(), today = U.today(), iso = U.iso(today);
-      const chores = L.todayChores(today).filter((c) => who === "all" || c.who === who || c.who === "family");
-      const done = chores.filter((c) => L.doneRec(c, today)).length;
-      const evs = L.eventsIn(iso, U.iso(U.addDays(today, 1)));
-      const meals = L.planFor(iso), side = L.sideNow(), next = L.nextHandoff();
-      k.innerHTML = `
-        <button class="btn exit" data-x>${I.close} Exit kiosk</button>
-        <div class="k-left">
-          <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap">
-            <div><div class="eyebrow">${U.fmtDate(now, { weekday: "long", month: "long", day: "numeric" })}</div><div class="clock num">${now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div><div class="h2" style="margin-top:6px">${L.greeting()}, McGees 🌿</div></div>
-            <div id="kwx" style="text-align:right"></div>
-          </div>
-          <section class="hero" style="min-height:0"><div class="slides"></div>
-            <div class="hero-in"><div class="greet" style="font-size:30px">${U.esc(L.cheer(today))}</div>
-            ${side ? `<div class="say">${L.sideEmoji(side)} ${side === "home" ? "Levi is home with us" : "Levi is at Dad’s"}${next ? ` · ${next.to === "home" ? "comes home" : "goes to Dad’s"} ${U.relDay(next.at).toLowerCase()} ${U.fmtTime(next.at)}` : ""}</div>` : ""}</div></section>
-        </div>
-        <div class="k-right">
-          <div class="card" style="padding:16px"><div class="h3" style="margin-bottom:10px">Today &amp; tomorrow</div>
-            ${evs.length ? evs.slice(0, 5).map((e) => `<div style="display:flex;gap:10px;align-items:center;padding:6px 0"><span class="av" style="--c:${L.eventColor(e)};--s:34px">${e.emoji || "•"}</span><div style="flex:1;min-width:0"><div style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${U.esc(e.title)}</div><div class="small muted">${e.occ === iso ? "Today" : "Tomorrow"}${e.start && !e.allDay ? " · " + U.fmtHM(e.start) : ""}</div></div></div>`).join("") : `<div class="muted">Nothing planned. Enjoy the day!</div>`}
-            <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">${["breakfast", "lunch", "dinner"].map((sl) => { const p = meals.find((m) => m.slot === sl), r = p && Store.get(p.recipe); return `<span class="chip" style="font-size:14px;padding:8px 12px">${r ? r.emoji + " " + U.esc(r.name) : "—"}</span>`; }).join("")}</div></div>
-          <div class="who"><button class="${who === "all" ? "on" : ""}" style="--c:var(--forest)" data-who="all"><span class="av" style="--c:var(--forest);--s:44px">🏡</span>Everyone</button>${H.members().filter((m) => !m.baby).map((m) => `<button class="${who === m.id ? "on" : ""}" style="--c:${m.color}" data-who="${m.id}">${ui.avatar(m, 44)}${U.esc(m.name)}</button>`).join("")}</div>
-          <div class="card scroll" style="padding:16px">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><div class="h3">Chores · ${done}/${chores.length}</div><div class="bar" style="width:40%"><i style="width:${chores.length ? (done / chores.length) * 100 : 0}%"></i></div></div>
-            ${chores.map((c) => { const d = L.doneRec(c, today), m = H.member(c.who); return `<button class="shop-item ${d ? "got" : ""}" style="min-height:72px;font-size:20px" data-chore="${c.id}"><input type="checkbox" class="check" ${d ? "checked" : ""} tabindex="-1" aria-hidden="true" style="--c:${m ? m.color : "#3E5E4A"};width:44px;height:44px"><span style="font-size:28px">${c.emoji || ""}</span><div style="flex:1"><div class="t">${U.esc(c.title)}</div><div class="sub">${d ? `✓ ${U.esc((H.member(d.by) || {}).name || "")}` : U.esc((m || {}).name || "")}</div></div>${ui.avatar(m, 36)}</button>`; }).join("") || `<div class="empty">All done! 🎉</div>`}
-          </div>
-        </div>`;
-      H.Slides.mount(k);
-      L.weather().then((w) => { const el = k.querySelector("#kwx"); if (el) el.innerHTML = `<div style="font-size:54px;line-height:1">${L.wmo(w.current.weather_code)[1]}</div><div style="font:300 44px var(--round)" class="num">${Math.round(w.current.temperature_2m)}°</div><div class="small muted">${U.esc(w.locName)}</div>`; }).catch(() => {});
-    };
-    k.addEventListener("click", async (e) => {
-      if (e.target.closest("[data-x]")) { k.remove(); H.kioskTick = null; try { document.exitFullscreen && document.fullscreenElement && document.exitFullscreen(); } catch (_) {} H.render(); return; }
-      const w = e.target.closest("[data-who]"); if (w) { who = w.dataset.who; draw(); return; }
-      const c = e.target.closest("[data-chore]"); if (c) { await H.toggleChore(c.dataset.chore, { by: who !== "all" ? who : undefined }); setTimeout(draw, 50); }
-    });
-    H.kioskTick = () => document.contains(k) && !document.querySelector(".scrim") && draw();
-    draw(); document.body.appendChild(k);
-    try { k.requestFullscreen && k.requestFullscreen().catch(() => {}); } catch (_) {}
-    try { navigator.wakeLock && navigator.wakeLock.request("screen").catch(() => {}); } catch (_) {}
-  });
 
   /* ---------- Phase B/C placeholders (nav items are disabled; routes stay safe) ---------- */
   ["routines", "memories"].filter((v) => !H.views[v]).forEach((v) => H.view(v, () => `<div class="card empty" style="padding:60px"><div class="art">🌱</div><div class="h2">Coming in the next phase</div><p class="muted">This section is part of Phase ${v === "memories" ? "C" : "B"}.</p><a class="btn" href="#home">Back home</a></div>`));
