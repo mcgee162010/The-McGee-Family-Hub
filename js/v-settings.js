@@ -40,7 +40,7 @@
               <div class="item"><span style="font-size:22px">✨</span><div class="grow"><div class="title">Special plans</div><div class="small muted">${(p.swaps || []).length + (p.explicit ? 1 : 0)} agreed change${(p.swaps || []).length + (p.explicit ? 1 : 0) === 1 ? "" : "s"}. Use for trade weekends or trips both parents agreed to.</div></div><button class="btn sm" data-act="newSwap">${I.plus} Add</button></div>
             </div>
             ${(p.swaps || []).map((sw) => `<div class="item"><span style="font-size:22px">${sw.emoji || "✨"}</span><div class="grow"><div class="title">${U.esc(sw.name)}</div><div class="small muted">${L.sideLabel(sw.side)} · ${sw.s.replace("T", " ")} → ${sw.e.replace("T", " ")}</div></div><button class="btn sm icon ghost" data-act="rmSwap" data-id="${sw.id}" aria-label="Remove">${I.trash}</button></div>`).join("")}
-            <label class="item" style="cursor:pointer"><input type="checkbox" class="check" ${p.enabled !== false ? "checked" : ""} data-change="leviToggle"><div class="grow"><div class="title">Show Levi’s weeks on the hub</div></div></label>`
+            <div class="item"><span style="font-size:22px">🔒</span><div class="grow"><div class="title">Always on</div><div class="small muted">Levi’s weeks always show on Home, the calendar and Kiosk. They can’t be turned off or deleted by accident.</div></div></div>`
             : `<div class="empty">Levi’s calendar isn’t loaded on this device. Connect sync to bring it in from the family database.</div>`}
         </section>
 
@@ -210,13 +210,16 @@
     try {
       const data = JSON.parse(await file.text());
       if (!(await ui.confirm(`Restore ${data.records ? data.records.length : 0} records?`, { ok: "Restore", danger: false, detail: "Matching items are replaced. Everything else stays." }))) return;
-      const n = Store.importAll(data); ui.toast(`Restored ${n} records`);
+      const keepLevi = Store.recs["levi-plan"];
+      const n = Store.importAll(data);
+      if (!Store.get("levi-plan") && keepLevi) Store.recs["levi-plan"] = keepLevi;
+      H.protectLevi && H.protectLevi(); ui.toast(`Restored ${n} records`);
     } catch (e) { ui.toast("That file couldn’t be read: " + e.message); }
     el.value = "";
   });
   H.act("resetAll", async () => {
     if (!(await ui.confirm("Erase everything on this device?", { ok: "Erase", detail: "Download a backup first. If sync is on, your family data stays in the cloud and comes back when you sign in." }))) return;
-    Store.wipe(); location.reload();
+    const keep = Store.recs["levi-plan"]; Store.wipe(); if (keep) { Store.recs["levi-plan"] = keep; Store.save(); } location.reload();
   });
   H.act("notify", async () => {
     if (!("Notification" in window)) { ui.toast("Add the hub to your Home Screen first, then try again"); return; }

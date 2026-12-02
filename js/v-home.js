@@ -19,15 +19,22 @@
     if (!Slides.list.length) Slides.load();
     clearTimeout(Slides.timer);
     if (!Slides.list.length) { box.innerHTML = H.heroArt(); return; }
-    box.innerHTML = `<img alt=""><img alt="">`;
-    const imgs = box.querySelectorAll("img");
+    box.innerHTML = `<div class="sl"><img class="bg" alt=""><img class="fg" alt=""></div><div class="sl"><img class="bg" alt=""><img class="fg" alt=""></div>`;
+    const layers = box.querySelectorAll(".sl");
     let layer = 0;
     const show = (step = 1) => {
       Slides.i = (Slides.i + step + Slides.list.length) % Slides.list.length;
-      const s = Slides.list[Slides.i], img = imgs[layer], other = imgs[layer ^ 1];
-      img.onload = () => { img.classList.add("on"); other.classList.remove("on"); layer ^= 1; const n = Slides.list[(Slides.i + 1) % Slides.list.length]; if (n) new Image().src = n.src; };
-      img.onerror = () => { Slides.list.splice(Slides.i, 1); if (Slides.list.length) show(0); else box.innerHTML = H.heroArt(); };
-      img.src = s.src; img.alt = `${s.album} photo`;
+      const s = Slides.list[Slides.i], L1 = layers[layer], L0 = layers[layer ^ 1];
+      const fg = L1.querySelector(".fg"), bg = L1.querySelector(".bg");
+      fg.onload = () => {
+        /* Fill the frame only when the photo's shape is close to the frame's; otherwise show it whole */
+        const r = (fg.naturalWidth / fg.naturalHeight) / (box.clientWidth / box.clientHeight || 1);
+        fg.classList.toggle("fill", r > 0.82 && r < 1.25);
+        L1.classList.add("on"); L0.classList.remove("on"); layer ^= 1;
+        const n = Slides.list[(Slides.i + 1) % Slides.list.length]; if (n) new Image().src = n.src;
+      };
+      fg.onerror = () => { Slides.list.splice(Slides.i, 1); if (Slides.list.length) show(0); else box.innerHTML = H.heroArt(); };
+      bg.src = s.src; fg.src = s.src; fg.alt = `${s.album} photo`;
       clearTimeout(Slides.timer);
       if (Slides.playing && !matchMedia("(prefers-reduced-motion: reduce)").matches) Slides.timer = setTimeout(() => document.contains(box) && show(1), 8000);
     };
@@ -61,7 +68,8 @@
         <div class="now"><span class="wico">${emoji}</span><div><div class="temp num">${Math.round(w.current.temperature_2m)}°</div><div class="muted">${label} · H ${Math.round(d.temperature_2m_max[0])}° L ${Math.round(d.temperature_2m_min[0])}°</div></div></div>
         <div class="days">${d.time.slice(1, 6).map((t, i) => { const [, e] = L.wmo(d.weather_code[i + 1]); return `<div><span class="tiny faint">${U.dayName(U.parse(t))}</span><div style="font-size:24px;margin:2px 0">${e}</div><b class="num">${Math.round(d.temperature_2m_max[i + 1])}°</b><span class="tiny faint num">${Math.round(d.temperature_2m_min[i + 1])}°</span></div>`; }).join("")}</div>`;
     } catch (e) {
-      el.innerHTML = `<div class="card-head"><div class="h2"><span class="ico">${I.cloud}</span>Weather</div></div><div class="empty" style="padding:10px"><div class="art">🌤️</div>Weather is unavailable offline.<br><button class="link" data-act="wxRetry">Try again</button></div>`;
+      el.classList.add("wx-off");
+      el.innerHTML = `<div style="display:flex;align-items:center;gap:12px"><span style="font-size:28px">🌤️</span><div class="grow" style="flex:1"><div class="h3">Weather</div><div class="small muted">Can’t reach the forecast right now</div></div><button class="btn sm soft" data-act="wxRetry">Try again</button></div>`;
     }
   };
   H.act("wxRetry", () => { Store.local("weather", null); H.render(); });

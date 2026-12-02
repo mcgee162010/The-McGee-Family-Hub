@@ -5,7 +5,7 @@
   "use strict";
   const H = window.H, U = H.U, Store = H.Store, L = H.L, ui = H.ui, I = H.icon;
 
-  const st = (H.calState = { mode: "month", cursor: U.today(), hidden: new Set(Store.local("calHidden") || []), showLevi: Store.local("calLevi") !== false });
+  const st = (H.calState = { mode: "month", cursor: U.today(), hidden: new Set(Store.local("calHidden") || []), showLevi: true });
   const visible = (e) => { const w = e.who && e.who.length ? e.who : ["family"]; return w.some((x) => !st.hidden.has(x)); };
   const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -25,7 +25,7 @@
           <button class="btn sm" data-act="calToday">Today</button></div>
       </div>
       ${st.mode !== "levi" ? `<div class="filters">${[H.member("family"), ...H.members()].map((m) => `<button class="${st.hidden.has(m.id) ? "off" : ""}" data-act="calFilter" data-id="${m.id}" aria-pressed="${!st.hidden.has(m.id)}">${ui.avatar(m, 28)}${U.esc(m.id === "family" ? "Everyone" : m.name)}</button>`).join("")}
-        ${L.plan() ? `<button class="${st.showLevi ? "" : "off"}" data-act="calLevi" aria-pressed="${st.showLevi}"><span class="av" style="--c:var(--levi);--s:28px">🏡</span>Levi’s weeks</button>` : ""}</div>` : ""}
+        ${L.plan() ? `<button data-act="calLevi" aria-label="Levi’s weeks are always shown"><span class="av" style="--c:var(--levi);--s:28px">🏡</span>Levi’s weeks 🔒</button>` : ""}</div>` : ""}
       ${body}`;
   });
   H.views.calendar.after = (root) => {
@@ -41,7 +41,7 @@
     H.render();
   });
   H.act("calFilter", (el) => { const id = el.dataset.id; st.hidden.has(id) ? st.hidden.delete(id) : st.hidden.add(id); Store.local("calHidden", [...st.hidden]); H.render(); });
-  H.act("calLevi", () => { st.showLevi = !st.showLevi; Store.local("calLevi", st.showLevi); H.render(); });
+  H.act("calLevi", () => { ui.toast("Levi’s weeks always stay on the calendar"); });
   H.act("gotoMonth", (el) => { st.cursor = new Date(+el.dataset.y, +el.dataset.m, 1); st.mode = "month"; H.go("calendar/month"); });
 
   const weekTitle = (c) => { const s = U.startOfWeek(c, 0), e = U.addDays(s, 6); return s.getMonth() === e.getMonth() ? `${U.monthName(s)} ${s.getDate()}–${e.getDate()}` : `${U.monthName(s, "short")} ${s.getDate()} – ${U.monthName(e, "short")} ${e.getDate()}`; };

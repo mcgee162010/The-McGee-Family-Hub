@@ -104,6 +104,17 @@
     Store.save(); Store.emit();
     return true;
   };
+  /* Levi's calendar is protected: if it is ever missing, deleted or switched off on this device,
+     it is restored from the private family file on the next load. */
+  H.protectLevi = () => {
+    const P = window.HUB_PRIVATE; if (!P || !P.leviPlan) return false;
+    const cur = Store.recs["levi-plan"];
+    if (!cur || cur.deleted || cur.enabled === false || !cur.rotation) {
+      Store.put("levi-plan", Object.assign({}, cur && !cur.deleted ? cur : {}, P.leviPlan, { swaps: (cur && cur.swaps) || P.leviPlan.swaps || [], enabled: true }));
+      return true;
+    }
+    return false;
+  };
   /* One-time edits that ship in the private file (so personal details never land in public code). */
   H.applyPrivatePatches = () => {
     const P = window.HUB_PRIVATE; if (!P || !P.patches) return;

@@ -66,6 +66,7 @@
     H.seed();
     H.applyMenuPacks && H.applyMenuPacks();
     H.applyPrivatePatches && H.applyPrivatePatches();
+    H.protectLevi && H.protectLevi();
     document.documentElement.dataset.theme = Store.settings().theme || "light";
     document.body.innerHTML = shell();
     applyMemberColors();

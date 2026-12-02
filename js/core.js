@@ -81,6 +81,7 @@
   Store.patch = (id, data) => { const r = Store.recs[id]; if (!r) return null; return Store.put(r.kind, Object.assign({}, r, data)); };
   Store.del = (id) => {
     const r = Store.recs[id]; if (!r) return null;
+    if (id === "levi-plan") { console.warn("Levi's calendar is protected and cannot be deleted."); return null; }
     const snapshot = JSON.parse(JSON.stringify(r));
     r.deleted = true; Store.touch(r);
     persist(); emit(); H.Sync && H.Sync.schedule();
