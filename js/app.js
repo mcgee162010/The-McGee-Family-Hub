@@ -45,7 +45,8 @@
   let current = null;
   H.go = (route) => { location.hash = route; };
   H.route = () => {
-    const [name, ...rest] = (location.hash.slice(1) || "home").split("/");
+    const raw = location.hash.slice(1);
+    const [name, ...rest] = (!raw || raw.startsWith("setup=") ? "home" : raw).split("/");
     const view = H.views[name] ? name : "home";
     current = { name: view, arg: rest.join("/") };
     ui.$$(".rail [data-nav]").forEach((a) => a.classList.toggle("on", a.dataset.nav === view));
@@ -67,6 +68,7 @@
     H.applyMenuPacks && H.applyMenuPacks();
     H.applyPrivatePatches && H.applyPrivatePatches();
     H.protectLevi && H.protectLevi();
+    H.importFromLink && H.importFromLink();
     document.documentElement.dataset.theme = Store.settings().theme || "light";
     document.body.innerHTML = shell();
     applyMemberColors();

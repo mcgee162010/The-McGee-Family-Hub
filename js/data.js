@@ -104,6 +104,23 @@
     Store.save(); Store.emit();
     return true;
   };
+  /* Family link: #setup=<compressed data>. Everything after "#" stays on the iPad (never sent to GitHub).
+     Imports once per link, so later edits on the iPad aren't overwritten on each launch. */
+  H.importFromLink = async () => {
+    const m = location.hash.match(/^#setup=([A-Za-z0-9_-]+)/); if (!m) return false;
+    const code = m[1];
+    let h = 5381; for (let i = 0; i < code.length; i++) h = ((h << 5) + h + code.charCodeAt(i)) | 0;
+    if (Store.meta.linkImported === h) return false;
+    try {
+      const b64 = code.replace(/-/g, "+").replace(/_/g, "/"), bin = atob(b64 + "===".slice((b64.length + 3) % 4));
+      const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+      const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+      const n = Store.importAll(JSON.parse(text));
+      Store.meta.linkImported = h; Store.save(); Store.emit();
+      H.ui.toast(`Family calendar loaded (${n} items)`);
+      return true;
+    } catch (e) { console.error(e); H.ui.toast("That family link couldn’t be read. Ask Ben for a fresh one."); return false; }
+  };
   /* Levi's calendar is protected: if it is ever missing, deleted or switched off on this device,
      it is restored from the private family file on the next load. */
   H.protectLevi = () => {
