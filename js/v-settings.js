@@ -180,10 +180,11 @@
       <form id="sbf"><div class="field"><label>Project URL</label><input class="input" name="url" placeholder="https://xxxx.supabase.co" value="${U.esc(c.url || "")}"></div>
       <div class="field"><label>Public (anon) key</label><input class="input" name="key" placeholder="eyJhbGci…" value="${U.esc(c.key || "")}"></div>
       <button class="btn primary" data-act="saveSupabase">Connect</button></form>`;
-    if (S.status === "signedout" || S.status === "connecting") return `<form id="sif"><div class="field"><label>Your email</label><input class="input" type="email" name="email" required placeholder="you@icloud.com" value="${U.esc(Store.local("email") || "")}"></div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" data-act="sendCode">Email me a code</button></div>
-      <div class="field" style="margin-top:14px"><label>Code from the email</label><div style="display:flex;gap:8px"><input class="input num" name="code" inputmode="numeric" maxlength="10" autocomplete="one-time-code" placeholder="Code"><button class="btn" data-act="verifyCode">Sign in</button></div></div></form>
-      <button class="link" data-act="forgetSupabase">Disconnect project</button>`;
+    if (S.status === "signedout" || S.status === "connecting") return `<form id="sif" onsubmit="return false">
+      <p class="small muted" style="margin-top:0">Sign in so this device shares the hub with the family. First time? Pick a password and it creates your account.</p>
+      <div class="field"><label>Email</label><input class="input" type="email" name="email" required autocomplete="username" placeholder="you@icloud.com" value="${U.esc(Store.local("email") || "")}"></div>
+      <div class="field"><label>Password</label><input class="input" type="password" name="password" required minlength="8" autocomplete="current-password" placeholder="At least 8 characters"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" data-act="pwSignIn">Sign in</button></div></form>`;
     if (S.status === "nofamily") return `<p class="small muted" style="margin-top:0">Signed in as ${U.esc(S.user && S.user.email)}. Is this the first device?</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn primary" data-act="createFamily">Create our family (uploads this device)</button></div>
       <div class="field" style="margin-top:14px"><label>Or join with an invite code</label><div style="display:flex;gap:8px"><input class="input" id="joinCode" placeholder="ABC-123"><button class="btn" data-act="joinFamily">Join</button></div></div>
@@ -195,7 +196,7 @@
   document.addEventListener("hub:sync", refreshOnSync);
   H.act("saveSupabase", (el) => { const f = el.closest("form"), d = ui.formData(f); if (!/^https:\/\/.+\.supabase\.co\/?$/.test(d.url) || d.key.length < 40) { ui.toast("Check the URL and key"); return; } Store.local("supabase", { url: d.url.replace(/\/$/, ""), key: d.key }); H.Sync.init(); });
   H.act("forgetSupabase", async () => { if (!(await ui.confirm("Disconnect sync on this device?", { ok: "Disconnect", detail: "Your data stays on this device." }))) return; await H.Sync.signOut().catch(() => {}); Store.local("supabase", null); H.Sync.client = null; H.Sync.setStatus("local"); });
-  H.act("sendCode", async (el) => { const f = el.closest("form"); if (!f.email.reportValidity()) return; Store.local("email", f.email.value.trim()); try { await H.Sync.signIn(f.email.value.trim()); ui.toast("Check your email for a 6-digit code"); } catch (e) { ui.toast(e.message); } });
+  H.act("pwSignIn", async (el) => { const f = el.closest("form"); if (!f.email.reportValidity() || !f.password.reportValidity()) return; const email = f.email.value.trim(); Store.local("email", email); el.disabled = true; try { const r = await H.Sync.passwordIn(email, f.password.value); ui.toast(r === "confirm" ? "Account created. Open the confirmation email from Supabase, then sign in here again." : "Signed in"); } catch (e) { ui.toast(e.message); } finally { el.disabled = false; } });
   H.act("verifyCode", async (el) => { const f = el.closest("form"); try { await H.Sync.verify(f.email.value.trim(), f.code.value.trim()); ui.toast("Signed in"); } catch (e) { ui.toast(e.message); } });
   H.act("createFamily", async () => { try { await H.Sync.createFamily(Store.settings().familyName || "Our family"); ui.celebrate("Your family hub is live!", "☁️", "Invite Brittney from Settings."); } catch (e) { ui.toast(e.message); } });
   H.act("joinFamily", async () => { const code = (ui.$("#joinCode") || {}).value; if (!code) return; try { await H.Sync.join(code.trim()); ui.celebrate("Joined the family!", "🏡"); } catch (e) { ui.toast(e.message); } });

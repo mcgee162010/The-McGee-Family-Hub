@@ -178,6 +178,16 @@
     const { error } = await Sync.client.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href.split("#")[0] } });
     if (error) throw error;
   };
+  /* Email + password: works inside an iPad Home Screen app (no email link to follow). */
+  Sync.passwordIn = async (email, password) => {
+    const a = Sync.client.auth;
+    let r = await a.signInWithPassword({ email, password });
+    if (!r.error) return "in";
+    if (!/invalid login credentials/i.test(r.error.message)) throw r.error;
+    r = await a.signUp({ email, password, options: { emailRedirectTo: location.origin + "/" } });
+    if (r.error) { if (/already registered/i.test(r.error.message)) throw new Error("Wrong password for that email."); throw r.error; }
+    return r.data.session ? "in" : "confirm";
+  };
   Sync.verify = async (email, token) => { const { error } = await Sync.client.auth.verifyOtp({ email, token, type: "email" }); if (error) throw error; };
   Sync.signOut = async () => { if (Sync.client) await Sync.client.auth.signOut(); Sync.stop(); Sync.setStatus("signedout"); };
   Sync.start = async () => {
