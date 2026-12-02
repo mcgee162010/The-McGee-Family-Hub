@@ -343,7 +343,7 @@
   L.isDueOn = (c, d) => {
     if (c.paused) return false;
     if (c.freq === "daily") return !(c.days && c.days.length) || c.days.includes(d.getDay());
-    if (c.freq === "weekly") return c.days && c.days.length ? c.days.includes(d.getDay()) : d.getDay() === 0;
+    if (c.freq === "weekly") return c.days && c.days.length ? c.days.includes(d.getDay()) : true; // no day picked = any day this week
     if (c.freq === "monthly") { const dom = Math.min(c.dom || 1, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()); return d.getDate() === dom; }
     return false;
   };
@@ -356,8 +356,9 @@
   L.doneRec = (c, d = U.today()) => { const per = L.period(c, d); if (!per) return null; return Store.all("done", (x) => x.chore === c.id && x.period === per)[0] || null; };
   L.lastDone = (c) => Store.all("done", (x) => x.chore === c.id).sort((a, b) => b.at - a.at)[0] || null;
   L.choresFor = (who, d = U.today()) => Store.all("chore", (c) => !c.paused && (who === "all" || c.who === who)).sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || a.title.localeCompare(b.title));
+  L.anyDay = (c) => c.freq === "weekly" && !(c.days && c.days.length);
   L.todayChores = (d = U.today()) => Store.all("chore", (c) => !c.paused && c.freq !== "asneeded" && (c.freq === "daily" ? L.isDueOn(c, d) : true))
-    .filter((c) => c.freq === "daily" || U.sameDay(L.dueDate(c, d), d) || !L.doneRec(c, d) && L.dueDate(c, d) <= d)
+    .filter((c) => c.freq === "daily" || L.anyDay(c) || U.sameDay(L.dueDate(c, d), d) || !L.doneRec(c, d) && L.dueDate(c, d) <= d)
     .sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
   /* Weekly stats: completions per person + completion % for chores due so far this week */
   L.weekStats = (d = U.today()) => {

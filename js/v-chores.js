@@ -28,7 +28,7 @@
     return `<div class="item ${done ? "done" : ""}">
       <input type="checkbox" class="check" ${done ? "checked" : ""} data-act="toggleChore" data-id="${c.id}" style="--c:${U.esc(m ? m.color : "#3E5E4A")}" aria-label="${U.esc(c.title)}">
       <div class="grow tap" data-act="editChore" data-id="${c.id}" role="button" aria-label="Edit ${U.esc(c.title)}"><div class="title">${c.emoji || ""} ${U.esc(c.title)}</div>
-        <div class="small muted">${done ? `✓ ${U.esc((H.member(done.by) || {}).name || "")} · ${new Date(done.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : `${L.FREQ[c.freq]}${c.freq === "weekly" && c.days && c.days.length ? " · " + c.days.map((x) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][x]).join(", ") : ""}`}</div></div>
+        <div class="small muted">${done ? `✓ ${U.esc((H.member(done.by) || {}).name || "")} · ${new Date(done.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : `${L.FREQ[c.freq]}${c.freq === "weekly" ? (c.days && c.days.length ? " · " + c.days.map((x) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][x]).join(", ") : " · any day this week") : ""}`}</div></div>
       ${ui.avatar(m, 32)}<button class="btn sm icon ghost edit" data-act="editChore" data-id="${c.id}" aria-label="Edit ${U.esc(c.title)}">${I.edit}</button></div>`;
   };
 
@@ -141,7 +141,7 @@
         <div class="field"><span class="lbl">Icon</span>${ui.emojiPicker("emoji", c.emoji || "🧹", EMO)}</div>
         <div class="field"><span class="lbl">Who</span>${ui.whoPicker("who", c.who || "family")}</div>
         <div class="field"><span class="lbl">How often</span>${ui.textPicker("freq", c.freq || "daily", Object.entries(L.FREQ))}</div>
-        <div class="field days" ${["daily", "weekly"].includes(c.freq || "daily") ? "" : "hidden"}><span class="lbl">On these days <span class="faint">(leave empty for every day / Sunday)</span></span>
+        <div class="field days" ${["daily", "weekly"].includes(c.freq || "daily") ? "" : "hidden"}><span class="lbl">On these days <span class="faint">(leave empty: daily = every day · weekly = any day that week)</span></span>
           <div class="pick text" data-pick="days" data-multi="1"><input type="hidden" name="days" value="${(c.days || []).join(",")}">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d, i) => `<button type="button" class="${(c.days || []).includes(i) ? "on" : ""}" data-v="${i}">${d}</button>`).join("")}</div></div>
         <div class="field dom" ${c.freq === "monthly" ? "" : "hidden"}><label>Day of the month</label><input class="input" type="number" name="dom" min="1" max="31" value="${c.dom || 1}"></div>
         <div class="row2"><div class="field"><label>Stars earned (kids)</label><input class="input" type="number" name="stars" min="0" max="10" value="${c.stars ?? 0}"></div>
