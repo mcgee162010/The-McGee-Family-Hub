@@ -236,19 +236,31 @@
 
   /* Pick a recipe for a slot */
   H.mealPick = ({ date, slot, planId }) => {
-    const all = Store.all("recipe").sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || a.name.localeCompare(b.name));
+    const all = H.recipesList().filter((r) => !/^dinner out$/i.test(r.name) || slot === "dinner").sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || a.name.localeCompare(b.name));
     const sl = L.SLOTS.find((x) => x[0] === slot);
     const s = ui.sheet({
       title: `${sl[1]} · ${U.fmtDate(U.parse(date), { weekday: "long", month: "short", day: "numeric" })}`, wide: true,
-      body: `<input class="input" id="rq" placeholder="Search recipes…" style="margin-bottom:12px">
+      body: `<input class="input big" id="rq" type="search" placeholder="Search recipes or ingredients…" style="margin-bottom:10px">
+        <div class="frow" id="mpf" style="margin-bottom:12px"><button type="button" class="fchip" data-f="easy">👌 Easy</button><button type="button" class="fchip" data-f="quick">⏱️ 30 min or less</button><button type="button" class="fchip" data-f="fav">❤️ Favorites</button><button type="button" class="fchip" data-f="all">Show all meals</button></div>
         <div class="field"><span class="lbl">Who’s cooking?</span>${ui.whoPicker("cook", "family")}</div>
         <div id="rlist" class="grid" style="grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px"></div>`,
       foot: `<button class="btn" data-close>Cancel</button><div class="r"><button class="btn soft" data-new>${I.plus} New recipe</button></div>`,
       onMount: (el) => {
         const q = el.querySelector("#rq"), list = el.querySelector("#rlist");
+        const f = new Set();
+        el.querySelectorAll("#mpf [data-f]").forEach((b) => (b.onclick = () => { f.has(b.dataset.f) ? f.delete(b.dataset.f) : f.add(b.dataset.f); b.classList.toggle("on"); draw(); }));
         const draw = () => {
           const t = q.value.trim().toLowerCase();
-          const rs = all.filter((r) => !t || r.name.toLowerCase().includes(t) || (r.tags || []).some((x) => x.includes(t)));
+          const fits = (r) => (r.tags || []).includes(slot) || (slot === "dinner" && (r.tags || []).includes("side")) || (slot === "lunch" && (r.tags || []).includes("dinner"));
+          const rs = all.filter((r) => {
+            const m = H.recipeMeta ? H.recipeMeta(r) : { ease: 1, mins: 0 };
+            if (t && !(r.name.toLowerCase().includes(t) || (r.ingredients || []).some((g) => (g.item || "").toLowerCase().includes(t)))) return false;
+            if (!f.has("all") && !t && !fits(r)) return false;
+            if (f.has("easy") && m.ease !== 1) return false;
+            if (f.has("quick") && m.mins > 30) return false;
+            if (f.has("fav") && !r.fav) return false;
+            return true;
+          });
           const bySlot = rs.filter((r) => (r.tags || []).includes(slot)), rest = rs.filter((r) => !(r.tags || []).includes(slot));
           list.innerHTML = [...bySlot, ...rest].map((r) => `<button class="mcard" data-r="${r.id}" style="cursor:pointer;${r.g ? `--g:${r.g}` : ""}"><div class="ph" style="height:70px">${photo(r)}</div><div class="tx"><div class="title">${U.esc(r.name)}</div><div class="tiny">${r.prep + r.cook ? r.prep + r.cook + " min · " : ""}serves ${r.serves || "?"}</div></div>${r.fav ? '<span class="fav">❤️</span>' : ""}</button>`).join("") || `<div class="empty">No recipes match.</div>`;
           list.querySelectorAll("[data-r]").forEach((b) => (b.onclick = () => {
@@ -314,11 +326,108 @@
   });
 
   /* Recipe box */
-  const recipeBox = () => {
-    const rs = Store.all("recipe").sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || a.name.localeCompare(b.name));
-    return `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">${rs.map((r) => `<button class="mcard" style="min-height:220px;cursor:pointer;${r.g ? `--g:${r.g}` : ""}" data-act="editRecipe" data-id="${r.id}">
-      <div class="ph" style="height:120px;font-size:52px">${photo(r)}</div><div class="tx" style="padding:12px 14px"><div class="title" style="font-size:16px">${U.esc(r.name)}</div><div class="tiny" style="margin-top:6px">${r.prep + r.cook ? r.prep + r.cook + " min · " : ""}serves ${r.serves || "?"} ${r.demo ? "· sample" : ""}</div></div>${r.fav ? '<span class="fav" style="font-size:18px">❤️</span>' : ""}</button>`).join("")}</div>`;
+  /* ---------- Family recipe book: search + filters (time, ease, meal, diet) ---------- */
+  const rbs = { q: "", time: 0, ease: 0, meal: "", diets: new Set(), fav: false };
+  const RBX = () => H.RB || { DIETS: [], EASE: [], TIME: [] };
+  /* Fill in ease/diets for recipes that don't have them (menu recipes, family additions) */
+  const totalMin = (r) => (r.prep || 0) + (r.cook || 0);
+  const easeOf = (r) => r.ease || (totalMin(r) <= 25 && (r.ingredients || []).length <= 7 ? 1 : totalMin(r) > 75 || (r.tags || []).includes("holiday") ? 3 : 2);
+  const dietsOf = (r) => {
+    if (r.diets) return r.diets;
+    const items = (r.ingredients || []).map((g) => (g.item || "").toLowerCase()).join(" | ");
+    const out = [];
+    const meat = /chicken|turkey|beef|steak|pork|ham|sausage|bacon|salmon|cod|shrimp|fish|tuna|meat/.test(items);
+    const gluten = /bread|bun|tortilla|pasta|spaghetti|penne|ziti|orzo|linguine|macaroni|rotini|flour|crust|breadcrumb|panko|wonton|cracker|soy sauce|brioche|challah|noodle/.test(items) && !/gluten-free|corn tortilla|coconut aminos/.test(items);
+    const dairy = /cheese|milk|cream|butter|yogurt|parmesan|mozzarella|feta|ricotta|cheddar/.test(items) && !/almond milk|coconut milk/.test(items);
+    const carbs = /pasta|spaghetti|rice|potato|bread|bun|tortilla|oats|quinoa|flour|sugar|maple|honey|banana|apple|grape|mango|corn|bean|lentil|chickpea|hummus|crust|noodle|orzo|couscous|cracker|granola|juice|chips|pizza/.test(items);
+    if (!carbs) out.push("low-carb"); if (!gluten) out.push("gluten-free"); if (!dairy) out.push("dairy-free");
+    if (!meat && items) out.push("vegetarian");
+    if (/chicken|turkey|beef|steak|pork|salmon|cod|shrimp|eggs|greek yogurt|cottage/.test(items) && meat !== false) out.push("high-protein");
+    if ((r.tags || []).includes("kid-favorite")) out.push("kid-friendly");
+    return out;
   };
+  H.recipeMeta = (r) => ({ ease: easeOf(r), diets: dietsOf(r), mins: totalMin(r) });
+  /* One card per recipe: hide leftover starter samples that duplicate a real recipe */
+  H.recipesList = () => { const all = Store.all("recipe"), real = new Set(all.filter((r) => !r.demo).map((r) => r.name.toLowerCase())); return all.filter((r) => !(r.demo && real.has(r.name.toLowerCase()))); };
+  const EASE_LBL = { 1: "Easy", 2: "Medium", 3: "Weekend project" };
+  const recipeBox = () => {
+    const X = RBX(), q = rbs.q.trim().toLowerCase();
+    const all = H.recipesList().filter((r) => !/^dinner out$/i.test(r.name));
+    const list = all.filter((r) => {
+      const m = H.recipeMeta(r);
+      if (q && !(r.name.toLowerCase().includes(q) || (r.ingredients || []).some((g) => (g.item || "").toLowerCase().includes(q)))) return false;
+      if (rbs.time && (rbs.time === 9999 ? m.mins <= 60 : m.mins > rbs.time)) return false;
+      if (rbs.ease && m.ease !== rbs.ease) return false;
+      if (rbs.meal && !(r.tags || []).includes(rbs.meal)) return false;
+      if (rbs.fav && !r.fav) return false;
+      for (const d of rbs.diets) if (!m.diets.includes(d)) return false;
+      return true;
+    }).sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (b.source ? 1 : 0) - (a.source ? 1 : 0) || a.name.localeCompare(b.name));
+    const active = rbs.time || rbs.ease || rbs.meal || rbs.diets.size || rbs.fav || q;
+    const chip = (act, val, label, on) => `<button class="fchip ${on ? "on" : ""}" data-act="${act}" data-v="${val}" aria-pressed="${!!on}">${label}</button>`;
+    return `<div class="rb">
+      <div class="rb-search"><input class="input big" id="rbq" type="search" placeholder="Search recipes or ingredients… (chicken, sweet potato)" value="${U.esc(rbs.q)}" aria-label="Search recipes"></div>
+      <div class="rb-filters">
+        <div class="frow"><span class="flbl">⏱️ Time</span>${X.TIME.map(([v, l]) => chip("rbTime", v, l, rbs.time === v)).join("")}</div>
+        <div class="frow"><span class="flbl">👌 Ease</span>${X.EASE.map(([v, l]) => chip("rbEase", v, l, rbs.ease === v)).join("")}</div>
+        <div class="frow"><span class="flbl">🍽️ Meal</span>${[["breakfast", "Breakfast"], ["lunch", "Lunch"], ["dinner", "Dinner"], ["soup", "Soups"], ["side", "Sides"], ["snack", "Snacks"]].map(([v, l]) => chip("rbMeal", v, l, rbs.meal === v)).join("")}${chip("rbFav", 1, "❤️ Favorites", rbs.fav)}</div>
+        <div class="frow"><span class="flbl">🥗 Diet</span>${X.DIETS.map(([v, l, e]) => chip("rbDiet", v, `${e} ${l}`, rbs.diets.has(v))).join("")}</div>
+      </div>
+      <div class="rb-count"><b>${U.plural(list.length, "recipe")}</b>${active ? ` <button class="link" data-act="rbClear">Clear filters</button>` : ""}</div>
+      ${list.length ? `<div class="rb-grid">${list.map((r) => { const m = H.recipeMeta(r); return `<button class="rcard" data-act="viewRecipe" data-id="${r.id}">
+        <div class="rc-ph" style="${r.g ? `--g:${r.g}` : ""}">${photo(r)}${r.fav ? `<span class="rc-fav">❤️</span>` : ""}${r.source && /family/i.test(r.source) ? `<span class="rc-fam">Family</span>` : ""}</div>
+        <div class="rc-tx"><div class="rc-t">${U.esc(r.name)}</div>
+          <div class="rc-m"><span>⏱️ ${m.mins >= 120 ? Math.round(m.mins / 60) + " hr" : m.mins + " min"}</span><span class="ease e${m.ease}">${EASE_LBL[m.ease]}</span><span>👥 ${r.serves || "?"}</span></div>
+          <div class="rc-d">${m.diets.slice(0, 3).map((d) => { const x = X.DIETS.find((y) => y[0] === d); return x ? `<span title="${x[1]}">${x[2]} ${x[1]}</span>` : ""; }).join("")}</div></div></button>`; }).join("")}</div>`
+      : `<div class="card empty" style="padding:40px"><div class="art">🔎</div>No recipes match. <button class="link" data-act="rbClear">Clear filters</button></div>`}
+    </div>`;
+  };
+  const toggle = (k, v) => { rbs[k] = rbs[k] === v ? (typeof v === "number" ? 0 : "") : v; H.render(); };
+  H.act("rbTime", (el) => toggle("time", +el.dataset.v));
+  H.act("rbEase", (el) => toggle("ease", +el.dataset.v));
+  H.act("rbMeal", (el) => toggle("meal", el.dataset.v));
+  H.act("rbFav", () => { rbs.fav = !rbs.fav; H.render(); });
+  H.act("rbDiet", (el) => { const v = el.dataset.v; rbs.diets.has(v) ? rbs.diets.delete(v) : rbs.diets.add(v); H.render(); });
+  H.act("rbClear", () => { Object.assign(rbs, { q: "", time: 0, ease: 0, meal: "", fav: false }); rbs.diets.clear(); H.render(); });
+  document.addEventListener("input", (e) => { if (e.target.id !== "rbq") return; rbs.q = e.target.value; const pos = e.target.selectionStart; clearTimeout(rbs._t); rbs._t = setTimeout(() => { H.render(); const n = document.getElementById("rbq"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 250); });
+
+  /* Read-only recipe card with big type; Edit / Add to a day / Favorite */
+  H.act("viewRecipe", (el) => {
+    const r = Store.get(el.dataset.id); if (!r) return; const m = H.recipeMeta(r), X = RBX();
+    const steps = (r.steps || "").split("\n").filter(Boolean);
+    const s = ui.sheet({ title: `${r.emoji || "🍽️"} ${U.esc(r.name)}`, eyebrow: r.source ? U.esc(r.source) : "Recipe book", wide: true,
+      body: `<div class="rv-meta"><span class="chip">⏱️ ${m.mins} min${r.prep && r.cook ? ` (${r.prep} prep + ${r.cook} cook)` : ""}</span><span class="chip ease e${m.ease}">${EASE_LBL[m.ease]}</span><span class="chip">👥 Serves ${r.serves || "?"}</span>${m.diets.map((d) => { const x = X.DIETS.find((y) => y[0] === d); return x ? `<span class="chip">${x[2]} ${x[1]}</span>` : ""; }).join("")}</div>
+        <div class="rv">
+          <div><div class="h3">Ingredients</div><ul class="rv-ing">${(r.ingredients || []).map((g) => `<li><b>${U.esc(L.qtyText(g.q, g.unit))}</b> ${U.esc(g.item)}</li>`).join("") || "<li class='muted'>None listed</li>"}</ul></div>
+          <div><div class="h3">Steps</div><ol class="rv-steps">${steps.map((x) => `<li>${U.esc(x)}</li>`).join("") || "<li class='muted'>No steps yet</li>"}</ol>
+            ${r.notes ? `<div class="rv-note">💡 ${U.esc(r.notes)}</div>` : ""}</div>
+        </div>`,
+      foot: `<button class="btn" data-a="edit">${I.edit} Edit</button><div class="r"><button class="btn" data-a="fav">${r.fav ? "❤️ Favorite" : "🤍 Favorite"}</button><button class="btn primary" data-a="plan">${I.plus} Add to a day</button></div>`,
+      onMount: (el2) => el2.querySelectorAll("[data-a]").forEach((b) => (b.onclick = () => {
+        const a = b.dataset.a; s.close();
+        if (a === "edit") H.recipeForm(r);
+        if (a === "fav") { Store.patch(r.id, { fav: !r.fav }); ui.toast(r.fav ? "Removed from favorites" : "Saved to favorites ❤️"); }
+        if (a === "plan") planRecipe(r);
+      })) });
+  });
+  /* Pick a day + meal for a recipe (respects ordered weeks) */
+  const planRecipe = (r) => {
+    const start = gst.monday, slot0 = (r.tags || []).find((t) => ["breakfast", "lunch", "dinner", "snack"].includes(t)) || "dinner";
+    ui.sheet({ title: `Add “${U.esc(r.name)}”`, eyebrow: "Pick a day",
+      body: `<div class="field"><span class="lbl">Meal</span>${ui.textPicker("slot", slot0, L.SLOTS.map(([k, l, e]) => [k, `${e} ${l}`]))}</div>
+        <div class="field"><span class="lbl">Day <span class="faint">(${U.fmtDate(start, { month: "short", day: "numeric" })} – ${U.fmtDate(U.addDays(start, 13), { month: "short", day: "numeric" })})</span></span>
+        <div class="pick text daypick" data-pick="day" data-multi="0"><input type="hidden" name="day" value="">${[...Array(14)].map((_, i) => { const d = U.addDays(start, i); return `<button type="button" data-v="${U.iso(d)}">${U.dayName(d)}<br><b>${d.getDate()}</b></button>`; }).join("")}</div></div>`,
+      foot: `<button class="btn" data-close>Cancel</button><div class="r"><button class="btn primary" data-go>Add</button></div>`,
+      onMount: (el, sh) => el.querySelector("[data-go]").onclick = async () => {
+        const date = el.querySelector("input[name=day]").value, slot = el.querySelector("input[name=slot]").value || slot0;
+        if (!date) { ui.toast("Pick a day"); return; }
+        if (!(await H.orderedGuard(date))) return;
+        const ex = L.planFor(date).find((x) => x.slot === slot);
+        if (ex) Store.patch(ex.id, { recipe: r.id, leftover: false, auto: true }); else Store.put("plan", { date, slot, recipe: r.id, cook: "family", auto: true });
+        sh.close(); ui.toast(`Added to ${U.dayName(U.parse(date), "long")}`);
+      } });
+  };
+
   H.act("editRecipe", (el) => H.recipeForm(Store.get(el.dataset.id)));
   H.act("newRecipe", () => H.recipeForm({}));
 
@@ -337,7 +446,9 @@
         <div class="field"><label>Meal name</label><input class="input" name="name" required value="${U.esc(r.name || "")}" placeholder="Grandma’s chili"></div>
         <div class="field"><span class="lbl">Icon</span>${ui.emojiPicker("emoji", r.emoji || "🍽️", EMO)}</div>
         <div class="row3"><div class="field"><label>Serves</label><input class="input" type="number" name="serves" min="1" value="${r.serves || 3}"></div><div class="field"><label>Prep (min)</label><input class="input" type="number" name="prep" min="0" value="${r.prep || 0}"></div><div class="field"><label>Cook (min)</label><input class="input" type="number" name="cook" min="0" value="${r.cook || 0}"></div></div>
-        <div class="field"><span class="lbl">Good for</span><div class="pick text" data-pick="tags" data-multi="1"><input type="hidden" name="tags" value="${(r.tags || []).join(",")}">${["breakfast", "lunch", "dinner", "snack", "make-ahead", "leftovers", "kid-favorite", "quick", "instant-pot"].map((t) => `<button type="button" class="${(r.tags || []).includes(t) ? "on" : ""}" data-v="${t}">${t}</button>`).join("")}</div></div>
+        <div class="field"><span class="lbl">How easy?</span>${ui.textPicker("ease", (H.recipeMeta ? H.recipeMeta(r).ease : 1), (H.RB || { EASE: [[1, "Easy"], [2, "Medium"], [3, "Weekend project"]] }).EASE)}</div>
+        <div class="field"><span class="lbl">Diet</span><div class="pick text" data-pick="diets" data-multi="1"><input type="hidden" name="diets" value="${(H.recipeMeta ? H.recipeMeta(r).diets : []).join(",")}">${((H.RB || {}).DIETS || []).map(([v, l, e]) => `<button type="button" class="${(H.recipeMeta ? H.recipeMeta(r).diets : []).includes(v) ? "on" : ""}" data-v="${v}">${e} ${l}</button>`).join("")}</div></div>
+        <div class="field"><span class="lbl">Good for</span><div class="pick text" data-pick="tags" data-multi="1"><input type="hidden" name="tags" value="${(r.tags || []).join(",")}">${["breakfast", "lunch", "dinner", "side", "snack", "make-ahead", "leftovers", "kid-favorite", "quick", "instant-pot"].map((t) => `<button type="button" class="${(r.tags || []).includes(t) ? "on" : ""}" data-v="${t}">${t}</button>`).join("")}</div></div>
         <div class="field"><span class="lbl">Ingredients <span class="faint">(these build the grocery list)</span></span><div id="ings">${ing.map(row).join("")}</div><button type="button" class="btn sm soft" id="addIng">${I.plus} Add ingredient</button></div>
         <div class="field"><label>Steps <span class="faint">(one per line)</span></label><textarea class="input" name="steps" rows="6">${U.esc(r.steps || "")}</textarea></div>
         <div class="field"><label>Notes</label><textarea class="input" name="notes">${U.esc(r.notes || "")}</textarea></div>
@@ -352,7 +463,7 @@
           if (!f.reportValidity()) return;
           const d = ui.formData(f);
           const ingredients = ui.$$(".ing-row", ings).map((rw) => ({ q: rw.querySelector("[name=q]").value.trim() === "" ? null : parseFloat(rw.querySelector("[name=q]").value.replace(/[^\d./]/g, "").replace(/^(\d+)\/(\d+)$/, (_, a, b) => a / b)) || null, unit: rw.querySelector("[name=unit]").value.trim(), item: rw.querySelector("[name=item]").value.trim(), aisle: rw.querySelector("[name=aisle]").value })).filter((g) => g.item);
-          const rec = Store.put("recipe", Object.assign({}, r, { name: d.name, emoji: d.emoji, serves: +d.serves || 1, prep: +d.prep || 0, cook: +d.cook || 0, tags: d.tags ? d.tags.split(",") : [], ingredients, steps: d.steps, notes: d.notes, photo: d.photo, demo: false }));
+          const rec = Store.put("recipe", Object.assign({}, r, { name: d.name, emoji: d.emoji, serves: +d.serves || 1, prep: +d.prep || 0, cook: +d.cook || 0, tags: d.tags ? d.tags.split(",") : [], ease: +d.ease || 1, diets: d.diets ? d.diets.split(",") : [], ingredients, steps: d.steps, notes: d.notes, photo: d.photo, demo: false }));
           s.close(); ui.toast(isNew ? "Recipe saved" : "Recipe updated");
           if (planAfter) Store.put("plan", { date: planAfter.date, slot: planAfter.slot, recipe: rec.id, cook: "family" });
         };

@@ -828,3 +828,33 @@ button, .kcard, .shop-item, .mcard, .rail a, .person, .quick button, .seg button
 @media (max-width: 700px) { .tonight { flex-wrap: wrap; } .nextstep { flex-wrap: wrap; } .nextstep .btn, .st-b .btn { width: 100%; justify-content: center; } .ws-back { display: none; } }
 a.btn { text-decoration: none; }
 .gbanner .grow { flex: 1; min-width: 0; } .gbanner .gb-b { margin-left: auto; }
+
+/* ---------- Family recipe book ---------- */
+.rb-search { margin-bottom: 14px; }
+.rb-filters { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px; border-radius: var(--r-lg); background: var(--card-solid); box-shadow: 0 0 0 1px var(--hair); margin-bottom: 14px; }
+.frow { display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.flbl { flex: none; width: 82px; font: 600 14px var(--sans); color: var(--ink-3); }
+.fchip { flex: none; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--hair-2); background: transparent; font: 600 15px var(--sans); color: var(--ink-2); cursor: pointer; white-space: nowrap; }
+.fchip.on { background: var(--forest); border-color: var(--forest); color: #fff; }
+.rb-count { margin: 4px 4px 14px; display: flex; gap: 12px; align-items: baseline; }
+.rb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.rcard { display: flex; flex-direction: column; text-align: left; padding: 0; border: 0; border-radius: var(--r-md); overflow: hidden; background: var(--card-solid); box-shadow: 0 0 0 1px var(--hair), var(--shadow-1); cursor: pointer; color: inherit; font: inherit; }
+.rc-ph { position: relative; height: 110px; display: grid; place-items: center; font-size: 54px; background: var(--g, linear-gradient(150deg, var(--wheat-pale), var(--clay-pale))); }
+.rc-ph img { width: 100%; height: 100%; object-fit: cover; }
+.rc-fav { position: absolute; top: 8px; right: 10px; font-size: 18px; }
+.rc-fam { position: absolute; top: 8px; left: 10px; font: 700 11px var(--sans); letter-spacing: .06em; text-transform: uppercase; padding: 4px 8px; border-radius: 8px; background: rgba(255,255,255,.88); color: var(--forest); }
+.rc-tx { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; }
+.rc-t { font: 600 17px/1.25 var(--sans); }
+.rc-m { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 14px; color: var(--ink-2); }
+.rc-d { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--ink-3); } .rc-d span { padding: 3px 8px; border-radius: 8px; background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.ease { font-weight: 600; } .ease.e1 { color: var(--good); } .ease.e2 { color: #8A5F14; } .ease.e3 { color: var(--clay); }
+.chip.ease.e1 { background: color-mix(in srgb, var(--good) 14%, transparent); }
+.rv-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.rv { display: grid; grid-template-columns: 1fr 1.4fr; gap: 24px; }
+.rv-ing { margin: 8px 0 0; padding-left: 0; list-style: none; font-size: 17px; line-height: 1.6; } .rv-ing li { padding: 6px 0; border-bottom: 1px solid var(--hair); }
+.rv-steps { margin: 8px 0 0; padding-left: 24px; font-size: 17px; line-height: 1.6; } .rv-steps li { margin-bottom: 12px; padding-left: 4px; }
+.rv-note { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: var(--wheat-pale); font-size: 15px; line-height: 1.5; }
+.daypick { display: grid !important; grid-template-columns: repeat(7, 1fr); gap: 6px; } .daypick button { min-height: 56px; line-height: 1.2; }
+@media (max-width: 760px) { .rv { grid-template-columns: 1fr; } .flbl { width: auto; } }
+.rb-filters .frow { flex-wrap: wrap; overflow: visible; }
+.rb-filters .flbl { min-height: 44px; display: flex; align-items: center; }
