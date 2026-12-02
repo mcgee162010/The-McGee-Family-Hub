@@ -73,7 +73,10 @@
     document.body.innerHTML = shell();
     applyMemberColors();
     Store.on(() => { applyMemberColors(); rerender(); });
-    addEventListener("hashchange", H.route);
+    // A steps link from the Apple Health Shortcut (#steps=who:count) is handled before routing
+    const stepsLink = () => H.importStepsFromLink && H.importStepsFromLink();
+    addEventListener("hashchange", () => { stepsLink(); H.route(); });
+    stepsLink();
     H.route();
     H.Sync.init();
     // Re-render at midnight and every minute on Home/Kiosk (clock, Levi status)

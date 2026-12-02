@@ -170,7 +170,7 @@
             <div class="ring" style="--p:${pct};--c:${m.color};--s:84px"><span class="num" style="font-size:17px">${pct}%</span></div>
             <div style="font-weight:700">${U.esc(m.name)}</div><div class="small muted num">${U.nf(n)}</div></button>`; }).join("")}
         </div>
-        <p class="tiny faint" style="margin:10px 0 0;text-align:center">Tap a ring to log steps from Apple Health.</p>
+        <p class="tiny faint" style="margin:10px 0 0;text-align:center">Tap a ring to log, edit or add a past day.</p>
       </section>
 
       <section class="col-12" style="text-align:center;padding:10px 0 4px">${H.wordmark().replace('display:flex', 'display:inline-flex')}</section>
@@ -219,28 +219,57 @@
     });
   });
 
-  /* Step logging */
-  H.act("logSteps", (el) => {
-    const who = el.dataset.who, m = H.member(who), iso = U.iso(U.today()), cur = L.steps(who, iso);
+  /* Step logging: any day (today or past), edit existing entries, change goal */
+  H.saveSteps = (who, iso, n) => {
+    const prev = L.steps(who, iso), g = L.stepGoal(who), m = H.member(who) || { name: who };
+    Store.put("steps", { id: `steps_${who}_${iso}`, who, date: iso, n });
+    return { hitGoal: iso === U.iso(U.today()) && n >= g && prev < g, name: m.name, goal: g };
+  };
+  const stepsSheet = (who, iso) => {
+    const m = H.member(who), today = U.iso(U.today());
+    const days = Array.from({ length: 7 }, (_, k) => U.iso(U.addDays(U.today(), -k)));
     ui.sheet({
-      title: `${m.name}’s steps`, eyebrow: "Today",
-      body: `<div class="field"><label>Steps from Apple Health</label><input class="input num" id="stepsN" type="number" inputmode="numeric" min="0" step="1" value="${cur || ""}" placeholder="e.g. 8,450" style="font-size:28px;text-align:center"></div>
+      title: `${U.esc(m.name)}’s steps`, eyebrow: "Log or edit",
+      body: `<div class="field"><label>Day</label><input class="input" id="stepsD" type="date" max="${today}" value="${iso}"></div>
+        <div class="field"><label>Steps from Apple Health</label><input class="input num" id="stepsN" type="number" inputmode="numeric" min="0" max="100000" step="1" placeholder="e.g. 8,450" style="font-size:28px;text-align:center"></div>
         <div class="pick text">${[2500, 5000, 7500, 10000].map((n) => `<button type="button" data-n="${n}">${U.nf(n)}</button>`).join("")}</div>
-        <p class="small faint">Goal: ${U.nf(L.stepGoal(who))} steps. Open the Health app, tap Steps, and enter today’s total.</p>`,
+        <div class="h3" style="margin:18px 0 8px">Last 7 days <span class="small faint" style="font-weight:500">· tap a day to edit</span></div>
+        <div class="list" id="stepsHist">${days.map((d) => { const n = L.steps(who, d); return `<button type="button" class="item tap" data-day="${d}" style="width:100%;text-align:left"><div class="grow"><div class="title">${U.relDay(U.parse(d))}</div></div><span class="num ${n >= L.stepGoal(who) ? "" : "muted"}">${n ? U.nf(n) + (n >= L.stepGoal(who) ? " ✓" : "") : "—"}</span></button>`; }).join("")}</div>
+        <div class="field" style="margin-top:18px"><label>Daily goal for ${U.esc(m.name)}</label><input class="input num" id="stepsG" type="number" inputmode="numeric" min="1000" max="50000" step="500" value="${L.stepGoal(who)}"></div>`,
       foot: `<button class="btn" data-close>Cancel</button><div class="r"><button class="btn primary" data-save>Save</button></div>`,
       onMount: (s, api) => {
-        const inp = s.querySelector("#stepsN");
+        const inp = s.querySelector("#stepsN"), day = s.querySelector("#stepsD"), goal = s.querySelector("#stepsG");
+        const load = () => { const n = L.steps(who, day.value); inp.value = n || ""; s.querySelectorAll("[data-day]").forEach((b) => b.classList.toggle("on", b.dataset.day === day.value)); };
+        load();
+        day.onchange = () => { if (day.value > today) day.value = today; load(); };
+        s.querySelectorAll("[data-day]").forEach((b) => (b.onclick = () => { day.value = b.dataset.day; load(); inp.focus(); }));
         s.querySelectorAll("[data-n]").forEach((b) => (b.onclick = () => { inp.value = b.dataset.n; }));
         s.querySelector("[data-save]").onclick = () => {
-          const n = Math.max(0, Math.round(+inp.value || 0));
-          Store.put("steps", { id: `steps_${who}_${iso}`, who, date: iso, n });
+          const d = day.value && day.value <= today ? day.value : today;
+          const g = Math.round(+goal.value || 0);
+          if (g >= 1000 && g !== L.stepGoal(who)) Store.patch(who, { stepGoal: g });
+          const r = inp.value === "" ? null : H.saveSteps(who, d, Math.min(100000, Math.max(0, Math.round(+inp.value || 0))));
           api.close();
-          if (n >= L.stepGoal(who) && cur < L.stepGoal(who)) ui.celebrate(`${m.name} hit ${U.nf(L.stepGoal(who))} steps!`, "👟");
-          else ui.toast("Steps saved");
+          if (r && r.hitGoal) ui.celebrate(`${r.name} hit ${U.nf(r.goal)} steps!`, "👟");
+          else ui.toast(r ? `Steps saved for ${U.relDay(U.parse(d)).toLowerCase()}` : "Saved");
         };
       },
     });
-  });
+  };
+  H.act("logSteps", (el) => stepsSheet(el.dataset.who, U.iso(U.today())));
+
+  /* Apple Health import via an iPhone Shortcut: opens #steps=WHO:COUNT[:YYYY-MM-DD] */
+  H.importStepsFromLink = () => {
+    const m = location.hash.match(/^#steps=([a-z0-9_-]+):(\d{1,6})(?::(\d{4}-\d{2}-\d{2}))?$/i);
+    if (!m) return false;
+    const who = m[1].toLowerCase(), n = Math.min(100000, +m[2]), today = U.iso(U.today());
+    const iso = m[3] && m[3] <= today ? m[3] : today;
+    history.replaceState(null, "", location.pathname + location.search + "#home");
+    if (!H.member(who) || who === "family") { ui.toast(`Unknown person “${who}” in the steps link`); return false; }
+    const r = H.saveSteps(who, iso, n);
+    if (r.hitGoal) ui.celebrate(`${r.name} hit ${U.nf(r.goal)} steps!`, "👟"); else ui.toast(`${r.name}: ${U.nf(n)} steps saved from Apple Health`);
+    return true;
+  };
 
   /* Setup banner (sync, samples) */
   H.banner = () => {
