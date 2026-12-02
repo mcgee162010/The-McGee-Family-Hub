@@ -471,7 +471,7 @@
   const WMO = { 0: ["Clear", "☀️"], 1: ["Mostly clear", "🌤️"], 2: ["Partly cloudy", "⛅"], 3: ["Cloudy", "☁️"], 45: ["Fog", "🌫️"], 48: ["Fog", "🌫️"], 51: ["Drizzle", "🌦️"], 53: ["Drizzle", "🌦️"], 55: ["Drizzle", "🌦️"], 61: ["Rain", "🌧️"], 63: ["Rain", "🌧️"], 65: ["Heavy rain", "🌧️"], 66: ["Freezing rain", "🌧️"], 67: ["Freezing rain", "🌧️"], 71: ["Snow", "🌨️"], 73: ["Snow", "🌨️"], 75: ["Heavy snow", "❄️"], 80: ["Showers", "🌦️"], 81: ["Showers", "🌦️"], 82: ["Storms", "⛈️"], 95: ["Thunderstorm", "⛈️"], 96: ["Thunderstorm", "⛈️"], 99: ["Thunderstorm", "⛈️"] };
   L.wmo = (c) => WMO[c] || ["—", "🌡️"];
   L.weather = async (force = false) => {
-    const s = Store.settings(), loc = s.location || { name: "Phoenix, AZ", lat: 33.4484, lon: -112.074 };
+    const s = Store.settings(), loc = s.location || { name: "Queen Creek, AZ", lat: 33.2487, lon: -111.6343 };
     const cache = Store.local("weather");
     if (!force && cache && cache.key === `${loc.lat},${loc.lon}` && Date.now() - cache.at < 30 * 60000) return cache.data;
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${loc.lat}&longitude=${loc.lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,relative_humidity_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=6`;

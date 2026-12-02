@@ -148,7 +148,10 @@
      Works offline: local changes queue in Store.dirty and push when online.
      ========================================================================== */
   const Sync = (H.Sync = { status: "local", client: null, user: null, family: null, channel: null });
-  const cfg = () => Store.local("supabase") || {};
+  /* Family sync project. The anon key is public by design; row-level security keeps the data family-only.
+     Fill these in once and every device connects automatically (no typing keys on each iPad). */
+  const BUILTIN = { url: "", key: "" };
+  const cfg = () => { const c = Store.local("supabase"); return c && c.url ? c : BUILTIN; };
   Sync.configured = () => { const c = cfg(); return !!(c.url && c.key); };
   Sync.setStatus = (s, detail = "") => { Sync.status = s; Sync.detail = detail; document.dispatchEvent(new CustomEvent("hub:sync", { detail: { status: s, detail } })); };
   Sync.loadLib = () => new Promise((res, rej) => {
@@ -184,6 +187,7 @@
       if (error) throw error;
       Sync.family = fam;
       if (!fam) { Sync.setStatus("nofamily"); return; }
+      if (!Store.meta.syncedOnce) { dropLocalSamples(); Store.meta.syncedOnce = Date.now(); }
       await Sync.pull(true);
       await Sync.push();
       Sync.subscribe();
@@ -191,8 +195,11 @@
     } catch (e) { console.error(e); Sync.setStatus("error", e.message); }
   };
   Sync.stop = () => { if (Sync.channel) { Sync.client.removeChannel(Sync.channel); Sync.channel = null; } };
-  Sync.createFamily = async (name) => { const { data, error } = await Sync.client.rpc("hub_create_family", { fam_name: name }); if (error) throw error; Sync.family = data; await Sync.push(true); await Sync.start(); return data; };
-  Sync.join = async (code) => { const { data, error } = await Sync.client.rpc("hub_join_family", { code }); if (error) throw error; Sync.family = data; Store.meta.seeded = Date.now(); await Sync.start(); return data; };
+  Sync.createFamily = async (name) => { const { data, error } = await Sync.client.rpc("hub_create_family", { fam_name: name }); if (error) throw error; Sync.family = data; Store.meta.syncedOnce = Date.now(); await Sync.push(true); await Sync.start(); return data; };
+  /* A joining device must not upload its own starter samples, or they'd reappear on every device
+     after someone cleared them. Drop local-only sample records; the family copy comes down in pull(). */
+  const dropLocalSamples = () => { [...Store.dirty].forEach((id) => { const r = Store.recs[id]; if (r && r.demo) { delete Store.recs[id]; Store.dirty.delete(id); } }); Store.save(); };
+  Sync.join = async (code) => { const { data, error } = await Sync.client.rpc("hub_join_family", { code }); if (error) throw error; Sync.family = data; Store.meta.seeded = Date.now(); dropLocalSamples(); await Sync.start(); return data; };
   Sync.invite = async () => { const { data, error } = await Sync.client.rpc("hub_invite_code"); if (error) throw error; return data; };
   Sync.pull = async (full) => {
     const since = full ? 0 : Store.meta.pulledAt || 0;
