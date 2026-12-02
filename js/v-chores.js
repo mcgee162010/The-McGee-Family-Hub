@@ -10,6 +10,7 @@
   /* Toggle a chore for the current period. Records who + when. */
   H.toggleChore = async (choreId, { by } = {}) => {
     const c = Store.get(choreId); if (!c) return;
+    if (c.freq === "asneeded") return H.actions.logChore({ dataset: { id: c.id } });
     const today = U.today(), existing = L.doneRec(c, today);
     if (existing) { const snap = Store.del(existing.id); ui.toast(`Unchecked “${c.title}”`, { undo: () => Store.restore(snap) }); return; }
     let who = by || (c.who !== "family" ? c.who : null);
@@ -22,6 +23,15 @@
     else ui.toast(`${(H.member(who) || {}).name || "Someone"} finished “${c.title}”`);
   };
   H.act("toggleChore", (el, e) => { e.preventDefault(); H.toggleChore(el.dataset.id); });
+  /* As-needed chores: every tap is a new completion ("Last done by Ben today"); undo from the toast */
+  H.act("logChore", async (el, e) => {
+    e && e.stopPropagation && e.stopPropagation();
+    const c = Store.get(el.dataset.id); if (!c) return;
+    let who = c.who !== "family" ? c.who : null;
+    if (!who) { const me = H.me(); who = me !== "family" ? me : await H.pickMe(); if (!who) return; }
+    const rec = Store.put("done", { id: `done_${c.id}_x${Date.now()}`, chore: c.id, period: "x" + U.iso(U.today()), by: who, at: Date.now(), stars: c.stars || (c.kid ? 1 : 0) });
+    ui.toast(`${(H.member(who) || {}).name || "Someone"} did “${c.title}”`, { undo: () => Store.del(rec.id) });
+  });
 
   H.choreRow = (c, d = U.today()) => {
     const done = L.doneRec(c, d), m = H.member(c.who);
@@ -67,7 +77,7 @@
       return `<div class="card"><div class="card-head"><div class="h2">${label}</div><span class="chip">${list.length}</span></div><div class="list">${list.length ? list.map((c) => { const last = L.lastDone(c), m = H.member(c.who), due = L.dueDate(c); return `<div class="item tap" data-act="editChore" data-id="${c.id}">
         <span style="font-size:24px;width:32px;text-align:center">${c.emoji || "✅"}</span>
         <div class="grow"><div class="title">${U.esc(c.title)} ${ui.demo(c)} ${c.paused ? '<span class="chip">Paused</span>' : ""}</div><div class="small muted">${due ? "Due " + U.relDay(due).toLowerCase() + " · " : ""}${last ? `Last done by ${U.esc((H.member(last.by) || {}).name || "")} ${U.relDay(new Date(last.at)).toLowerCase()}` : "Not done yet"}${c.stars ? ` · ${c.stars}⭐` : ""}</div></div>
-        ${ui.avatar(m, 32)}${f === "asneeded" ? `<button class="btn sm soft" data-act="toggleChore" data-id="${c.id}" onclick="event.stopPropagation()">Done</button>` : ""}</div>`; }).join("") : `<div class="empty">None yet.</div>`}</div></div>`;
+        ${ui.avatar(m, 32)}${f === "asneeded" ? `<button class="btn sm soft" data-act="logChore" data-id="${c.id}">${last && U.sameDay(new Date(last.at), U.today()) ? "✓ Done today" : "Done"}</button>` : ""}</div>`; }).join("") : `<div class="empty">None yet.</div>`}</div></div>`;
     }).join("")}</div>`;
   };
   const historyTab = () => {

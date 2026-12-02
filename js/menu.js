@@ -173,4 +173,14 @@
     }
     Store.meta.packs = Object.assign({}, Store.meta.packs, { "ordered-2026-12-02": Date.now() }); Store.save();
   };
+
+  /* Repair: an old bug stamped every completion as done by the device user ("family").
+     For chores that belong to one person, credit that person. */
+  const base4 = H.applyMenuPacks;
+  H.applyMenuPacks = () => {
+    base4();
+    if ((Store.meta.packs || {})["fix-done-by"]) return;
+    Store.all("done", (d) => !d.by || d.by === "family").forEach((d) => { const c = Store.get(d.chore); if (c && c.who && c.who !== "family") Store.patch(d.id, { by: c.who }); });
+    Store.meta.packs = Object.assign({}, Store.meta.packs, { "fix-done-by": Date.now() }); Store.save();
+  };
 })();

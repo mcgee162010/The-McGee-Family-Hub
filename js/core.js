@@ -61,7 +61,7 @@
   Store.save = persist;
   const emit = U.debounce(() => Store.listeners.forEach((fn) => fn()), 30);
   Store.on = (fn) => (Store.listeners.add(fn), () => Store.listeners.delete(fn));
-  Store.touch = (rec) => { rec.updatedAt = Date.now(); rec.by = H.me ? H.me() : undefined; Store.dirty.add(rec.id); };
+  Store.touch = (rec) => { rec.updatedAt = Date.now(); rec.editedBy = H.me ? H.me() : undefined; Store.dirty.add(rec.id); }; // "by" belongs to the record (who did the chore); the device stamp lives in editedBy
   Store.get = (id) => { const r = Store.recs[id]; return r && !r.deleted ? r : null; };
   Store.all = (kind, filter) => {
     const out = [];
