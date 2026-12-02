@@ -79,9 +79,10 @@
   /* ---------- fetch + cache ---------- */
   const cached = Store.local(KEY);
   if (cached && Array.isArray(cached.events)) Object.assign(Ext, { events: cached.events, at: cached.at, status: "cached" });
+  let busy = false;
   Ext.refresh = async ({ quiet = true } = {}) => {
-    const S = H.Sync; if (!S || !S.client || !S.family) return;
-    Ext.status = "loading";
+    const S = H.Sync; if (!S || !S.client || !S.family || busy) return;
+    busy = true; Ext.status = "loading";
     try {
       const { data, error } = await S.client.functions.invoke(FN, { method: "GET" });
       if (error) throw error;
@@ -94,8 +95,11 @@
       Ext.status = "error";
       Ext.error = /not found|404/i.test(String(e && (e.message || e.context && e.context.status))) ? "not set up yet" : (e && e.message) || "couldn’t load";
       if (!quiet) H.ui.toast(`B&B calendar: ${Ext.error}`);
-    }
+      console.warn("B&B calendar:", e);
+    } finally { busy = false; }
   };
+  /* Only warn when there's nothing to show or the last good copy is over 2 hours old */
+  Ext.warn = () => Ext.status === "error" && (!Ext.events.length || Date.now() - Ext.at > 2 * 3600000);
   document.addEventListener("hub:sync", (e) => { if (e.detail && e.detail.status === "live" && Date.now() - Ext.at > 60000) Ext.refresh(); });
   setInterval(() => { if (!document.hidden) Ext.refresh(); }, EVERY);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - Ext.at > EVERY) Ext.refresh(); });

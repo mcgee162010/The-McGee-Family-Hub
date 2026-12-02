@@ -26,7 +26,7 @@
       </div>
       ${!L.plan() ? `<div class="gbanner warn"><span class="gb-i">🏡</span><div class="grow"><div class="gb-h">Levi’s co-parenting schedule isn’t on this device yet</div><div class="small muted">Open the family link once on any signed-in device. It saves to the family database and shows up on every device within seconds.</div></div></div>` : ""}
       ${st.mode !== "levi" ? `<div class="filters">${[H.member("family"), ...H.members()].map((m) => `<button class="${st.hidden.has(m.id) ? "off" : ""}" data-act="calFilter" data-id="${m.id}" aria-pressed="${!st.hidden.has(m.id)}">${ui.avatar(m, 28)}${U.esc(m.id === "family" ? "Everyone" : m.name)}</button>`).join("")}
-        ${H.Ext && (H.Ext.events.length || H.Ext.status === "error") ? `<button class="${Store.local("hideBB") ? "off" : ""}" data-act="calBB" aria-pressed="${!Store.local("hideBB")}" title="${H.Ext.status === "error" ? "B&amp;B calendar: " + U.esc(H.Ext.error) : "Shared B&amp;B Google Calendar"}"><span class="av" style="--c:#2E7D7A;--s:28px">📅</span>B&amp;B${H.Ext.status === "error" ? " ⚠️" : ""}</button>` : ""}
+        ${H.Ext && (H.Ext.events.length || H.Ext.status === "error") ? `<button class="${Store.local("hideBB") ? "off" : ""}" data-act="calBB" aria-pressed="${!Store.local("hideBB")}" title="${H.Ext.warn() ? "B&amp;B calendar: " + U.esc(H.Ext.error) : "Shared B&amp;B Google Calendar"}"><span class="av" style="--c:#2E7D7A;--s:28px">📅</span>B&amp;B${H.Ext.warn() ? " ⚠️" : ""}</button>` : ""}
         ${L.plan() ? `<button data-act="calLevi" aria-label="Levi’s weeks are always shown"><span class="av" style="--c:var(--levi);--s:28px">🏡</span>Levi’s weeks 🔒</button>` : ""}</div>` : ""}
       ${body}`;
   });
