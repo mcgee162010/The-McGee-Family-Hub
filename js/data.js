@@ -198,19 +198,19 @@
       Sync.family = fam;
       if (!fam) { Sync.setStatus("nofamily"); return; }
       if (!Store.meta.syncedOnce) {
-        /* First sync on a device joining an existing family: the family copy wins. Throw away anything this
-           device built on its own before signing in (starter menu, samples) so it can't overwrite the
-           family's meals, orders or edits. Levi's calendar is kept only if the family doesn't have one yet. */
-        const keep = Store.dirty.has("levi-plan") ? Store.recs["levi-plan"] : null;
-        [...Store.dirty].forEach((id) => delete Store.recs[id]); Store.dirty.clear();
-        Store.meta.pulledAt = 0; Store.save();
+        /* First sync on a device: never throw away anything the family typed. Only starter content this device
+           generated on its own (samples, the auto-built menu) yields to the family's copy. Anything a person
+           created or edited here (chores, events, goals, ratings…) is kept and uploaded. */
+        const auto = (r) => r && (r.demo || r.auto || /^(recipe_m_|recipe_b_|plan_m_|prep_m_|gro_pantry_|trip_2026-12-02)/.test(r.id));
+        [...Store.dirty].forEach((id) => { if (auto(Store.recs[id])) { delete Store.recs[id]; Store.dirty.delete(id); } });
+        Store.save();
         await Sync.pull(true);
-        if (keep && !Store.get("levi-plan")) { Store.recs["levi-plan"] = keep; Store.dirty.add("levi-plan"); }
         Store.meta.syncedOnce = Date.now(); Store.save(); Store.emit();
       }
       await Sync.pull(true);
       await Sync.push();
       Sync.subscribe();
+      Store.meta.syncedOnce = Store.meta.syncedOnce || Date.now(); Store.save();
       Sync.setStatus("live");
     } catch (e) { console.error(e); Sync.setStatus("error", e.message); }
   };
@@ -259,8 +259,9 @@
   Sync.schedule = () => {
     if (!Sync.client || !Sync.family) return;
     clearTimeout(timer);
-    timer = setTimeout(async () => { try { Sync.setStatus("syncing"); await Sync.push(); Sync.setStatus("live"); } catch (e) { Sync.setStatus("offline", e.message); } }, 600);
+    timer = setTimeout(async () => { try { Sync.setStatus("syncing"); await Sync.push(); Sync.setStatus("live"); } catch (e) { Sync.setStatus("offline", e.message); } }, 250);
   };
   addEventListener("online", () => Sync.family && Sync.start());
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && Sync.family) Sync.pull().catch(() => {}); });
+  document.addEventListener("visibilitychange", () => { if (!Sync.family) return; if (document.hidden) Sync.push().catch(() => {}); else Sync.pull().catch(() => {}); });
+  addEventListener("pagehide", () => { if (Sync.family && Store.dirty.size) Sync.push().catch(() => {}); });
 })();

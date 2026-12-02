@@ -58,7 +58,11 @@
       console.error(e);
     }
   }, 120);
+  const persistNow = () => { try { localStorage.setItem(KEY, JSON.stringify({ recs: Store.recs, dirty: [...Store.dirty], meta: Store.meta })); Store.meta.savedAt = Date.now(); } catch (e) { persist(); } };
   Store.save = persist;
+  Store.saveNow = persistNow;
+  addEventListener("pagehide", persistNow);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) persistNow(); });
   const emit = U.debounce(() => Store.listeners.forEach((fn) => fn()), 30);
   Store.on = (fn) => (Store.listeners.add(fn), () => Store.listeners.delete(fn));
   Store.touch = (rec) => { rec.updatedAt = Date.now(); rec.editedBy = H.me ? H.me() : undefined; Store.dirty.add(rec.id); }; // "by" belongs to the record (who did the chore); the device stamp lives in editedBy
@@ -75,7 +79,7 @@
     if (!rec.createdAt) rec.createdAt = Date.now();
     Store.touch(rec);
     Store.recs[id] = rec;
-    persist(); emit(); H.Sync && H.Sync.schedule();
+    persistNow(); emit(); H.Sync && H.Sync.schedule();
     return rec;
   };
   Store.patch = (id, data) => { const r = Store.recs[id]; if (!r) return null; return Store.put(r.kind, Object.assign({}, r, data)); };
