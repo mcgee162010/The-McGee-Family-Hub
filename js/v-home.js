@@ -111,6 +111,7 @@
         ${members.map((m) => personCard(m, today, week)).join("")}
       </section>
       ${verseCard(today)}
+      ${H.dinnerRateCard ? H.dinnerRateCard() : ""}
 
       <section class="quick" aria-label="Quick add">
         ${[["newEvent", "Add event", I.cal, "var(--sky-pale)", "var(--ben)"], ["quickGrocery", "Add groceries", I.cart, "var(--sage-pale)", "var(--forest)"], ["quickMeal", "Plan a meal", I.meal, "var(--clay-pale)", "var(--clay)"], ["quickChore", "Add a chore", I.chore, "var(--wheat-pale)", "#9A7420"]]

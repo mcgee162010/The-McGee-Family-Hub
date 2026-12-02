@@ -8,7 +8,7 @@
 (function () {
   "use strict";
   const H = window.H, Store = H.Store;
-  const PACK = "book-v2";
+  const PACK = "book-v3";
 
   const B = [
     /* ---------------- Family recipes ---------------- */
@@ -46,6 +46,10 @@
       [[2, "tbsp", "Olive oil", "pantry"], [4, "", "Carrots", "produce"], [3, "", "Parsnips", "produce"], [3, "", "Celery stalks", "produce"], [0.5, "", "Yellow onion", "produce"], [1, "", "Leek", "produce"], [4, "", "Garlic cloves", "produce"], [1, "lb", "Chicken breast", "meat"], [1, "packs", "Fresh thyme", "produce"], [1, "packs", "Fresh tarragon", "produce"], [1, "", "Bay leaf", "pantry"], [5, "cups", "Low-sodium chicken broth", "pantry"], [1, "bunches", "Parsley", "produce"]],
       "Heat the oil in a large pot over medium heat. Add the sliced carrots, parsnips, celery, leek and onion. Cook 4–5 minutes, stirring often.\nAdd the garlic, 1 tsp salt and ½ tsp pepper. Stir 1 minute.\nAdd 2 sprigs each of thyme and tarragon, the bay leaf, the whole chicken breasts and the broth.\nBring to a boil, turn to low, cover and simmer 15 minutes until the chicken reaches 165°F.\nLift out the chicken, shred it with two forks and return it to the pot for 1–2 minutes.\nRemove the herb sprigs and bay leaf. Stir in chopped parsley and serve.",
       "No parsnips? Use potatoes or sweet potatoes (cook a few minutes longer). Rotisserie chicken works too; add it at the end. Dried herbs: start with ½ tsp each. Keeps 4–5 days or 3 months frozen.", "Downshiftology (Lisa Bryan)"],
+    ["sliders", "Cheeseburger sliders", "🍔", 12, 8, 22, 1, ["dinner", "lunch", "snack"], ["kid-friendly", "high-protein"],
+      [[2, "lb", "Lean ground beef (90/10)", "meat"], [0.5, "tbsp", "Olive oil", "pantry"], [1, "tsp", "Kosher salt", "pantry"], [1, "tsp", "Black pepper", "pantry"], [1, "tsp", "Garlic powder", "pantry"], [0.5, "", "Yellow onion", "produce"], [0.25, "cups", "Mayonnaise", "pantry"], [8, "slices", "Cheddar slices", "dairy"], [6, "oz", "Shredded cheddar", "dairy"], [24, "", "Hawaiian dinner rolls", "bakery"], [2, "tbsp", "Butter", "dairy"], [1, "tbsp", "Sesame seeds", "pantry"]],
+      "Heat the oven to 350°F. Butter a rimmed baking sheet.\nHeat the oil in a large skillet over medium-high. Add the finely diced onion, then the beef. Season with salt, pepper and garlic powder.\nCook, breaking up the beef, just until cooked through. Spoon off the extra fat.\nStir the mayo into the beef.\nSlice the rolls in half as one slab. Set the bottoms on the pan and cover with the cheese slices.\nSpread the beef evenly on top, squaring the edges with a spatula. Cover with the shredded cheddar.\nPut the roll tops on. Brush with melted butter and sprinkle with sesame seeds right away.\nBake uncovered 12–15 minutes until the cheese melts and the tops are golden.",
+      "Makes 24 sliders (feeds about 12, or halve it for the family with the same bake time). Spoon off the fat so the buns don’t get soggy. Make ahead: assemble up to a day early, refrigerate, and add about 3 minutes to the bake. Reheat single sliders 15–20 seconds in the microwave. Great with pickles and potato wedges. No mayo? Greek yogurt works.", "Natasha’s Kitchen"],
     /* ---------------- Breakfast ---------------- */
     ["overnightoats", "Overnight oats", "🥣", 4, 10, 0, 1, ["breakfast"], ["vegetarian", "kid-friendly"],
       [[2, "cups", "Old-fashioned oats", "pantry"], [2, "cups", "Milk", "dairy"], [1, "cups", "Plain Greek yogurt", "dairy"], [2, "tbsp", "Chia seeds", "pantry"], [2, "tbsp", "Pure maple syrup", "pantry"], [2, "cups", "Berries", "produce"]],

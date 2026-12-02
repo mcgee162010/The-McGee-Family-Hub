@@ -110,7 +110,7 @@
     let n = 0;
     empty.forEach((d, k) => {
       const iso = U.iso(d);
-      const ranked = pool.filter((r) => !used.has(r.id)).sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (lastUsed[a.id] || "0").localeCompare(lastUsed[b.id] || "0"));
+      const ranked = pool.filter((r) => !used.has(r.id)).sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || ((H.recipeRating ? H.recipeRating(b.id).avg : 0) >= 4) - ((H.recipeRating ? H.recipeRating(a.id).avg : 0) >= 4) || (lastUsed[a.id] || "0").localeCompare(lastUsed[b.id] || "0"));
       const r = d.getDay() === 5 && pizza && !used.has(pizza.id) ? pizza : ranked[0] || pool[k % pool.length]; if (!r) return;
       used.add(r.id); n++;
       Store.put("plan", { date: iso, slot: "dinner", recipe: r.id, cook: "family", auto: true });
@@ -148,14 +148,14 @@
           <div class="grow"><div class="eyebrow">Tonight</div><div class="tn-t">${tonight.leftover ? "Leftovers: " : ""}${U.esc(tr.name)}</div>
             <div class="tn-s">${time(tr) ? `⏱️ ${time(tr)} min` : ""}${L.servings(tonight) ? ` · Serves ${L.servings(tonight)}` : ""}${tonight.cook && tonight.cook !== "family" ? ` · ${U.esc((H.member(tonight.cook) || {}).name || "")} cooks` : ""}</div>
             ${tmr ? `<div class="tn-next">Tomorrow: <b>${U.esc(tmr.name)}</b>${meat.length ? ` · 🧊 If the ${U.esc(meat[0])} is frozen, move it to the fridge tonight.` : ""}</div>` : ""}</div>
-          <span class="btn primary">Recipe</span></section>` : ""}
+          <span class="btn primary">Recipe</span></section>${new Date().getHours() >= 17 && H.rateBlock ? `<section class="card tonight-rate"><div class="h3" style="margin-bottom:6px">How was it? ⭐</div>${H.rateBlock(tIso)}</section>` : ""}` : ""}
       ${nextStep}
       <div class="sec-h"><h2 class="h2">Dinners</h2><span class="small muted">Tap a dinner for the recipe</span></div>
       <section class="dinners">${days.map((d) => {
         const iso = U.iso(d), p = dn(iso), r = p && Store.get(p.recipe), isT = iso === tIso, shop = iso === L.trip(d).start;
         return `<article class="dcard ${isT ? "today" : ""} ${r ? "" : "empty"}">
           <div class="dc-day"><span class="dc-dw">${isT ? "Today" : U.dayName(d, "long")}</span><span class="dc-dt">${U.fmtDate(d, { month: "short", day: "numeric" })}</span>${shop ? `<span class="dc-shop" title="Grocery day">🛒</span>` : ""}</div>
-          ${r ? `<button class="dc-main" data-act="openPlan" data-id="${p.id}"><span class="dc-e">${r.emoji || "🍽️"}</span><span class="dc-txt"><span class="dc-t">${p.leftover ? "Leftovers: " : ""}${U.esc(r.name)}</span><span class="dc-s">${time(r) ? `${time(r)} min` : "No cooking"}${p.cook && p.cook !== "family" ? ` · ${U.esc((H.member(p.cook) || {}).name || "")}` : ""}</span></span></button>
+          ${r ? `<button class="dc-main" data-act="openPlan" data-id="${p.id}"><span class="dc-e">${r.emoji || "🍽️"}</span><span class="dc-txt"><span class="dc-t">${p.leftover ? "Leftovers: " : ""}${U.esc(r.name)}</span><span class="dc-s">${(() => { const rr = H.recipeRating ? H.recipeRating(r.id) : { avg: 0 }; return rr.avg ? `<b class="dc-star">★ ${rr.avg.toFixed(1)}</b> · ` : ""; })()}${time(r) ? `${time(r)} min` : "No cooking"}${p.cook && p.cook !== "family" ? ` · ${U.esc((H.member(p.cook) || {}).name || "")}` : ""}</span></span></button>
               <div class="dc-foot">${ord(p, d)}<button class="btn sm ghost" data-act="swapPlan" data-id="${p.id}">${L.tripRec(L.trip(d).start) ? "🔒 Change" : "Swap"}</button></div>`
             : `<button class="dc-add" data-act="planSlot" data-date="${iso}" data-slot="dinner">${I.plus}<span>Pick dinner</span></button>`}
         </article>`; }).join("")}</section>
@@ -327,7 +327,7 @@
 
   /* Recipe box */
   /* ---------- Family recipe book: search + filters (time, ease, meal, diet) ---------- */
-  const rbs = { q: "", time: 0, ease: 0, meal: "", diets: new Set(), fav: false };
+  const rbs = { q: "", time: 0, ease: 0, meal: "", diets: new Set(), fav: false, top: false };
   const RBX = () => H.RB || { DIETS: [], EASE: [], TIME: [] };
   /* Fill in ease/diets for recipes that don't have them (menu recipes, family additions) */
   const totalMin = (r) => (r.prep || 0) + (r.cook || 0);
@@ -360,24 +360,25 @@
       if (rbs.ease && m.ease !== rbs.ease) return false;
       if (rbs.meal && !(r.tags || []).includes(rbs.meal)) return false;
       if (rbs.fav && !r.fav) return false;
+      if (rbs.top && !(H.recipeRating && H.recipeRating(r.id).avg >= 4)) return false;
       for (const d of rbs.diets) if (!m.diets.includes(d)) return false;
       return true;
-    }).sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || (b.source ? 1 : 0) - (a.source ? 1 : 0) || a.name.localeCompare(b.name));
-    const active = rbs.time || rbs.ease || rbs.meal || rbs.diets.size || rbs.fav || q;
+    }).sort((a, b) => { const ra = H.recipeRating ? H.recipeRating(a.id).avg : 0, rb = H.recipeRating ? H.recipeRating(b.id).avg : 0; return (rbs.top ? rb - ra : 0) || (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || rb - ra || (b.source ? 1 : 0) - (a.source ? 1 : 0) || a.name.localeCompare(b.name); });
+    const active = rbs.time || rbs.ease || rbs.meal || rbs.diets.size || rbs.fav || rbs.top || q;
     const chip = (act, val, label, on) => `<button class="fchip ${on ? "on" : ""}" data-act="${act}" data-v="${val}" aria-pressed="${!!on}">${label}</button>`;
     return `<div class="rb">
       <div class="rb-search"><input class="input big" id="rbq" type="search" placeholder="Search recipes or ingredients… (chicken, sweet potato)" value="${U.esc(rbs.q)}" aria-label="Search recipes"></div>
       <div class="rb-filters">
         <div class="frow"><span class="flbl">⏱️ Time</span>${X.TIME.map(([v, l]) => chip("rbTime", v, l, rbs.time === v)).join("")}</div>
         <div class="frow"><span class="flbl">👌 Ease</span>${X.EASE.map(([v, l]) => chip("rbEase", v, l, rbs.ease === v)).join("")}</div>
-        <div class="frow"><span class="flbl">🍽️ Meal</span>${[["breakfast", "Breakfast"], ["lunch", "Lunch"], ["dinner", "Dinner"], ["soup", "Soups"], ["side", "Sides"], ["snack", "Snacks"]].map(([v, l]) => chip("rbMeal", v, l, rbs.meal === v)).join("")}${chip("rbFav", 1, "❤️ Favorites", rbs.fav)}</div>
+        <div class="frow"><span class="flbl">🍽️ Meal</span>${[["breakfast", "Breakfast"], ["lunch", "Lunch"], ["dinner", "Dinner"], ["soup", "Soups"], ["side", "Sides"], ["snack", "Snacks"]].map(([v, l]) => chip("rbMeal", v, l, rbs.meal === v)).join("")}${chip("rbFav", 1, "❤️ Favorites", rbs.fav)}${chip("rbTop", 1, "⭐ 4+ stars", rbs.top)}</div>
         <div class="frow"><span class="flbl">🥗 Diet</span>${X.DIETS.map(([v, l, e]) => chip("rbDiet", v, `${e} ${l}`, rbs.diets.has(v))).join("")}</div>
       </div>
       <div class="rb-count"><b>${U.plural(list.length, "recipe")}</b>${active ? ` <button class="link" data-act="rbClear">Clear filters</button>` : ""}</div>
       ${list.length ? `<div class="rb-grid">${list.map((r) => { const m = H.recipeMeta(r); return `<button class="rcard" data-act="viewRecipe" data-id="${r.id}">
         <div class="rc-ph" style="${r.g ? `--g:${r.g}` : ""}">${photo(r)}${r.fav ? `<span class="rc-fav">❤️</span>` : ""}${r.source && /family/i.test(r.source) ? `<span class="rc-fam">Family</span>` : ""}</div>
         <div class="rc-tx"><div class="rc-t">${U.esc(r.name)}</div>
-          <div class="rc-m"><span>⏱️ ${m.mins >= 120 ? Math.round(m.mins / 60) + " hr" : m.mins + " min"}</span><span class="ease e${m.ease}">${EASE_LBL[m.ease]}</span><span>👥 ${r.serves || "?"}</span></div>
+          ${(() => { const rr = H.recipeRating ? H.recipeRating(r.id) : { avg: 0 }; return rr.avg ? `<div class="rc-stars" aria-label="Family rating ${rr.avg} of 5">${"★".repeat(Math.round(rr.avg))}<span class="faint">${"★".repeat(5 - Math.round(rr.avg))}</span> <b>${rr.avg.toFixed(1)}</b> <span class="small muted">· ${U.plural(rr.nights, "night")}</span></div>` : ""; })()}<div class="rc-m"><span>⏱️ ${m.mins >= 120 ? Math.round(m.mins / 60) + " hr" : m.mins + " min"}</span><span class="ease e${m.ease}">${EASE_LBL[m.ease]}</span><span>👥 ${r.serves || "?"}</span></div>
           <div class="rc-d">${m.diets.slice(0, 3).map((d) => { const x = X.DIETS.find((y) => y[0] === d); return x ? `<span title="${x[1]}">${x[2]} ${x[1]}</span>` : ""; }).join("")}</div></div></button>`; }).join("")}</div>`
       : `<div class="card empty" style="padding:40px"><div class="art">🔎</div>No recipes match. <button class="link" data-act="rbClear">Clear filters</button></div>`}
     </div>`;
@@ -387,8 +388,9 @@
   H.act("rbEase", (el) => toggle("ease", +el.dataset.v));
   H.act("rbMeal", (el) => toggle("meal", el.dataset.v));
   H.act("rbFav", () => { rbs.fav = !rbs.fav; H.render(); });
+  H.act("rbTop", () => { rbs.top = !rbs.top; H.render(); });
   H.act("rbDiet", (el) => { const v = el.dataset.v; rbs.diets.has(v) ? rbs.diets.delete(v) : rbs.diets.add(v); H.render(); });
-  H.act("rbClear", () => { Object.assign(rbs, { q: "", time: 0, ease: 0, meal: "", fav: false }); rbs.diets.clear(); H.render(); });
+  H.act("rbClear", () => { Object.assign(rbs, { q: "", time: 0, ease: 0, meal: "", fav: false, top: false }); rbs.diets.clear(); H.render(); });
   document.addEventListener("input", (e) => { if (e.target.id !== "rbq") return; rbs.q = e.target.value; const pos = e.target.selectionStart; clearTimeout(rbs._t); rbs._t = setTimeout(() => { H.render(); const n = document.getElementById("rbq"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 250); });
 
   /* Read-only recipe card with big type; Edit / Add to a day / Favorite */
@@ -396,13 +398,18 @@
     const r = Store.get(el.dataset.id); if (!r) return; const m = H.recipeMeta(r), X = RBX();
     const steps = (r.steps || "").split("\n").filter(Boolean);
     const s = ui.sheet({ title: `${r.emoji || "🍽️"} ${U.esc(r.name)}`, eyebrow: r.source ? U.esc(r.source) : "Recipe book", wide: true,
-      body: `<div class="rv-meta"><span class="chip">⏱️ ${m.mins} min${r.prep && r.cook ? ` (${r.prep} prep + ${r.cook} cook)` : ""}</span><span class="chip ease e${m.ease}">${EASE_LBL[m.ease]}</span><span class="chip">👥 Serves ${r.serves || "?"}</span>${m.diets.map((d) => { const x = X.DIETS.find((y) => y[0] === d); return x ? `<span class="chip">${x[2]} ${x[1]}</span>` : ""; }).join("")}</div>
+      body: `${(() => { const rr = H.recipeRating ? H.recipeRating(r.id) : { avg: 0 }, pics = H.recipePhotos ? H.recipePhotos(r.id) : [];
+          const hero = r.photo ? `<div class="rv-hero"><img src="${U.esc(r.photo)}" alt=""></div>` : "";
+          const gal = pics.length ? `<div class="rv-gal">${pics.slice(0, 8).map((x) => `<figure><img src="${U.esc(x.photo)}" alt=""><figcaption>${U.fmtDate(U.parse(x.date), { month: "short", day: "numeric" })}</figcaption></figure>`).join("")}</div>` : "";
+          const stars = rr.avg ? `<div class="rv-rate"><span class="rv-big">★ ${rr.avg.toFixed(1)}</span><span class="muted">family rating · ${U.plural(rr.nights, "night")}</span></div>` : `<div class="rv-rate muted">Not rated yet. Rate it on the Home screen the night you make it.</div>`;
+          return hero + stars + gal; })()}
+        <div class="rv-meta"><span class="chip">⏱️ ${m.mins} min${r.prep && r.cook ? ` (${r.prep} prep + ${r.cook} cook)` : ""}</span><span class="chip ease e${m.ease}">${EASE_LBL[m.ease]}</span><span class="chip">👥 Serves ${r.serves || "?"}</span>${m.diets.map((d) => { const x = X.DIETS.find((y) => y[0] === d); return x ? `<span class="chip">${x[2]} ${x[1]}</span>` : ""; }).join("")}</div>
         <div class="rv">
           <div><div class="h3">Ingredients</div><ul class="rv-ing">${(r.ingredients || []).map((g) => `<li><b>${U.esc(L.qtyText(g.q, g.unit))}</b> ${U.esc(g.item)}</li>`).join("") || "<li class='muted'>None listed</li>"}</ul></div>
           <div><div class="h3">Steps</div><ol class="rv-steps">${steps.map((x) => `<li>${U.esc(x)}</li>`).join("") || "<li class='muted'>No steps yet</li>"}</ol>
             ${r.notes ? `<div class="rv-note">💡 ${U.esc(r.notes)}</div>` : ""}</div>
         </div>`,
-      foot: `<button class="btn" data-a="edit">${I.edit} Edit</button><div class="r"><button class="btn" data-a="fav">${r.fav ? "❤️ Favorite" : "🤍 Favorite"}</button><button class="btn primary" data-a="plan">${I.plus} Add to a day</button></div>`,
+      foot: `<button class="btn" data-a="edit">${I.edit} Edit</button><label class="btn">${I.upload} ${r.photo ? "Change photo" : "Add photo"}<input type="file" accept="image/*" hidden data-change="recipePhoto" data-id="${r.id}"></label><div class="r"><button class="btn" data-a="fav">${r.fav ? "❤️ Favorite" : "🤍 Favorite"}</button><button class="btn primary" data-a="plan">${I.plus} Add to a day</button></div>`,
       onMount: (el2) => el2.querySelectorAll("[data-a]").forEach((b) => (b.onclick = () => {
         const a = b.dataset.a; s.close();
         if (a === "edit") H.recipeForm(r);

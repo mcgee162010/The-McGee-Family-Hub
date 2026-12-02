@@ -858,3 +858,24 @@ a.btn { text-decoration: none; }
 @media (max-width: 760px) { .rv { grid-template-columns: 1fr; } .flbl { width: auto; } }
 .rb-filters .frow { flex-wrap: wrap; overflow: visible; }
 .rb-filters .flbl { min-height: 44px; display: flex; align-items: center; }
+
+/* ---------- Dinner ratings & photos ---------- */
+.ratecard { background: linear-gradient(160deg, var(--wheat-pale), var(--card-solid) 70%); }
+.rate { display: flex; flex-direction: column; gap: 8px; }
+.rate-photo { width: 100%; max-height: 260px; object-fit: cover; border-radius: var(--r-md); margin-bottom: 6px; }
+.rate-row { display: flex; align-items: center; gap: 12px; padding: 6px 10px; border-radius: 14px; background: color-mix(in srgb, var(--c) 7%, transparent); }
+.rr-n { font: 600 17px var(--sans); min-width: 80px; }
+.stars { display: flex; gap: 2px; margin-left: auto; }
+.star { width: 52px; height: 52px; border: 0; background: none; font-size: 34px; line-height: 1; color: color-mix(in srgb, var(--ink) 18%, transparent); cursor: pointer; transition: transform .15s var(--spring), color .15s; }
+.star.on { color: #E8A93A; } .star:active { transform: scale(1.25); }
+.rate-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.rate-foot .btn { min-height: 44px; }
+.tonight-rate { margin: calc(var(--gap) * -0.5) 0 var(--gap); }
+.rc-stars { font-size: 15px; color: #E8A93A; letter-spacing: 1px; } .rc-stars b { color: var(--ink); letter-spacing: 0; margin-left: 4px; } .rc-stars .faint { color: color-mix(in srgb, var(--ink) 18%, transparent); }
+.dc-star { color: #B07A12; }
+.rv-hero { margin: -6px 0 14px; border-radius: var(--r-md); overflow: hidden; max-height: 280px; } .rv-hero img { width: 100%; height: 280px; object-fit: cover; display: block; }
+.rv-rate { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; } .rv-big { font: 700 26px var(--round); color: #B07A12; }
+.rv-gal { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 14px; padding-bottom: 4px; }
+.rv-gal figure { margin: 0; flex: none; } .rv-gal img { width: 120px; height: 90px; object-fit: cover; border-radius: 10px; display: block; }
+.rv-gal figcaption { font-size: 12px; color: var(--ink-3); text-align: center; margin-top: 3px; }
+@media (max-width: 640px) { .star { width: 44px; height: 44px; font-size: 28px; } .rr-n { min-width: 0; } }
