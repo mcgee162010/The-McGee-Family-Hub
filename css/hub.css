@@ -700,6 +700,13 @@ button, .kcard, .shop-item, .mcard, .rail a, .person, .quick button, .seg button
 .habit-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .hd { min-height: 44px; border-radius: 12px; border: 1.5px solid var(--hair-2); background: transparent; font: 600 15px var(--round); color: var(--ink-2); cursor: pointer; }
 .hd.on { background: var(--forest); border-color: var(--forest); color: #fff; } .hd.today { outline: 2px solid var(--wheat); outline-offset: 1px; }
+.gh-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; width: 100%; }
+.gh-d { min-height: 44px; border: 0; border-radius: 11px; background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink-3); font: 700 13px var(--round); cursor: pointer; transition: transform .12s var(--ease), background .15s; }
+.gh-d:not(:disabled):active { transform: scale(.94); } .gh-d:disabled { opacity: .4; cursor: default; }
+.gh-d.on { background: var(--c, var(--forest)); color: #fff; font-size: 16px; } .gh-d.today { outline: 2px solid var(--wheat); outline-offset: 1px; }
+.gh-multi { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.gh-row { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 8px; }
+.gh-who { display: flex; align-items: center; gap: 6px; font: 600 13px var(--sans); min-width: 0; } .gh-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 1100px) { .fit-kpis { grid-template-columns: repeat(2, 1fr); } .fit-main { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .goals { grid-template-columns: 1fr; } .schart { height: 180px; } .fit-nav b { min-width: 0; } }
 
