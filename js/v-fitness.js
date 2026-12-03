@@ -96,11 +96,11 @@
       </div>`;
   });
 
-  /* Period calendar: Week = green ✓ / red ✕; Month = compact calendar with per-person completion; Year = 12 mini-month calendars */
+  /* Period calendar: Week = green ✓ / red ✕; Month = clean calendar with per-person completion */
   const periodCalendar = (map, ppl, r) => {
     if (st.period === "week") return weekGrid(map, ppl, r);
     if (st.period === "month") return monthGrid(map, ppl, r);
-    return yearGrid(map, ppl, r);
+    return "";
   };
 
   /* Weekly check/X view: green check if goal hit, red X if missed */
@@ -135,18 +135,20 @@
     const today = U.iso(U.today()), ws = Store.settings().weekStart || 0;
     const first = r.start, lead = (first.getDay() - ws + 7) % 7;
     const days = isoList(r.start, r.end), totalCells = Math.ceil((lead + days.length) / 7) * 7;
-    const hdr = Array.from({ length: 7 }, (_, i) => `<span>${U.dayName(new Date(2024, 0, 7 + ((ws + i) % 7)), "narrow")}</span>`).join("");
+    const hdr = Array.from({ length: 7 }, (_, i) => `<span>${U.dayName(new Date(2024, 0, 7 + ((ws + i) % 7)), "short")}</span>`).join("");
     const cells = Array.from({ length: totalCells }, (_, idx) => {
       const di = idx - lead;
       if (di < 0 || di >= days.length) return `<div class="fcal-c empty"></div>`;
       const d = days[di], dt = U.parse(d), future = d > today;
-      const badges = ppl.map((m) => {
-        const hit = !future && ((map[m.id] || {})[d] || 0) >= L.stepGoal(m.id);
-        return `<i class="fcal-dot ${hit ? "hit" : future ? "fut" : "miss"}" style="--c:${U.esc(m.color)}" title="${U.esc(m.name)}: ${hit ? "goal hit" : future ? "upcoming" : "missed"}">${hit ? "✓" : ""}</i>`;
+      const hits = future ? 0 : ppl.filter((m) => ((map[m.id] || {})[d] || 0) >= L.stepGoal(m.id)).length;
+      const allHit = !future && ppl.length > 0 && hits === ppl.length;
+      const badges = future ? "" : ppl.map((m) => {
+        const hit = ((map[m.id] || {})[d] || 0) >= L.stepGoal(m.id);
+        return `<i class="fcal-dot ${hit ? "hit" : "miss"}" style="--c:${U.esc(m.color)}" title="${U.esc(m.name)}: ${hit ? "goal hit" : "missed"}">${hit ? "✓" : "✕"}</i>`;
       }).join("");
-      return `<button type="button" class="fcal-c ${d === today ? "today" : ""} ${future ? "fut" : ""}" data-act="fitDay" data-date="${d}" ${future ? "disabled" : ""}>
+      return `<button type="button" class="fcal-c ${d === today ? "today" : ""} ${future ? "fut" : ""} ${allHit ? "all" : ""}" data-act="fitDay" data-date="${d}" ${future ? "disabled" : ""}>
         <span class="fcal-n num">${dt.getDate()}</span>
-        <span class="fcal-dots">${badges}</span>
+        ${badges ? `<span class="fcal-dots">${badges}</span>` : ""}
       </button>`;
     }).join("");
     return `<section class="card" style="margin-bottom:var(--gap)">
@@ -154,37 +156,6 @@
         <div class="legend" style="margin:0">${ppl.map((m) => `<span><i style="background:${U.esc(m.color)}"></i>${U.esc(m.name)}</span>`).join("")}<span class="faint" style="margin-left:6px">Tap a day to log</span></div></div>
       <div class="fcal-hd">${hdr}</div>
       <div class="fcal">${cells}</div>
-    </section>`;
-  };
-
-  /* Yearly overview: 12 mini-month calendars with completion heatmap & per-person goal days */
-  const yearGrid = (map, ppl, r) => {
-    const today = U.iso(U.today()), y = r.start.getFullYear(), ws = Store.settings().weekStart || 0;
-    const months = Array.from({ length: 12 }, (_, mo) => {
-      const s = new Date(y, mo, 1), e = new Date(y, mo + 1, 0), lead = (s.getDay() - ws + 7) % 7;
-      const days = isoList(s, e), totalCells = Math.ceil((lead + days.length) / 7) * 7;
-      const sq = Array.from({ length: totalCells }, (_, idx) => {
-        const di = idx - lead;
-        if (di < 0 || di >= days.length) return `<i class="fy-d empty"></i>`;
-        const d = days[di];
-        if (d > today) return `<i class="fy-d fut"></i>`;
-        const hits = ppl.filter((m) => ((map[m.id] || {})[d] || 0) >= L.stepGoal(m.id)).length;
-        const lvl = hits === 0 ? 0 : hits >= ppl.length ? 2 : 1;
-        return `<i class="fy-d l${lvl} ${d === today ? "today" : ""}" title="${U.fmtDate(U.parse(d))}: ${hits}/${ppl.length} hit goal"></i>`;
-      }).join("");
-      const counts = ppl.map((m) => {
-        const c = days.filter((d) => d <= today && ((map[m.id] || {})[d] || 0) >= L.stepGoal(m.id)).length;
-        return `<span><i style="background:${U.esc(m.color)}"></i>${c}d</span>`;
-      }).join("");
-      return `<button type="button" class="fy-m" data-act="fitJumpMonth" data-y="${y}" data-m="${mo}">
-        <div class="fy-mh"><b>${U.monthName(s, "short")}</b><span class="fy-cnts">${counts}</span></div>
-        <div class="fy-grid">${sq}</div>
-      </button>`;
-    }).join("");
-    return `<section class="card" style="margin-bottom:var(--gap)">
-      <div class="card-head"><div class="h2"><span class="ico">${I.cal}</span>${y}</div>
-        <div class="legend" style="margin:0">${ppl.map((m) => `<span><i style="background:${U.esc(m.color)}"></i>${U.esc(m.name)}</span>`).join("")}<span class="faint" style="margin-left:6px">Tap a month to zoom in</span></div></div>
-      <div class="fy">${months}</div>
     </section>`;
   };
 
