@@ -73,7 +73,21 @@
     applyMemberColors();
     Store.on(() => { applyMemberColors(); rerender(); });
     // A steps link from the Apple Health Shortcut (#steps=who:count) is handled before routing
-    const stepsLink = () => { if (H.importWorkoutsFromLink && H.importWorkoutsFromLink()) return true; return H.importStepsFromLink && H.importStepsFromLink(); };
+    /* Apple Health links: #steps=who:count[:date], #workouts=who:date:list, or both in one:
+       #steps=who:count:date&workouts=Type~Min~Cal|Type~Min */
+    const stepsLink = () => {
+      const h = location.hash, k = h.indexOf("&workouts=");
+      if (h.startsWith("#steps=") && k > 0) {
+        const sp = h.slice(0, k), wp = h.slice(k + 10), m = sp.match(/^#steps=([a-z0-9_-]+):\d+(?::(.*))?$/i);
+        const base = location.pathname + location.search;
+        history.replaceState(null, "", base + sp); H.importStepsFromLink && H.importStepsFromLink();
+        if (m && H.importWorkoutsFromLink) { const d = H.parseDay && H.parseDay(m[2]); history.replaceState(null, "", base + `#workouts=${m[1]}:${d ? U.iso(d) : ""}:${wp}`); H.importWorkoutsFromLink(); }
+        history.replaceState(null, "", base + "#home");
+        return true;
+      }
+      if (H.importWorkoutsFromLink && H.importWorkoutsFromLink()) return true;
+      return H.importStepsFromLink && H.importStepsFromLink();
+    };
     addEventListener("hashchange", () => { stepsLink(); H.route(); });
     stepsLink();
     H.route();

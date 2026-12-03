@@ -293,6 +293,7 @@
     m = t.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if (m) { const y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; return new Date(y, +m[1] - 1, +m[2]); }
     const d = new Date(t.replace(/\s+at\s+.*$/i, "").replace(/,?\s+\d{1,2}:\d{2}.*$/, "")); return isNaN(d) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
   };
+  H.parseDay = parseDay;
   H.importStepsFromLink = () => {
     const m = location.hash.match(/^#steps=([a-z0-9_-]+):(\d{1,6})(?::(.*))?$/i);
     if (!m) return false;
