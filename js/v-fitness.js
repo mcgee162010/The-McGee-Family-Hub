@@ -74,7 +74,7 @@
       </div>
 
       ${todayPanel(map, ppl)}
-      ${weekGrid(map, ppl, r)}
+      ${periodCalendar(map, ppl, r)}
       <div class="grid fit-kpis">
         ${(() => { const pd = rows.reduce((a, x) => a + x.s.logged, 0), avg = pd ? Math.round(famTotal / pd) : 0, g = L.stepGoal(ppl[0] ? ppl[0].id : "ben"); return kpi("🎯", "Avg per person", avg ? U.nf(avg) : "—", avg ? `${Math.round((avg / g) * 100)}% of the ${U.nf(g)} goal` : "Log steps to see your average"); })()}
         ${kpi("✅", "10K days", `${U.nf(famGoal)}<span class="kpi-of"> of ${U.nf(rows.reduce((a, x) => a + x.s.logged, 0))}</span>`, "days anyone hit their goal")}
@@ -100,9 +100,15 @@
       </section>`;
   });
 
+  /* Period calendar: Week = green ✓ / red ✕; Month = compact calendar with per-person completion; Year = 12 mini-month calendars */
+  const periodCalendar = (map, ppl, r) => {
+    if (st.period === "week") return weekGrid(map, ppl, r);
+    if (st.period === "month") return monthGrid(map, ppl, r);
+    return yearGrid(map, ppl, r);
+  };
+
   /* Weekly check/X view: green check if goal hit, red X if missed */
   const weekGrid = (map, ppl, r) => {
-    if (st.period !== "week") return "";
     const today = U.iso(U.today()), weekDays = isoList(r.start, r.end);
     const colHead = weekDays.map((d) => { const dt = U.parse(d); return `<span class="wk-d ${d === today ? "today" : ""}"><b>${U.dayName(dt, "narrow")}</b><span>${dt.getDate()}</span></span>`; }).join("");
     const rows = ppl.map((m) => {
@@ -125,6 +131,64 @@
       <div class="card-head"><div class="h2"><span class="ico">${I.cal}</span>${st.offset === 0 ? "This week" : "Week"} <span class="small muted" style="font-weight:500;margin-left:6px">${label("week", r)}</span></div><span class="small muted">Green ✓ = goal hit · red ✕ = missed · tap any day to log</span></div>
       <div class="wk-head"><span></span><div class="wk-dots">${colHead}</div><span></span></div>
       <div class="wk-people">${rows}</div>
+    </section>`;
+  };
+
+  /* Monthly small calendar: shows who hit their goal on each day */
+  const monthGrid = (map, ppl, r) => {
+    const today = U.iso(U.today()), ws = Store.settings().weekStart || 0;
+    const first = r.start, lead = (first.getDay() - ws + 7) % 7;
+    const days = isoList(r.start, r.end), totalCells = Math.ceil((lead + days.length) / 7) * 7;
+    const hdr = Array.from({ length: 7 }, (_, i) => `<span>${U.dayName(new Date(2024, 0, 7 + ((ws + i) % 7)), "narrow")}</span>`).join("");
+    const cells = Array.from({ length: totalCells }, (_, idx) => {
+      const di = idx - lead;
+      if (di < 0 || di >= days.length) return `<div class="fcal-c empty"></div>`;
+      const d = days[di], dt = U.parse(d), future = d > today;
+      const badges = ppl.map((m) => {
+        const hit = !future && ((map[m.id] || {})[d] || 0) >= L.stepGoal(m.id);
+        return `<i class="fcal-dot ${hit ? "hit" : future ? "fut" : "miss"}" style="--c:${U.esc(m.color)}" title="${U.esc(m.name)}: ${hit ? "goal hit" : future ? "upcoming" : "missed"}">${hit ? "✓" : ""}</i>`;
+      }).join("");
+      return `<button type="button" class="fcal-c ${d === today ? "today" : ""} ${future ? "fut" : ""}" data-act="fitDay" data-date="${d}" ${future ? "disabled" : ""}>
+        <span class="fcal-n num">${dt.getDate()}</span>
+        <span class="fcal-dots">${badges}</span>
+      </button>`;
+    }).join("");
+    return `<section class="card" style="margin-bottom:var(--gap)">
+      <div class="card-head"><div class="h2"><span class="ico">${I.cal}</span>${label("month", r)}</div>
+        <div class="legend" style="margin:0">${ppl.map((m) => `<span><i style="background:${U.esc(m.color)}"></i>${U.esc(m.name)}</span>`).join("")}<span class="faint" style="margin-left:6px">Tap a day to log</span></div></div>
+      <div class="fcal-hd">${hdr}</div>
+      <div class="fcal">${cells}</div>
+    </section>`;
+  };
+
+  /* Yearly overview: 12 mini-month calendars with completion heatmap & per-person goal days */
+  const yearGrid = (map, ppl, r) => {
+    const today = U.iso(U.today()), y = r.start.getFullYear(), ws = Store.settings().weekStart || 0;
+    const months = Array.from({ length: 12 }, (_, mo) => {
+      const s = new Date(y, mo, 1), e = new Date(y, mo + 1, 0), lead = (s.getDay() - ws + 7) % 7;
+      const days = isoList(s, e), totalCells = Math.ceil((lead + days.length) / 7) * 7;
+      const sq = Array.from({ length: totalCells }, (_, idx) => {
+        const di = idx - lead;
+        if (di < 0 || di >= days.length) return `<i class="fy-d empty"></i>`;
+        const d = days[di];
+        if (d > today) return `<i class="fy-d fut"></i>`;
+        const hits = ppl.filter((m) => ((map[m.id] || {})[d] || 0) >= L.stepGoal(m.id)).length;
+        const lvl = hits === 0 ? 0 : hits >= ppl.length ? 2 : 1;
+        return `<i class="fy-d l${lvl} ${d === today ? "today" : ""}" title="${U.fmtDate(U.parse(d))}: ${hits}/${ppl.length} hit goal"></i>`;
+      }).join("");
+      const counts = ppl.map((m) => {
+        const c = days.filter((d) => d <= today && ((map[m.id] || {})[d] || 0) >= L.stepGoal(m.id)).length;
+        return `<span><i style="background:${U.esc(m.color)}"></i>${c}d</span>`;
+      }).join("");
+      return `<button type="button" class="fy-m" data-act="fitJumpMonth" data-y="${y}" data-m="${mo}">
+        <div class="fy-mh"><b>${U.monthName(s, "short")}</b><span class="fy-cnts">${counts}</span></div>
+        <div class="fy-grid">${sq}</div>
+      </button>`;
+    }).join("");
+    return `<section class="card" style="margin-bottom:var(--gap)">
+      <div class="card-head"><div class="h2"><span class="ico">${I.cal}</span>${y}</div>
+        <div class="legend" style="margin:0">${ppl.map((m) => `<span><i style="background:${U.esc(m.color)}"></i>${U.esc(m.name)}</span>`).join("")}<span class="faint" style="margin-left:6px">Tap a month to zoom in</span></div></div>
+      <div class="fy">${months}</div>
     </section>`;
   };
 
@@ -194,4 +258,17 @@
   H.act("fitPrev", () => { st.offset--; H.render(); });
   H.act("fitNext", () => { if (st.offset < 0) { st.offset++; H.render(); } });
   H.act("fitNow", () => { st.offset = 0; H.render(); });
+  H.act("fitJumpMonth", (el) => { const now = U.today(); st.period = "month"; st.offset = (+el.dataset.y - now.getFullYear()) * 12 + (+el.dataset.m - now.getMonth()); H.render(); });
+  H.act("fitDay", (el) => {
+    const d = el.dataset.date, map = stepMap(), ppl = people();
+    ui.sheet({
+      title: U.fmtDate(U.parse(d), { weekday: "long", month: "short", day: "numeric" }),
+      eyebrow: "Steps · tap someone to log or edit",
+      body: `<div class="list">${ppl.map((m) => {
+        const n = (map[m.id] || {})[d] || 0, g = L.stepGoal(m.id), hit = n >= g;
+        return `<button type="button" class="item tap" data-pick="${m.id}" style="width:100%;text-align:left">${ui.avatar(m, 38)}<div class="grow"><b>${U.esc(m.name)}</b><div class="small muted">${n ? `${U.nf(n)} steps` : "No steps logged"} · goal ${U.nf(g)}</div></div><span class="chip ${hit ? "good" : ""}" style="${hit ? "background:var(--good);color:#fff" : ""}">${hit ? "✓ Hit" : "✕ Missed"}</span></button>`;
+      }).join("")}</div>`,
+      onMount: (sEl, api) => sEl.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { api.close(); H.stepsSheet ? H.stepsSheet(b.dataset.pick, d) : document.querySelector(`[data-act="logSteps"][data-who="${b.dataset.pick}"]`)?.click(); }))
+    });
+  });
 })();
