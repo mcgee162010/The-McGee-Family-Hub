@@ -259,9 +259,10 @@
         <div class="h3" style="margin:18px 0 8px">Last 7 days <span class="small faint" style="font-weight:500">· tap a day to edit</span></div>
         <div class="list" id="stepsHist">${days.map((d) => { const n = L.steps(who, d); return `<button type="button" class="item tap" data-day="${d}" style="width:100%;text-align:left"><div class="grow"><div class="title">${U.relDay(U.parse(d))}</div></div><span class="num ${n >= L.stepGoal(who) ? "" : "muted"}">${n ? U.nf(n) + (n >= L.stepGoal(who) ? " ✓" : "") : "—"}</span></button>`; }).join("")}</div>
         <div class="field" style="margin-top:18px"><label>Daily goal for ${U.esc(m.name)}</label><input class="input num" id="stepsG" type="number" inputmode="numeric" min="1000" max="50000" step="500" value="${L.stepGoal(who)}"></div>`,
-      foot: `<button class="btn" data-close>Cancel</button><div class="r"><button class="btn primary" data-save>Save</button></div>`,
+      foot: `<button class="btn" data-close>Cancel</button><div class="r"><button class="btn ghost" data-clear>Clear this day</button><button class="btn primary" data-save>Save</button></div>`,
       onMount: (s, api) => {
         const inp = s.querySelector("#stepsN"), day = s.querySelector("#stepsD"), goal = s.querySelector("#stepsG");
+        s.querySelector("[data-clear]").onclick = () => { inp.value = ""; s.querySelector("[data-save]").click(); };
         const load = () => { const n = L.steps(who, day.value); inp.value = n || ""; s.querySelectorAll("[data-day]").forEach((b) => b.classList.toggle("on", b.dataset.day === day.value)); };
         load();
         day.onchange = () => { if (day.value > today) day.value = today; load(); };
@@ -271,7 +272,9 @@
           const d = day.value && day.value <= today ? day.value : today;
           const g = Math.round(+goal.value || 0);
           if (g >= 1000 && g !== L.stepGoal(who)) Store.patch(who, { stepGoal: g });
-          const r = inp.value === "" ? null : H.saveSteps(who, d, Math.min(100000, Math.max(0, Math.round(+inp.value || 0))));
+          const raw = inp.value.trim(), id = `steps_${who}_${d}`;
+          if (raw === "" || +raw === 0) { const had = Store.get(id); if (had) Store.del(id); api.close(); ui.toast(had ? `Cleared ${U.relDay(U.parse(d)).toLowerCase()}` : "Nothing to clear"); return; }
+          const r = H.saveSteps(who, d, Math.min(100000, Math.max(0, Math.round(+raw || 0))));
           api.close();
           if (r && r.hitGoal) ui.celebrate(`${r.name} hit ${U.nf(r.goal)} steps!`, "👟");
           else ui.toast(r ? `Steps saved for ${U.relDay(U.parse(d)).toLowerCase()}` : "Saved");
