@@ -69,6 +69,9 @@
     const monthStart = U.iso(new Date(U.today().getFullYear(), U.today().getMonth(), 1));
     const famMonth = all().filter((w) => w.date >= monthStart).length;
     const topStreak = [...stats].sort((a, b) => b.streak - a.streak)[0];
+    const s = wkStart(), weekRange = `${U.fmtDate(s, { month: "short", day: "numeric" })} – ${U.fmtDate(U.addDays(s, 6), { month: "short", day: "numeric" })}`;
+    const today = U.iso(U.today());
+    const colHead = Array.from({ length: 7 }, (_, i) => { const dt = U.addDays(s, i), d = U.iso(dt); return `<span class="wk-d ${d === today ? "today" : ""}"><b>${U.dayName(dt, "narrow")}</b><span>${dt.getDate()}</span></span>`; }).join("");
     return `
       <div class="page-head"><div><div class="eyebrow">Fitness &amp; Wellness</div><h1 class="display">Stronger together</h1></div>
         <div class="actions"><button class="btn primary" data-act="newWorkout">${I.plus} Log workout</button></div></div>
@@ -81,7 +84,8 @@
       </div>
 
       <section class="card" style="margin-bottom:var(--gap)">
-        <div class="card-head"><div class="h2"><span class="ico">${I.cal}</span>This week</div><span class="small muted">Tap a person to log · tap a goal to change it</span></div>
+        <div class="card-head"><div class="h2"><span class="ico">${I.cal}</span>This week <span class="small muted" style="font-weight:500;margin-left:6px">${weekRange}</span></div><span class="small muted">Tap a day or person to log · tap a goal to change it</span></div>
+        <div class="wk-head"><span></span><div class="wk-dots">${colHead}</div><span></span></div>
         <div class="wk-people">${stats.map((x) => weekRow(x)).join("")}</div>
       </section>
 
@@ -99,8 +103,12 @@
   };
   const kpi = (e, l, v, sub) => `<div class="card kpi"><div class="kpi-e" aria-hidden="true">${e}</div><div class="eyebrow">${l}</div><div class="kpi-v num">${v}</div><div class="small muted">${sub}</div></div>`;
   const weekRow = (x) => {
-    const g = goalFor(x.m.id), s = wkStart();
-    const dots = Array.from({ length: 7 }, (_, i) => { const d = U.iso(U.addDays(s, i)), w = all().find((w) => w.who === x.m.id && w.date === d); return `<span class="wd ${w ? "on" : ""} ${d === U.iso(U.today()) ? "today" : ""}" title="${U.fmtDate(U.parse(d))}">${w ? icon(w) : U.dayName(U.parse(d), "narrow")}</span>`; }).join("");
+    const g = goalFor(x.m.id), s = wkStart(), today = U.iso(U.today());
+    const dots = Array.from({ length: 7 }, (_, i) => {
+      const dt = U.addDays(s, i), d = U.iso(dt), w = all().find((w) => w.who === x.m.id && w.date === d), future = d > today;
+      const act = w ? `data-act="openWorkout" data-id="${w.id}"` : `data-act="newWorkout" data-who="${x.m.id}" data-date="${d}"`;
+      return `<button type="button" class="wd ${w ? "on" : ""} ${d === today ? "today" : ""}" ${act} ${future ? "disabled" : ""} title="${U.fmtDate(dt)}${w ? " · View workout" : future ? "" : " · Log workout"}">${w ? icon(w) : U.dayName(dt, "narrow")}</button>`;
+    }).join("");
     return `<div class="wk-row" style="--c:${U.esc(x.m.color)}">
       <button class="wk-who" data-act="newWorkout" data-who="${x.m.id}">${ui.avatar(x.m, 44)}<div><b>${U.esc(x.m.name)}</b><div class="small muted">${x.last ? `Last: ${U.relDay(U.parse(x.last.date)).toLowerCase()}` : "No workouts yet"}${x.streak > 1 ? ` · 🔥 ${x.streak} wk` : ""}</div></div></button>
       <div class="wk-dots">${dots}</div>
@@ -120,7 +128,7 @@
   };
 
   /* ---------- log / edit workout ---------- */
-  const blank = (who) => ({ who: who || (H.me() !== "family" ? H.me() : "ben"), date: U.iso(U.today()), type: ((all().find((w) => w.who === (who || H.me())) || {}).type) || "lift", minutes: "", feel: 0, ex: [], cardio: { mode: "walk", min: "", dist: "", incline: "", speed: "" }, notes: "" });
+  const blank = (who, date) => ({ who: who || (H.me() !== "family" ? H.me() : "ben"), date: date || U.iso(U.today()), type: ((all().find((w) => w.who === (who || H.me())) || {}).type) || "lift", minutes: "", feel: 0, ex: [], cardio: { mode: "walk", min: "", dist: "", incline: "", speed: "" }, notes: "" });
   const workoutForm = (w) => {
     const d = (st.draft = JSON.parse(JSON.stringify(w)));
     d.ex = d.ex || []; d.cardio = Object.assign({ mode: "walk", min: "", dist: "", incline: "", speed: "" }, d.cardio || {});
@@ -233,7 +241,7 @@
     body: `<div class="field"><label>Workouts per week</label><div class="pick text" id="wg">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<button type="button" class="${goalFor(who) === n ? "on" : ""}" data-n="${n}">${n}</button>`).join("")}</div></div><p class="small faint">Counts any logged workout: lifting, treadmill or other.</p>`,
     onMount: (el, s) => el.querySelectorAll("[data-n]").forEach((b) => (b.onclick = () => { Store.patch(who, { workoutGoal: +b.dataset.n }); s.close(); ui.toast("Goal updated"); })) }); };
 
-  H.act("newWorkout", (el) => workoutForm(blank(el && el.dataset ? el.dataset.who : "")));
+  H.act("newWorkout", (el) => workoutForm(blank(el && el.dataset ? el.dataset.who : "", el && el.dataset ? el.dataset.date : "")));
   H.act("openWorkout", (el) => openWorkout(el.dataset.id));
   H.act("woWho", (el) => { st.who = el.dataset.w; H.render(); });
   H.act("woGoal", (el) => goalForm(el.dataset.who));
