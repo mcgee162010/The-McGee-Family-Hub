@@ -384,7 +384,7 @@
   /* ==========================================================================
      MEALS + GROCERY
      ========================================================================== */
-  L.SLOTS = [["breakfast", "Breakfast", "🍳"], ["lunch", "Lunch", "🥗"], ["dinner", "Dinner", "🍽️"], ["snack", "Snacks", "🍎"]];
+  L.SLOTS = [["breakfast", "Breakfast", "🍳"], ["lunch", "Lunch", "🥗"], ["school", "School lunch", "🎒"], ["dinner", "Dinner", "🍽️"], ["snack", "Snacks", "🍎"]];
   L.AISLES = [
     ["produce", "Produce", "🥬"], ["meat", "Meat & Seafood", "🥩"], ["dairy", "Dairy & Eggs", "🥚"], ["bakery", "Bakery", "🥖"],
     ["pantry", "Pantry", "🥫"], ["frozen", "Frozen", "🧊"], ["snacks", "Snacks", "🍿"], ["beverages", "Beverages", "🧃"],
@@ -399,9 +399,16 @@
   L.qtyText = (q, u) => { if (q == null || q === "") return u || ""; u = L.unitNorm(u); if (+q <= 1 && SING[u]) u = SING[u]; return U.frac(+q) + (u ? " " + u : ""); };
   /* Combine every ingredient from plans in [monday, monday+7) → [{name, qty, unit, cat, meals[]}] */
   /* Who eats each meal. Levi counts when he's with us at mealtime (not school-day lunches). Babies don't count. */
-  const MEAL_T = { breakfast: "06:30", lunch: "12:00", snack: "15:30", dinner: "17:30" };
+  const MEAL_T = { breakfast: "06:30", lunch: "12:00", school: "07:30", snack: "15:30", dinner: "17:30" };
+  L.needsSchoolLunch = (iso) => {
+    const p = plan(), kid = p && p.enabled !== false ? p.kid : null;
+    if (!kid) return false;
+    const s = L.sideAt(W(iso, MEAL_T.school));
+    return !!(s && s.side === "home" && L.isSchoolDay(iso, p) && !L.isAbsent(iso, p));
+  };
   L.diners = (iso, slot) => {
     const p = plan(), kid = p && p.enabled !== false ? p.kid : null;
+    if (slot === "school") return L.needsSchoolLunch(iso) ? [kid] : [];
     return H.members().filter((m) => !m.baby).filter((m) => {
       if (m.id !== kid) return true;
       const s = L.sideAt(W(iso, MEAL_T[slot] || "12:00"));

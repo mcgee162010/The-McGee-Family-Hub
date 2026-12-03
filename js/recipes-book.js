@@ -8,7 +8,7 @@
 (function () {
   "use strict";
   const H = window.H, Store = H.Store;
-  const PACK = "book-v3";
+  const PACK = "book-v4";
 
   const B = [
     /* ---------------- Family recipes ---------------- */
@@ -208,6 +208,32 @@
     ["yogurtbark", "Frozen yogurt berry bark", "🍓", 6, 10, 0, 1, ["snack"], ["vegetarian", "gluten-free", "kid-friendly"],
       [[2, "cups", "Plain Greek yogurt", "dairy"], [2, "tbsp", "Honey", "pantry"], [1, "cups", "Berries", "produce"]],
       "Stir the honey into the yogurt. Spread ½ inch thick on a parchment-lined sheet pan.\nTop with berries and freeze 3 hours. Break into pieces.", "", ""],
+
+    /* ---------------- Levi's school lunches ---------------- */
+    ["sl_turkeywrap", "Turkey & cheese roll-ups", "🌯", 1, 5, 0, 1, ["school-lunch", "lunch"], ["kid-friendly", "high-protein"],
+      [[1, "", "Flour tortilla", "bakery"], [3, "oz", "Deli turkey breast", "meat"], [1, "slices", "Cheddar cheese", "dairy"], [0.5, "cups", "Baby carrots", "produce"], [0.5, "cups", "Strawberries", "produce"]],
+      "Lay the tortilla flat, layer turkey and cheddar, and roll up tightly.\nSlice into bite-sized pinwheels and pack with carrots and strawberries.", "Pack with an ice pack.", "School lunch"],
+    ["sl_pbbanana", "Peanut butter & banana sandwich", "🥪", 1, 5, 0, 1, ["school-lunch", "lunch"], ["kid-friendly", "vegetarian"],
+      [[2, "slices", "Whole wheat bread", "bakery"], [2, "tbsp", "Peanut butter", "pantry"], [1, "", "Banana", "produce"], [1, "", "Apple", "produce"]],
+      "Spread peanut butter on bread, layer sliced banana, and close.\nPack with a sliced apple.", "Swap peanut butter for sunbutter if needed.", "School lunch"],
+    ["sl_bento", "Crackers, cheese & turkey bento", "🍱", 1, 5, 0, 1, ["school-lunch", "lunch", "snack"], ["kid-friendly", "high-protein"],
+      [[3, "oz", "Deli turkey, cubed or rolled", "meat"], [2, "oz", "Cheddar cheese cubes", "dairy"], [1, "packs", "Crackers", "snacks"], [0.5, "cups", "Grapes", "produce"], [0.5, "cups", "Cucumber slices", "produce"]],
+      "Pack turkey, cheese cubes, crackers, grapes, and cucumber slices into bento compartments.", "Easy no-cook lunch Levi can help pack.", "School lunch"],
+    ["sl_minibagel", "Mini bagels & cream cheese", "🥯", 1, 5, 0, 1, ["school-lunch", "breakfast"], ["kid-friendly", "vegetarian"],
+      [[2, "", "Mini bagels", "bakery"], [2, "tbsp", "Cream cheese", "dairy"], [0.5, "cups", "Strawberries", "produce"], [1, "", "Yogurt tube", "dairy"]],
+      "Spread cream cheese on sliced mini bagels.\nPack with strawberries and a chilled yogurt tube.", "", "School lunch"],
+    ["sl_hamsliders", "Ham & cheddar sliders", "🍔", 1, 5, 0, 1, ["school-lunch", "lunch"], ["kid-friendly", "high-protein"],
+      [[2, "", "Hawaiian sweet rolls", "bakery"], [3, "oz", "Deli ham", "meat"], [1, "slices", "Cheddar cheese", "dairy"], [0.5, "cups", "Baby carrots", "produce"], [0.5, "cups", "Blueberries", "produce"]],
+      "Layer ham and cheddar inside the rolls.\nPack with baby carrots and blueberries.", "", "School lunch"],
+    ["sl_sunbutter", "SunButter & jelly sandwich", "🥪", 1, 5, 0, 1, ["school-lunch", "lunch"], ["kid-friendly", "dairy-free", "vegetarian"],
+      [[2, "slices", "Whole wheat bread", "bakery"], [2, "tbsp", "Sunflower seed butter", "pantry"], [1, "tbsp", "Strawberry jam", "pantry"], [1, "packs", "Pretzels", "snacks"], [1, "", "Mandarin orange", "produce"]],
+      "Spread sunflower butter and jam on bread and cut into triangles.\nPack with pretzels and a mandarin orange.", "Nut-free school-safe option.", "School lunch"],
+    ["sl_pizzakit", "DIY pizza lunchables", "🍕", 1, 5, 0, 1, ["school-lunch", "lunch"], ["kid-friendly"],
+      [[2, "", "Mini naan or pita rounds", "bakery"], [3, "tbsp", "Marinara sauce", "pantry"], [0.33, "cups", "Shredded mozzarella", "dairy"], [1, "oz", "Pepperoni slices", "meat"], [0.5, "cups", "Apple slices", "produce"]],
+      "Pack mini naan, a small container of marinara, mozzarella, and pepperoni so Levi can build his own pizzas at lunch.", "", "School lunch"],
+    ["sl_chickensalad", "Chicken salad & crackers", "🥗", 1, 10, 0, 1, ["school-lunch", "lunch"], ["kid-friendly", "high-protein"],
+      [[0.75, "cups", "Cooked shredded chicken", "meat"], [2, "tbsp", "Mayonnaise", "pantry"], [1, "packs", "Crackers", "snacks"], [0.5, "cups", "Grapes", "produce"]],
+      "Mix shredded chicken with mayo and a pinch of salt.\nPack with crackers and grapes.", "", "School lunch"],
   ];
 
   /* Diet & ease helpers used by the recipe book filters */

@@ -160,6 +160,16 @@
             : `<button class="dc-add" data-act="planSlot" data-date="${iso}" data-slot="dinner">${I.plus}<span>Pick dinner</span></button>`}
         </article>`; }).join("")}</section>
 
+      ${(() => {
+        const slDays = days.filter((d) => L.needsSchoolLunch(U.iso(d)));
+        if (!slDays.length) return "";
+        return `<section class="card" style="margin-bottom:14px"><div class="card-head"><div class="h2"><span class="ico">🎒</span>Levi’s school lunches</div><span class="small muted">Tap a day for Levi to pick</span></div>
+          <div class="tb-days" style="grid-template-columns:repeat(${slDays.length},1fr)">${slDays.map((d) => {
+            const iso = U.iso(d), p = (plans[iso] || []).find((x) => x.slot === "school"), r = p && Store.get(p.recipe);
+            return `<div class="tb-day ${U.sameDay(d, today) ? "today" : ""}"><div class="tb-dn"><span class="eyebrow">${U.dayName(d)}</span><b>${d.getDate()}</b></div>
+              ${r ? `<button class="tb-meal" data-act="openPlan" data-id="${p.id}"><span>${r.emoji || "🎒"}</span><span class="tb-mt">${U.esc(r.name)}</span></button>` : `<button class="tb-meal empty" data-act="planSlot" data-date="${iso}" data-slot="school">${I.plus} Pick lunch</button>`}</div>`;
+          }).join("")}</div></section>`;
+      })()}
       <button class="more-toggle" data-act="mealsFull" aria-expanded="${mst.full}">${mst.full ? "▾" : "▸"} Breakfast, lunch &amp; snacks <span class="small muted">(${Object.values(plans).flat().filter((p) => p.slot !== "dinner").length} planned)</span></button>
       ${mst.full ? fullWeek(start, days, plans, today) : ""}`;
   });
@@ -171,6 +181,7 @@
           <div></div>${days.map((d) => `<div class="dh ${U.sameDay(d, today) ? "today" : ""}"><div class="eyebrow">${U.dayName(d)}</div><div class="d">${d.getDate()}</div></div>`).join("")}
           ${L.SLOTS.map(([slot, label, emoji]) => `<div class="rh">${emoji} ${label}</div>` + days.map((d) => {
             const iso = U.iso(d), p = (plans[iso] || []).find((x) => x.slot === slot), r = p && Store.get(p.recipe);
+            if (slot === "school" && !L.needsSchoolLunch(iso) && !r) return `<div class="slot"><div class="empty" style="padding:12px;font-size:12px">—</div></div>`;
             return `<div class="slot" data-drop="${iso}|${slot}">${r ? `<button class="mcard" draggable="true" data-drag="${p.id}" data-act="openPlan" data-id="${p.id}" style="${r.g ? `--g:${r.g}` : ""}">
                 <div class="ph">${photo(r)}</div><div class="tx"><div class="title">${U.esc(r.name)}</div><div class="tiny">${p.leftover ? "Leftovers" : L.servings(p) ? "Serves " + L.servings(p) : ""}</div></div>${r.fav ? `<span class="fav">❤️</span>` : ""}</button>`
               : `<button class="btn ghost" style="width:100%;height:100%;min-height:96px;color:var(--ink-3)" data-act="planSlot" data-date="${iso}" data-slot="${slot}" aria-label="Plan ${label} ${U.dayName(d, "long")}">${I.plus}</button>`}</div>`;
@@ -251,7 +262,8 @@
         el.querySelectorAll("#mpf [data-f]").forEach((b) => (b.onclick = () => { f.has(b.dataset.f) ? f.delete(b.dataset.f) : f.add(b.dataset.f); b.classList.toggle("on"); draw(); }));
         const draw = () => {
           const t = q.value.trim().toLowerCase();
-          const fits = (r) => (r.tags || []).includes(slot) || (slot === "dinner" && (r.tags || []).includes("side")) || (slot === "lunch" && (r.tags || []).includes("dinner"));
+          const matchTag = slot === "school" ? "school-lunch" : slot;
+          const fits = (r) => (r.tags || []).includes(matchTag) || (slot === "dinner" && (r.tags || []).includes("side")) || (slot === "lunch" && (r.tags || []).includes("dinner"));
           const rs = all.filter((r) => {
             const m = H.recipeMeta ? H.recipeMeta(r) : { ease: 1, mins: 0 };
             if (t && !(r.name.toLowerCase().includes(t) || (r.ingredients || []).some((g) => (g.item || "").toLowerCase().includes(t)))) return false;
@@ -261,7 +273,7 @@
             if (f.has("fav") && !r.fav) return false;
             return true;
           });
-          const bySlot = rs.filter((r) => (r.tags || []).includes(slot)), rest = rs.filter((r) => !(r.tags || []).includes(slot));
+          const bySlot = rs.filter((r) => (r.tags || []).includes(matchTag)), rest = rs.filter((r) => !(r.tags || []).includes(matchTag));
           list.innerHTML = [...bySlot, ...rest].map((r) => `<button class="mcard" data-r="${r.id}" style="cursor:pointer;${r.g ? `--g:${r.g}` : ""}"><div class="ph" style="height:70px">${photo(r)}</div><div class="tx"><div class="title">${U.esc(r.name)}</div><div class="tiny">${r.prep + r.cook ? r.prep + r.cook + " min · " : ""}serves ${r.serves || "?"}</div></div>${r.fav ? '<span class="fav">❤️</span>' : ""}</button>`).join("") || `<div class="empty">No recipes match.</div>`;
           list.querySelectorAll("[data-r]").forEach((b) => (b.onclick = () => {
             const cook = el.querySelector("input[name=cook]").value || "family";
@@ -371,7 +383,7 @@
       <div class="rb-filters">
         <div class="frow"><span class="flbl">⏱️ Time</span>${X.TIME.map(([v, l]) => chip("rbTime", v, l, rbs.time === v)).join("")}</div>
         <div class="frow"><span class="flbl">👌 Ease</span>${X.EASE.map(([v, l]) => chip("rbEase", v, l, rbs.ease === v)).join("")}</div>
-        <div class="frow"><span class="flbl">🍽️ Meal</span>${[["breakfast", "Breakfast"], ["lunch", "Lunch"], ["dinner", "Dinner"], ["soup", "Soups"], ["side", "Sides"], ["snack", "Snacks"]].map(([v, l]) => chip("rbMeal", v, l, rbs.meal === v)).join("")}${chip("rbFav", 1, "❤️ Favorites", rbs.fav)}${chip("rbTop", 1, "⭐ 4+ stars", rbs.top)}</div>
+        <div class="frow"><span class="flbl">🍽️ Meal</span>${[["breakfast", "Breakfast"], ["lunch", "Lunch"], ["school-lunch", "🎒 School lunch"], ["dinner", "Dinner"], ["soup", "Soups"], ["side", "Sides"], ["snack", "Snacks"]].map(([v, l]) => chip("rbMeal", v, l, rbs.meal === v)).join("")}${chip("rbFav", 1, "❤️ Favorites", rbs.fav)}${chip("rbTop", 1, "⭐ 4+ stars", rbs.top)}</div>
         <div class="frow"><span class="flbl">🥗 Diet</span>${X.DIETS.map(([v, l, e]) => chip("rbDiet", v, `${e} ${l}`, rbs.diets.has(v))).join("")}</div>
       </div>
       <div class="rb-count"><b>${U.plural(list.length, "recipe")}</b>${active ? ` <button class="link" data-act="rbClear">Clear filters</button>` : ""}</div>
@@ -455,7 +467,7 @@
         <div class="row3"><div class="field"><label>Serves</label><input class="input" type="number" name="serves" min="1" value="${r.serves || 3}"></div><div class="field"><label>Prep (min)</label><input class="input" type="number" name="prep" min="0" value="${r.prep || 0}"></div><div class="field"><label>Cook (min)</label><input class="input" type="number" name="cook" min="0" value="${r.cook || 0}"></div></div>
         <div class="field"><span class="lbl">How easy?</span>${ui.textPicker("ease", (H.recipeMeta ? H.recipeMeta(r).ease : 1), (H.RB || { EASE: [[1, "Easy"], [2, "Medium"], [3, "Weekend project"]] }).EASE)}</div>
         <div class="field"><span class="lbl">Diet</span><div class="pick text" data-pick="diets" data-multi="1"><input type="hidden" name="diets" value="${(H.recipeMeta ? H.recipeMeta(r).diets : []).join(",")}">${((H.RB || {}).DIETS || []).map(([v, l, e]) => `<button type="button" class="${(H.recipeMeta ? H.recipeMeta(r).diets : []).includes(v) ? "on" : ""}" data-v="${v}">${e} ${l}</button>`).join("")}</div></div>
-        <div class="field"><span class="lbl">Good for</span><div class="pick text" data-pick="tags" data-multi="1"><input type="hidden" name="tags" value="${(r.tags || []).join(",")}">${["breakfast", "lunch", "dinner", "side", "snack", "make-ahead", "leftovers", "kid-favorite", "quick", "instant-pot"].map((t) => `<button type="button" class="${(r.tags || []).includes(t) ? "on" : ""}" data-v="${t}">${t}</button>`).join("")}</div></div>
+        <div class="field"><span class="lbl">Good for</span><div class="pick text" data-pick="tags" data-multi="1"><input type="hidden" name="tags" value="${(r.tags || []).join(",")}">${["breakfast", "lunch", "school-lunch", "dinner", "side", "snack", "make-ahead", "leftovers", "kid-favorite", "quick", "instant-pot"].map((t) => `<button type="button" class="${(r.tags || []).includes(t) ? "on" : ""}" data-v="${t}">${t}</button>`).join("")}</div></div>
         <div class="field"><span class="lbl">Ingredients <span class="faint">(these build the grocery list)</span></span><div id="ings">${ing.map(row).join("")}</div><button type="button" class="btn sm soft" id="addIng">${I.plus} Add ingredient</button></div>
         <div class="field"><label>Steps <span class="faint">(one per line)</span></label><textarea class="input" name="steps" rows="6">${U.esc(r.steps || "")}</textarea></div>
         <div class="field"><label>Notes</label><textarea class="input" name="notes">${U.esc(r.notes || "")}</textarea></div>
