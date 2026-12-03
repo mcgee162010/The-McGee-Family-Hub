@@ -305,6 +305,8 @@
     const when = iso === today ? "today" : U.relDay(U.parse(iso)).toLowerCase();
     if (r.hitGoal) ui.celebrate(`${r.name} hit ${U.nf(r.goal)} steps!`, "👟", `${U.nf(n)} steps saved for ${when}`);
     else ui.toast(`${r.name}: ${U.nf(n)} steps saved for ${when}`);
+    /* The Shortcut opens Safari, which keeps its own copy of the hub. If it isn't signed in, the steps never reach the family. */
+    setTimeout(() => { const S = H.Sync || {}; if (!S.family && S.status !== "connecting" && S.status !== "syncing") ui.toast("⚠️ This browser isn’t signed in, so these steps won’t reach the iPad. Open Settings → Sync & sign-in here and sign in once.", { ms: 12000 }); }, 4000);
     return true;
   };
 
