@@ -108,7 +108,7 @@
   };
   const row = (w) => {
     const m = H.member(w.who) || {}, v = volume(w), c = w.cardio || {};
-    const detail = w.type === "cardio" ? [!w.minutes && c.min && `${c.min} min`, c.dist && `${c.dist} mi`, c.incline && `${c.incline}% incline`, c.speed && `${c.speed} mph`].filter(Boolean).join(" · ")
+    const detail = w.type === "cardio" ? [!w.minutes && c.min && `${c.min} min`, c.dist && `${c.dist} mi`, w.cal && `${w.cal} cal`, c.incline && `${c.incline}% incline`, c.speed && `${c.speed} mph`].filter(Boolean).join(" · ")
       : (w.ex || []).length ? `${(w.ex || []).length} exercises · ${(w.ex || []).reduce((a, e) => a + (e.sets || []).length, 0)} sets${v ? ` · ${U.nf(v)} lb lifted` : ""}` : "";
     return `<div class="item tap" data-act="openWorkout" data-id="${w.id}"><span class="av" style="--c:${U.esc(m.color || "#3E5E4A")};--s:40px">${icon(w)}</span>
       <div class="grow"><div class="title">${U.esc(w.hkName && w.type !== "other" ? w.hkName : title(w))}${w.source === "health" ? ` <span class="hk-badge" title="From Apple Health">❤️ Health</span>` : ""} ${w.feel ? FEEL[w.feel] : ""}</div><div class="small muted">${U.esc(m.name || "")} · ${U.relDay(U.parse(w.date))}${w.minutes ? ` · ${w.minutes} min` : ""}</div><div class="small faint">${detail}</div></div>${I.right}</div>`;
@@ -261,16 +261,19 @@
     const who = m[1].toLowerCase(); if (!H.member(who) || who === "family") { ui.toast(`Unknown person “${who}” in the workouts link`); return true; }
     let iso = hkDay(m[2]); if (iso > U.iso(U.today())) iso = U.iso(U.today());
     const items = decodeURIComponent(m[3] || "").split(/[|\n]/).map((x) => x.trim()).filter(Boolean).map((x) => {
-      const [name, mins, cal] = x.split("~").map((y) => (y || "").trim());
-      return { name: name || "Workout", minutes: Math.round(parseFloat(String(mins).replace(/[^\d.]/g, "")) || 0), cal: Math.round(parseFloat(String(cal || "").replace(/[^\d.]/g, "")) || 0) };
+      const [name, mins, cal, mi] = x.split("~").map((y) => (y || "").trim());
+      let minutes = parseFloat(String(mins).replace(/[^\d.]/g, "")) || 0;
+      if (/sec|s$/i.test(mins) || minutes > 600) minutes = minutes / 60;              // Duration sent in seconds
+      if (/hr|hour/i.test(mins)) minutes = minutes * 60;
+      return { name: name || "Workout", minutes: Math.round(minutes), cal: Math.round(parseFloat(String(cal || "").replace(/[^\d.]/g, "")) || 0), mi: Math.round((parseFloat(String(mi || "").replace(/[^\d.]/g, "")) || 0) * 100) / 100 };
     });
-    const merged = []; items.forEach((x) => { const key = x.name.toLowerCase(); const e = merged.find((y) => y.name.toLowerCase() === key); if (e) { e.minutes += x.minutes; e.cal += x.cal; } else merged.push({ ...x }); });
+    const merged = []; items.forEach((x) => { const key = x.name.toLowerCase(); const e = merged.find((y) => y.name.toLowerCase() === key); if (e) { e.minutes += x.minutes; e.cal += x.cal; e.mi = Math.round(((e.mi || 0) + (x.mi || 0)) * 100) / 100; } else merged.push({ ...x }); });
     items.length = 0; merged.filter((x) => x.minutes >= 5).forEach((x) => { if (/^exercise( time)?$/i.test(x.name)) x.name = "Apple Watch exercise"; items.push(x); });
     const prefix = `wo_hk_${who}_${iso}_`;
     Store.all("workout", (w) => w.id.startsWith(prefix)).forEach((w) => Store.del(w.id));   // replace that day
     items.forEach((x, i) => {
       const type = hkType(x.name);
-      Store.put("workout", { id: prefix + i, who, date: iso, type, name: type === "other" ? x.name : "", hkName: x.name, minutes: x.minutes, cal: x.cal || undefined, source: "health", ex: [], cardio: type === "cardio" ? { mode: /run/i.test(x.name) ? "run" : "walk", min: x.minutes } : undefined, feel: 0 });
+      Store.put("workout", { id: prefix + i, who, date: iso, type, name: type === "other" ? x.name : "", hkName: x.name, minutes: x.minutes, cal: x.cal || undefined, source: "health", ex: [], cardio: type === "cardio" ? { mode: /run/i.test(x.name) ? "run" : "walk", min: x.minutes, dist: x.mi || "" } : undefined, feel: 0 });
     });
     const nm = H.member(who).name, when = iso === U.iso(U.today()) ? "today" : U.relDay(U.parse(iso)).toLowerCase();
     ui.toast(items.length ? `${nm}: ${U.plural(items.length, "workout")} (${items.reduce((a, x) => a + x.minutes, 0)} min) saved for ${when} from Apple Health` : `${nm}: no workouts in Apple Health for ${when}`);
