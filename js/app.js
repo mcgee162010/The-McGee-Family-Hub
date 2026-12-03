@@ -73,7 +73,7 @@
     applyMemberColors();
     Store.on(() => { applyMemberColors(); rerender(); });
     // A steps link from the Apple Health Shortcut (#steps=who:count) is handled before routing
-    const stepsLink = () => H.importStepsFromLink && H.importStepsFromLink();
+    const stepsLink = () => { if (H.importWorkoutsFromLink && H.importWorkoutsFromLink()) return true; return H.importStepsFromLink && H.importStepsFromLink(); };
     addEventListener("hashchange", () => { stepsLink(); H.route(); });
     stepsLink();
     H.route();

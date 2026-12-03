@@ -921,3 +921,5 @@ a.btn { text-decoration: none; }
 .wmins button.on { border-color: var(--forest); background: var(--forest); color: #fff; } .wmins button.on span { color: rgba(255,255,255,.8); }
 .wdetail { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--hair); }
 @media (max-width: 640px) { .wmins { grid-template-columns: repeat(3, 1fr); } }
+
+.hk-badge { font: 600 11px var(--sans); padding: 2px 7px; border-radius: 7px; background: color-mix(in srgb, #FF2D55 10%, transparent); color: #C21E45; vertical-align: 2px; }

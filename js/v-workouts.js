@@ -111,7 +111,7 @@
     const detail = w.type === "cardio" ? [!w.minutes && c.min && `${c.min} min`, c.dist && `${c.dist} mi`, c.incline && `${c.incline}% incline`, c.speed && `${c.speed} mph`].filter(Boolean).join(" · ")
       : (w.ex || []).length ? `${(w.ex || []).length} exercises · ${(w.ex || []).reduce((a, e) => a + (e.sets || []).length, 0)} sets${v ? ` · ${U.nf(v)} lb lifted` : ""}` : "";
     return `<div class="item tap" data-act="openWorkout" data-id="${w.id}"><span class="av" style="--c:${U.esc(m.color || "#3E5E4A")};--s:40px">${icon(w)}</span>
-      <div class="grow"><div class="title">${U.esc(title(w))} ${w.feel ? FEEL[w.feel] : ""}</div><div class="small muted">${U.esc(m.name || "")} · ${U.relDay(U.parse(w.date))}${w.minutes ? ` · ${w.minutes} min` : ""}</div><div class="small faint">${detail}</div></div>${I.right}</div>`;
+      <div class="grow"><div class="title">${U.esc(w.hkName && w.type !== "other" ? w.hkName : title(w))}${w.source === "health" ? ` <span class="hk-badge" title="From Apple Health">❤️ Health</span>` : ""} ${w.feel ? FEEL[w.feel] : ""}</div><div class="small muted">${U.esc(m.name || "")} · ${U.relDay(U.parse(w.date))}${w.minutes ? ` · ${w.minutes} min` : ""}</div><div class="small faint">${detail}</div></div>${I.right}</div>`;
   };
   const prBlock = (m) => {
     const p = Object.entries(prs(m.id)).filter(([, b]) => b.w > 0 || b.r > 0).sort((a, b) => b[1].e1 - a[1].e1).slice(0, 6);
@@ -237,4 +237,41 @@
   H.act("openWorkout", (el) => openWorkout(el.dataset.id));
   H.act("woWho", (el) => { st.who = el.dataset.w; H.render(); });
   H.act("woGoal", (el) => goalForm(el.dataset.who));
+
+  /* ---------- Apple Health Shortcut: #workouts=WHO:DATE:Type~Minutes~Calories|Type~Minutes|… ----------
+     One record per day per person ("wo_hk_<who>_<date>_<n>"), so re-running the Shortcut replaces that day
+     instead of duplicating. Workouts typed by hand are never touched. */
+  const hkType = (name) => {
+    const n = String(name || "").toLowerCase();
+    if (/walk|run|treadmill|hik|elliptical|stair|cycl|bik|row/.test(n)) return "cardio";
+    if (/strength|weight|functional|core|cross|hiit|smith|lift/.test(n)) return "lift";
+    return "other";
+  };
+  const hkDay = (raw) => {
+    if (!raw) return U.iso(U.today());
+    const t = decodeURIComponent(raw).replace(/\+/g, " ").trim();
+    let m = t.match(/(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return U.iso(new Date(+m[1], +m[2] - 1, +m[3]));
+    m = t.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if (m) return U.iso(new Date(+m[3] < 100 ? 2000 + +m[3] : +m[3], +m[1] - 1, +m[2]));
+    const d = new Date(t.replace(/\s+at\s+.*$/i, "").replace(/,?\s+\d{1,2}:\d{2}.*$/, "")); return isNaN(d) ? U.iso(U.today()) : U.iso(d);
+  };
+  H.importWorkoutsFromLink = () => {
+    const m = location.hash.match(/^#workouts=([a-z0-9_-]+):([^:]*):?(.*)$/i);
+    if (!m) return false;
+    history.replaceState(null, "", location.pathname + location.search + "#fitness/workouts");
+    const who = m[1].toLowerCase(); if (!H.member(who) || who === "family") { ui.toast(`Unknown person “${who}” in the workouts link`); return true; }
+    let iso = hkDay(m[2]); if (iso > U.iso(U.today())) iso = U.iso(U.today());
+    const items = decodeURIComponent(m[3] || "").split(/[|\n]/).map((x) => x.trim()).filter(Boolean).map((x) => {
+      const [name, mins, cal] = x.split("~").map((y) => (y || "").trim());
+      return { name: name || "Workout", minutes: Math.round(parseFloat(String(mins).replace(/[^\d.]/g, "")) || 0), cal: Math.round(parseFloat(String(cal || "").replace(/[^\d.]/g, "")) || 0) };
+    }).filter((x) => x.minutes > 0);
+    const prefix = `wo_hk_${who}_${iso}_`;
+    Store.all("workout", (w) => w.id.startsWith(prefix)).forEach((w) => Store.del(w.id));   // replace that day
+    items.forEach((x, i) => {
+      const type = hkType(x.name);
+      Store.put("workout", { id: prefix + i, who, date: iso, type, name: type === "other" ? x.name : "", hkName: x.name, minutes: x.minutes, cal: x.cal || undefined, source: "health", ex: [], cardio: type === "cardio" ? { mode: /run/i.test(x.name) ? "run" : "walk", min: x.minutes } : undefined, feel: 0 });
+    });
+    const nm = H.member(who).name, when = iso === U.iso(U.today()) ? "today" : U.relDay(U.parse(iso)).toLowerCase();
+    ui.toast(items.length ? `${nm}: ${U.plural(items.length, "workout")} (${items.reduce((a, x) => a + x.minutes, 0)} min) saved for ${when} from Apple Health` : `${nm}: no workouts in Apple Health for ${when}`);
+    return true;
+  };
 })();
