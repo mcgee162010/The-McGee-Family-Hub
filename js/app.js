@@ -76,6 +76,7 @@
     /* Apple Health links: #steps=who:count[:date], #workouts=who:date:list, or both in one:
        #steps=who:count:date&workouts=Type~Min~Cal|Type~Min */
     const stepsLink = () => {
+      if (H.importStepsDaysFromLink && H.importStepsDaysFromLink()) return true;
       const h = location.hash, k = h.indexOf("&workouts=");
       if (h.startsWith("#steps=") && k > 0) {
         const sp = h.slice(0, k), wp = h.slice(k + 10), base = location.pathname + location.search;

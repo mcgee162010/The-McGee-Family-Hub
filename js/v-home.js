@@ -294,6 +294,25 @@
     const d = new Date(t.replace(/\s+at\s+.*$/i, "").replace(/,?\s+\d{1,2}:\d{2}.*$/, "")); return isNaN(d) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
   };
   H.parseDay = parseDay;
+  /* Many days in one link: #stepsdays=WHO:DATE~COUNT|DATE~COUNT|…  (any date format; zeros are skipped) */
+  H.importStepsDaysFromLink = () => {
+    const m = location.hash.match(/^#stepsdays=([a-z0-9_-]+):(.*)$/i);
+    if (!m) return false;
+    history.replaceState(null, "", location.pathname + location.search + "#home");
+    const who = m[1].toLowerCase();
+    if (!H.member(who) || who === "family") { ui.toast(`Unknown person “${who}” in the steps link`); return true; }
+    const today = U.iso(U.today()), saved = [];
+    decodeURIComponent(m[2]).split(/[|\n]/).map((x) => x.trim()).filter(Boolean).forEach((x) => {
+      const [dRaw, nRaw] = x.split(/[~=]/); const d = parseDay(dRaw), n = Math.round(parseFloat(String(nRaw || "").replace(/[^\d.]/g, "")) || 0);
+      if (!d || !n) return; const iso = U.iso(d); if (iso > today) return;
+      H.saveSteps(who, iso, Math.min(100000, n), "shortcut"); saved.push(iso);
+    });
+    saved.sort();
+    const nm = H.member(who).name, fmt = (i) => U.fmtDate(U.parse(i), { month: "short", day: "numeric" });
+    ui.toast(saved.length ? `${nm}: steps saved for ${U.plural(saved.length, "day")} (${fmt(saved[0])}${saved.length > 1 ? " – " + fmt(saved[saved.length - 1]) : ""})` : `${nm}: no step data found in that link`, { ms: 6000 });
+    setTimeout(() => { const S = H.Sync || {}; if (saved.length && !S.family && S.status !== "connecting" && S.status !== "syncing") ui.toast("⚠️ This browser isn’t signed in, so these steps won’t reach the iPad. Open Settings → Sync & sign-in here and sign in once.", { ms: 12000 }); }, 4000);
+    return true;
+  };
   H.importStepsFromLink = () => {
     const m = location.hash.match(/^#steps=([a-z0-9_-]+):(\d{1,6})(?::(.*))?$/i);
     if (!m) return false;
