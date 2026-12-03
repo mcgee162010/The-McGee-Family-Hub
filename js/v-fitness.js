@@ -63,7 +63,7 @@
 
     return `
       <div class="page-head"><div><div class="eyebrow">Fitness &amp; Wellness</div><h1 class="display">Stronger together</h1></div>
-        <div class="actions">${ppl.map((m) => `<button class="btn" data-act="logSteps" data-who="${m.id}">${ui.avatar(m, 26)} Log</button>`).join("")}</div></div>
+        <div class="actions">${people().map((m) => `<button class="btn" data-act="logSteps" data-who="${m.id}">${ui.avatar(m, 26)} Log</button>`).join("")}</div></div>
       ${tabs()}
 
       ${champ ? `<div class="card champ"><span class="champ-cup" aria-hidden="true">🏆</span><div><div class="eyebrow">Last week’s champion</div><div class="h2">${U.esc(champ.m.name)} · ${U.nf(champ.avg)} steps a day</div></div>${ui.avatar(champ.m, 56)}</div>` : ""}
