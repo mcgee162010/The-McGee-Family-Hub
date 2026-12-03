@@ -22,12 +22,12 @@
     else if (!left && all.length) ui.celebrate("Every chore is done today!", "🎉", "Look what we accomplished together.");
     else ui.toast(`${(H.member(who) || {}).name || "Someone"} finished “${c.title}”`);
   };
-  H.act("toggleChore", (el, e) => { e.preventDefault(); H.toggleChore(el.dataset.id); });
+  H.act("toggleChore", (el, e) => { e.preventDefault(); H.toggleChore(el.dataset.id, { by: el.dataset.by }); });
   /* As-needed chores: every tap is a new completion ("Last done by Ben today"); undo from the toast */
   H.act("logChore", async (el, e) => {
     e && e.stopPropagation && e.stopPropagation();
     const c = Store.get(el.dataset.id); if (!c) return;
-    let who = c.who !== "family" ? c.who : null;
+    let who = (el && el.dataset && el.dataset.by) || (c.who !== "family" ? c.who : null);
     if (!who) { const me = H.me(); who = me !== "family" ? me : await H.pickMe(); if (!who) return; }
     const rec = Store.put("done", { id: `done_${c.id}_x${Date.now()}`, chore: c.id, period: "x" + U.iso(U.today()), by: who, at: Date.now(), stars: c.stars || (c.kid ? 1 : 0) });
     ui.toast(`${(H.member(who) || {}).name || "Someone"} did “${c.title}”`, { undo: () => Store.del(rec.id) });
@@ -56,19 +56,25 @@
   const row = (c, kind, today) => {
     const m = H.member(c.who), last = L.lastDone(c);
     const done = kind === "asneeded" ? (last && U.sameDay(new Date(last.at), today) ? last : null) : L.doneRec(c, today);
+    const shared = c.who === "family", adults = H.members().filter((x) => !x.baby && !x.kid);
+    const byM = done ? H.member(done.by) : null;
     let sub = "";
     if (done) sub = `${kind === "asneeded" && c.every ? cadLabel(c.every) + " · " : ""}✓ ${U.esc(whoName(done.by))} · ${ago(done.at)}`;
     else if (kind === "asneeded") { const cad = cadLabel(c.every), d = dueIn(c); sub = [cad, last ? `Last: ${U.esc(whoName(last.by))} · ${ago(last.at)}` : "Not done yet", d !== null && d <= 0 ? `<b class="cdue">Due${d < 0 ? ` · ${-d}d late` : " now"}</b>` : d !== null && d <= 2 ? `due in ${d}d` : ""].filter(Boolean).join(" · "); }
     else if (kind === "weekly") sub = L.anyDay(c) ? "Any day this week" : `Due ${U.relDay(L.dueDate(c, today)).toLowerCase()}`;
     else if (kind === "monthly") { const due = L.dueDate(c, today); sub = due < today ? "Overdue" : `Due ${U.relDay(due).toLowerCase()}`; }
     else sub = c.days && c.days.length ? c.days.map((x) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][x]).join(" · ") : "Every day";
+    const color = (byM || m) ? (byM || m).color : "#3E5E4A";
     const btn = kind === "asneeded"
       ? `<button class="cbtn log ${done ? "on" : ""}" data-act="logChore" data-id="${c.id}" aria-label="Log ${U.esc(c.title)}">${done ? "✓" : "Done"}</button>`
-      : `<button class="cbtn ${done ? "on" : ""}" data-act="toggleChore" data-id="${c.id}" aria-pressed="${!!done}" aria-label="${done ? "Undo" : "Mark done"}: ${U.esc(c.title)}" style="--c:${U.esc(m ? m.color : "#3E5E4A")}">${done ? "✓" : ""}</button>`;
-    return `<div class="crow ${done ? "done" : ""}" style="--c:${U.esc(m ? m.color : "#3E5E4A")}">
+      : `<button class="cbtn ${done ? "on" : ""}" data-act="toggleChore" data-id="${c.id}" aria-pressed="${!!done}" aria-label="${done ? "Undo" : "Mark done"}: ${U.esc(c.title)}" style="--c:${U.esc(color)}">${done ? "✓" : ""}</button>`;
+    const right = shared && (!done || kind === "asneeded")
+      ? `<div class="cwho">${adults.map((a) => `<button type="button" class="cwho-b" data-act="${kind === "asneeded" ? "logChore" : "toggleChore"}" data-id="${c.id}" data-by="${a.id}" style="--c:${U.esc(a.color)}" title="${U.esc(a.name)} did this">${ui.avatar(a, 24)}<span>${U.esc(a.name)}</span></button>`).join("")}</div>`
+      : ui.avatar(byM || m, 34);
+    return `<div class="crow ${done ? "done" : ""}" style="--c:${U.esc(color)}">
       ${btn}
       <button class="ctext" data-act="editChore" data-id="${c.id}"><span class="ct">${c.emoji ? c.emoji + " " : ""}${U.esc(c.title)}${c.stars ? ` <span class="cstar">${c.stars}⭐</span>` : ""}</span><span class="cs">${sub}</span></button>
-      ${ui.avatar(m, 34)}</div>`;
+      ${right}</div>`;
   };
   const listFor = (kind, today) => {
     const all = Store.all("chore", (c) => !c.paused);
