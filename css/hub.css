@@ -751,6 +751,13 @@ button, .kcard, .shop-item, .mcard, .rail a, .person, .quick button, .seg button
 /* ---------- Grocery status ---------- */
 .gbanner { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: var(--r-md); margin-bottom: var(--gap); background: var(--card-solid); box-shadow: 0 0 0 1px var(--hair); border-left: 5px solid var(--ink-3); }
 .gbanner.good { border-left-color: var(--good); background: color-mix(in srgb, var(--good) 7%, var(--card-solid)); }
+.g-cd { display: inline-flex; align-items: center; gap: 12px; padding: 10px 16px; min-height: 54px; border: 1px solid var(--hair); border-radius: var(--r-md); background: var(--card-solid); color: var(--ink); font: inherit; text-align: left; cursor: pointer; box-shadow: var(--shadow-sm); transition: transform .12s var(--ease), border-color .15s; }
+.g-cd:hover { border-color: var(--hair-2); } .g-cd:active { transform: scale(.97); }
+.g-cd > span:last-child { display: flex; flex-direction: column; gap: 1px; }
+.g-cd-n { font: 700 22px/1 var(--round); padding: 8px 11px; border-radius: 10px; background: color-mix(in srgb, var(--forest) 12%, transparent); color: var(--forest); }
+.g-cd.soon .g-cd-n { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+.g-cd.due { border-color: color-mix(in srgb, var(--bad) 35%, transparent); }
+.g-cd.due .g-cd-n { background: var(--bad); color: #fff; }
 .gbanner.warn { border-left-color: var(--warn); background: color-mix(in srgb, var(--warn) 8%, var(--card-solid)); }
 .gbanner.bad { border-left-color: var(--bad); background: color-mix(in srgb, var(--bad) 7%, var(--card-solid)); }
 .gbanner.compact { margin: 0 0 12px; padding: 10px 14px; box-shadow: none; }

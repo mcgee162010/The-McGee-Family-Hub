@@ -551,13 +551,29 @@
     return `<section class="steps card"><ol class="step-pills">${pill(1, "Pick dinners", t.step > 1, t.step === 1)}${pill(2, "Order on Fry’s", t.step > 2, t.step === 2)}${pill(3, "Pick up", t.step > 3, t.step === 3)}</ol><div class="st-body">${body}</div></section>`;
   };
 
+  const orderCountdown = () => {
+    const todayD = U.today();
+    let target = L.tripStart(todayD);
+    for (let i = 0; i < 4; i++) {
+      if (tripState(U.iso(target)).step < 3) break;
+      target = U.addDays(target, 7);
+    }
+    const orderBy = U.addDays(target, -1);
+    const daysLeft = U.daysBetween(todayD, orderBy);
+    const due = daysLeft < 0, soon = daysLeft <= 1;
+    const big = due ? "Now" : daysLeft === 0 ? "Today" : `${daysLeft}d`;
+    const lbl = due ? "Order due now" : daysLeft === 0 ? "Order today" : daysLeft === 1 ? "Order tomorrow" : `Order by ${U.fmtDate(orderBy, { weekday: "short", month: "short", day: "numeric" })}`;
+    const sub = `for ${U.fmtDate(target, { weekday: "short", month: "short", day: "numeric" })} pickup`;
+    return `<button type="button" class="g-cd ${due ? "due" : soon ? "soon" : ""}" data-act="gJumpTrip" data-trip="${U.iso(target)}"><span class="g-cd-n num">${big}</span><span><b>${lbl}</b><span class="small muted">${sub}</span></span></button>`;
+  };
+
   H.view("grocery", () => {
     const t = tripState(U.iso(gst.monday)), items = H.groceryItems();
     const left = items.filter((g) => !g.got), got = items.filter((g) => g.got);
     const byCat = (list) => L.AISLES.map(([k, l, e]) => [k, l, e, list.filter((g) => g.cat === k)]).filter((x) => x[3].length);
     const ordered = t.step >= 3;
     return `
-      <div class="page-head"><div><div class="eyebrow">Groceries</div><h1 class="display">${t.step === 4 ? "All set this week" : t.step === 3 ? "Ready for pickup" : "Let’s get groceries"}</h1></div></div>
+      <div class="page-head"><div><div class="eyebrow">Groceries</div><h1 class="display">${t.step === 4 ? "All set this week" : t.step === 3 ? "Ready for pickup" : "Let’s get groceries"}</h1></div>${orderCountdown()}</div>
       ${weekSwitch()}
       ${menuStrip()}
       ${steps(t, items)}
@@ -570,6 +586,7 @@
       <p class="small muted" style="margin:18px 4px">Shopping in the store instead? <button class="link" data-act="shopMode" ${left.length ? "" : "disabled"}>Open the big-button store list</button></p>`}`;
   });
   H.act("gSkipPlan", (el) => orderPlaced(el.dataset.trip));
+  H.act("gJumpTrip", (el) => { gst.monday = U.parse(el.dataset.trip); H.render(); });
   H.views.grocery.after = (root) => {
     const f = root.querySelector("#gadd");
     if (f) f.onsubmit = (e) => { e.preventDefault(); const d = ui.formData(f); if (!d.name) return; addManual(d.name, ""); f.name.value = ""; f.name.focus(); };
