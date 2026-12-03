@@ -567,6 +567,37 @@
     return `<button type="button" class="g-cd ${due ? "due" : soon ? "soon" : ""}" data-act="gJumpTrip" data-trip="${U.iso(target)}"><span class="g-cd-n num">${big}</span><span><b>${lbl}</b><span class="small muted">${sub}</span></span></button>`;
   };
 
+  const HOUSEHOLD_CHECK = [
+    ["tp", "🧻", "Toilet paper", "household"],
+    ["pt", "🧻", "Paper towels", "household"],
+    ["clean", "🧽", "Cleaning supplies (spray, wipes, dish soap)", "household"],
+    ["trash", "🗑️", "Trash bags", "household"],
+    ["laundry", "🧺", "Laundry detergent", "household"],
+    ["soap", "🧼", "Hand soap & dishwasher pods", "household"],
+    ["baby", "🍼", "Diapers & wipes", "baby"],
+  ];
+  const householdCheck = (t) => {
+    const trip = t.start;
+    const rows = HOUSEHOLD_CHECK.map(([k, e, name, cat]) => {
+      const rec = Store.get(`hc_${trip}_${k}`), st = rec ? rec.status : "";
+      return `<div class="hc-row ${st ? "done" : ""}">
+        <span class="hc-e">${e}</span>
+        <span class="hc-n">${U.esc(name)}</span>
+        <div class="hc-acts">
+          ${st === "added" ? `<button type="button" class="btn sm soft" data-act="hcReset" data-trip="${trip}" data-k="${k}">Added to list ✓</button>`
+            : st === "ok" ? `<button type="button" class="btn sm soft" style="color:var(--good)" data-act="hcReset" data-trip="${trip}" data-k="${k}">✓ Have enough</button>`
+            : `<button type="button" class="btn sm" data-act="hcOk" data-trip="${trip}" data-k="${k}">✓ Good</button><button type="button" class="btn sm soft" data-act="hcAdd" data-trip="${trip}" data-k="${k}" data-name="${U.esc(name)}" data-cat="${cat}">+ Add</button>`}
+        </div>
+      </div>`;
+    });
+    const checked = HOUSEHOLD_CHECK.filter(([k]) => Store.get(`hc_${trip}_${k}`)).length;
+    const allDone = checked === HOUSEHOLD_CHECK.length;
+    return `<details class="card hc-card" ${allDone ? "" : "open"}>
+      <summary class="card-head" style="cursor:pointer;list-style:none;margin-bottom:${allDone ? "0" : "10px"}"><div class="h2"><span class="ico">🧻</span>Weekly household check</div><span class="chip ${allDone ? "ok" : ""}">${allDone ? "All checked ✓" : `${checked} of ${HOUSEHOLD_CHECK.length} checked`}</span></summary>
+      <div class="hc-list">${rows.join("")}</div>
+    </details>`;
+  };
+
   H.view("grocery", () => {
     const t = tripState(U.iso(gst.monday)), items = H.groceryItems();
     const left = items.filter((g) => !g.got), got = items.filter((g) => g.got);
@@ -577,6 +608,7 @@
       ${weekSwitch()}
       ${menuStrip()}
       ${steps(t, items)}
+      ${householdCheck(t)}
       ${ordered ? `<details class="card ordered-list"><summary class="h3">📦 What we ordered <span class="chip">${items.length}</span></summary><div style="margin-top:12px">${byCat(items).map(([k, l, e, list]) => `<div class="gcat"><div class="gcat-h"><span class="e">${e}</span><div class="h3">${l}</div></div>${list.map((g) => gRow(g, true)).join("")}</div>`).join("")}</div></details>
           <div class="small muted" style="margin:12px 4px">Need something extra? Add it to next week’s list.</div>`
       : `<div class="sec-h"><h2 class="h2">Shopping list</h2><span class="small muted">${left.length ? `${U.plural(left.length, "item")} left · tap to check off` : "All checked off"}</span></div>
@@ -587,6 +619,13 @@
   });
   H.act("gSkipPlan", (el) => orderPlaced(el.dataset.trip));
   H.act("gJumpTrip", (el) => { gst.monday = U.parse(el.dataset.trip); H.render(); });
+  H.act("hcOk", (el) => Store.put("tripcheck", { id: `hc_${el.dataset.trip}_${el.dataset.k}`, trip: el.dataset.trip, key: el.dataset.k, status: "ok" }));
+  H.act("hcAdd", (el) => {
+    Store.put("tripcheck", { id: `hc_${el.dataset.trip}_${el.dataset.k}`, trip: el.dataset.trip, key: el.dataset.k, status: "added" });
+    Store.put("grocery", { name: el.dataset.name, qty: 1, unit: "", cat: el.dataset.cat || "household", trip: el.dataset.trip, source: "manual", got: false });
+    ui.toast(`Added ${el.dataset.name} to list`);
+  });
+  H.act("hcReset", (el) => Store.del(`hc_${el.dataset.trip}_${el.dataset.k}`));
   H.views.grocery.after = (root) => {
     const f = root.querySelector("#gadd");
     if (f) f.onsubmit = (e) => { e.preventDefault(); const d = ui.formData(f); if (!d.name) return; addManual(d.name, ""); f.name.value = ""; f.name.focus(); };

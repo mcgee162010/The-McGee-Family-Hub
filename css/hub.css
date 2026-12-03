@@ -765,6 +765,14 @@ button, .kcard, .shop-item, .mcard, .rail a, .person, .quick button, .seg button
 .g-cd.soon .g-cd-n { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
 .g-cd.due { border-color: color-mix(in srgb, var(--bad) 35%, transparent); }
 .g-cd.due .g-cd-n { background: var(--bad); color: #fff; }
+.hc-card { margin-bottom: var(--gap); }
+.hc-list { display: flex; flex-direction: column; }
+.hc-row { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-top: 1px solid var(--hair); min-height: 52px; }
+.hc-row:first-child { border-top: 0; }
+.hc-e { font-size: 20px; width: 28px; text-align: center; flex: none; }
+.hc-n { flex: 1; font-weight: 600; font-size: 15px; }
+.hc-row.done .hc-n { color: var(--ink-3); }
+.hc-acts { display: flex; gap: 6px; flex: none; } .hc-acts .btn { min-height: 44px; }
 .gbanner.warn { border-left-color: var(--warn); background: color-mix(in srgb, var(--warn) 8%, var(--card-solid)); }
 .gbanner.bad { border-left-color: var(--bad); background: color-mix(in srgb, var(--bad) 7%, var(--card-solid)); }
 .gbanner.compact { margin: 0 0 12px; padding: 10px 14px; box-shadow: none; }
