@@ -74,6 +74,7 @@
       </div>
 
       ${todayPanel(map, ppl)}
+      ${weekGrid(map, ppl, r)}
       <div class="grid fit-kpis">
         ${(() => { const pd = rows.reduce((a, x) => a + x.s.logged, 0), avg = pd ? Math.round(famTotal / pd) : 0, g = L.stepGoal(ppl[0] ? ppl[0].id : "ben"); return kpi("🎯", "Avg per person", avg ? U.nf(avg) : "—", avg ? `${Math.round((avg / g) * 100)}% of the ${U.nf(g)} goal` : "Log steps to see your average"); })()}
         ${kpi("✅", "10K days", `${U.nf(famGoal)}<span class="kpi-of"> of ${U.nf(rows.reduce((a, x) => a + x.s.logged, 0))}</span>`, "days anyone hit their goal")}
@@ -98,6 +99,34 @@
         <div class="grid recs">${ppl.map((m) => recCard(map, m)).join("")}${famBest(map, ppl)}</div>
       </section>`;
   });
+
+  /* Weekly check/X view: green check if goal hit, red X if missed */
+  const weekGrid = (map, ppl, r) => {
+    if (st.period !== "week") return "";
+    const today = U.iso(U.today()), weekDays = isoList(r.start, r.end);
+    const colHead = weekDays.map((d) => { const dt = U.parse(d); return `<span class="wk-d ${d === today ? "today" : ""}"><b>${U.dayName(dt, "narrow")}</b><span>${dt.getDate()}</span></span>`; }).join("");
+    const rows = ppl.map((m) => {
+      const g = L.stepGoal(m.id);
+      let hits = 0;
+      const dots = weekDays.map((d) => {
+        const dt = U.parse(d), n = (map[m.id] || {})[d] || 0, future = d > today, hit = !future && n >= g;
+        if (hit) hits++;
+        const cls = future ? "" : hit ? "hit" : "miss";
+        const sym = future ? U.dayName(dt, "narrow") : hit ? "✓" : "✕";
+        return `<button type="button" class="wd ${cls} ${d === today ? "today" : ""}" data-act="logSteps" data-who="${m.id}" data-date="${d}" ${future ? "disabled" : ""} title="${U.fmtDate(dt)}${future ? "" : ` · ${n ? U.nf(n) + " steps" : "No steps"}`}" aria-label="${U.esc(m.name)} ${U.fmtDate(dt)}: ${future ? "upcoming" : hit ? "goal met" : "goal missed"}">${sym}</button>`;
+      }).join("");
+      const elapsed = weekDays.filter((d) => d <= today).length;
+      return `<div class="wk-row" style="--c:${U.esc(m.color)}">
+        <button class="wk-who" data-act="logSteps" data-who="${m.id}">${ui.avatar(m, 44)}<div><b>${U.esc(m.name)}</b><div class="small muted">${hits} of ${elapsed} ${elapsed === 1 ? "day" : "days"} at ${U.nf(g)}</div></div></button>
+        <div class="wk-dots">${dots}</div>
+        <div class="wk-goal ${hits >= elapsed && elapsed ? "met" : ""}" style="cursor:default"><span class="num">${hits}/${weekDays.length}</span><span class="tiny">this week</span></div></div>`;
+    }).join("");
+    return `<section class="card" style="margin-bottom:var(--gap)">
+      <div class="card-head"><div class="h2"><span class="ico">${I.cal}</span>${st.offset === 0 ? "This week" : "Week"} <span class="small muted" style="font-weight:500;margin-left:6px">${label("week", r)}</span></div><span class="small muted">Green ✓ = goal hit · red ✕ = missed · tap any day to log</span></div>
+      <div class="wk-head"><span></span><div class="wk-dots">${colHead}</div><span></span></div>
+      <div class="wk-people">${rows}</div>
+    </section>`;
+  };
 
   /* Today: each person's progress to their goal, big and simple */
   const todayPanel = (map, ppl) => {

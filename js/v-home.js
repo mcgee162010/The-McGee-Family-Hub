@@ -282,7 +282,7 @@
       },
     });
   };
-  H.act("logSteps", (el) => stepsSheet(el.dataset.who, U.iso(U.today())));
+  H.act("logSteps", (el) => stepsSheet(el.dataset.who, el.dataset.date || U.iso(U.today())));
 
   /* Apple Health import via an iPhone Shortcut: opens #steps=WHO:COUNT[:YYYY-MM-DD] */
   /* Apple Health Shortcut link: #steps=WHO:COUNT[:DATE]. DATE can be 2026-12-03, 12/3/26, "Dec 3, 2026" (time ignored). */

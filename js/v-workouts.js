@@ -46,7 +46,7 @@
     const hasWeek = (start) => mine.some((w) => w.date >= U.iso(start) && w.date <= U.iso(U.addDays(start, 6)));
     if (!hasWeek(d)) d = U.addDays(d, -7);
     while (hasWeek(d)) { streak++; d = U.addDays(d, -7); }
-    return { week: week.length, weekMin: week.reduce((a, w) => a + (+w.minutes || 0), 0), total: mine.length, days: days.size, streak, last: mine[0] };
+    return { week: new Set(week.map((w) => w.date)).size, weekMin: week.reduce((a, w) => a + (+w.minutes || 0), 0), total: mine.length, days: days.size, streak, last: mine[0] };
   };
   const prs = (who) => {
     const best = {};
@@ -77,7 +77,7 @@
         <div class="actions"><button class="btn primary" data-act="newWorkout">${I.plus} Log workout</button></div></div>
       ${H.fitTabs()}
       <div class="grid fit-kpis">
-        ${kpi("🏋️", "Workouts this week", famWeek, "whole family")}
+        ${kpi("🏋️", "Workout days", famWeek, "this week · whole family")}
         ${kpi("⏱️", "Minutes this week", U.nf(famMin), famMin ? "time well spent" : "Log your first one")}
         ${kpi("🗓️", "This month", famMonth, U.monthName(U.today()))}
         ${kpi("🔥", "Longest weekly streak", topStreak && topStreak.streak ? `${topStreak.streak} wk` : "—", topStreak && topStreak.streak ? U.esc(topStreak.m.name) : "Work out this week to start")}
@@ -213,7 +213,7 @@
     delete d.detail;
     if (d.type !== "cardio") delete d.cardio;
     if (d.type !== "lift") d.ex = [];
-    const before = prs(d.who);
+    const before = prs(d.who), beforeWeek = statsFor(d.who).week;
     const rec = Store.put("workout", Object.assign({}, d, { date: d.date > U.iso(U.today()) ? U.iso(U.today()) : d.date }));
     api.close();
     // New personal record?
@@ -221,7 +221,7 @@
     const newPr = (rec.ex || []).map((e) => e.name).find((n) => after[n] && before[n] && after[n].w > before[n].w);
     const s = statsFor(d.who), g = goalFor(d.who);
     if (newPr) ui.celebrate(`New record for ${m.name}!`, "🏆", `${newPr.replace(/^Smith /, "")}: ${after[newPr].w} lb × ${after[newPr].r}`);
-    else if (s.week === g && rec.date >= U.iso(wkStart())) ui.celebrate(`${m.name} hit ${g} workouts this week!`, "💪", "Strong body, strong spirit.");
+    else if (s.week === g && beforeWeek < g && rec.date >= U.iso(wkStart())) ui.celebrate(`${m.name} hit ${g} workout ${g === 1 ? "day" : "days"} this week!`, "💪", "Strong body, strong spirit.");
     else ui.toast("Workout saved");
   };
   const openWorkout = (id) => {
@@ -238,7 +238,7 @@
       } });
   };
   const goalForm = (who) => { const m = H.member(who); ui.sheet({ title: `${U.esc(m.name)}’s weekly goal`,
-    body: `<div class="field"><label>Workouts per week</label><div class="pick text" id="wg">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<button type="button" class="${goalFor(who) === n ? "on" : ""}" data-n="${n}">${n}</button>`).join("")}</div></div><p class="small faint">Counts any logged workout: lifting, treadmill or other.</p>`,
+    body: `<div class="field"><label>Workout days per week</label><div class="pick text" id="wg">${[1, 2, 3, 4, 5, 6, 7].map((n) => `<button type="button" class="${goalFor(who) === n ? "on" : ""}" data-n="${n}">${n}</button>`).join("")}</div></div><p class="small faint">Counts unique days with at least one workout (3 days minimum recommended).</p>`,
     onMount: (el, s) => el.querySelectorAll("[data-n]").forEach((b) => (b.onclick = () => { Store.patch(who, { workoutGoal: +b.dataset.n }); s.close(); ui.toast("Goal updated"); })) }); };
 
   H.act("newWorkout", (el) => workoutForm(blank(el && el.dataset ? el.dataset.who : "", el && el.dataset ? el.dataset.date : "")));
