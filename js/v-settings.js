@@ -83,6 +83,8 @@
     };
     const me = root.querySelector('input[name="me"]');
     if (me) me.addEventListener("change", () => { Store.local("me", me.value || "family"); ui.toast(`This device: ${(H.member(me.value) || {}).name || "Everyone"}`); });
+    const th = root.querySelector('input[name="theme"]');
+    if (th) th.addEventListener("change", () => { document.documentElement.dataset.theme = th.value; Store.set({ theme: th.value }); });
   };
   H.act("addAnn", () => { const s = Store.settings(); Store.set({ anniversaries: [...(s.anniversaries || []), { name: "Special day", date: U.iso(U.today()), emoji: "💛" }] }); });
   H.act("rmAnn", (el) => { const s = Store.settings(); Store.set({ anniversaries: (s.anniversaries || []).filter((_, i) => i !== +el.dataset.i) }); });
