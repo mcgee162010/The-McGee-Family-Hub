@@ -54,17 +54,10 @@
     const active = all.filter((g) => !g.done), fam = active.filter((g) => (g.who || []).includes("family"));
     const avg = active.length ? Math.round(active.reduce((a, g) => a + progress(g), 0) / active.length) : 0;
     const doneYear = all.filter((g) => g.done && (g.doneAt || "").slice(0, 4) === String(U.today().getFullYear())).length;
-    const s = Store.settings();
     const filters = [["all", "Everyone"], ["family", "🏡 Family"], ...H.members().map((m) => [m.id, U.esc(m.name)])];
     return `
       <div class="page-head"><div><div class="eyebrow">Goals &amp; Vision</div><h1 class="display">Where we’re headed</h1></div>
         <div class="actions"><button class="btn primary" data-act="newGoal">${I.plus} New goal</button></div></div>
-
-      <section class="card mission" data-act="editMission" role="button" aria-label="Edit family mission">
-        <div class="eyebrow">Our family mission</div>
-        <p class="mission-text">${s.mission ? U.esc(s.mission) : `<span class="faint">Tap to write your family mission statement, the “why” behind every goal.</span>`}</p>
-        ${s.missionVerse ? `<div class="verse-ref">${U.esc(s.missionVerse)}</div>` : ""}
-      </section>
 
       <div class="grid fit-kpis">
         ${kpi("🎯", "Active goals", active.length, `${fam.length} family · ${active.length - fam.length} personal`)}
@@ -192,19 +185,10 @@
       Store.patch(g.id, { log }); s.close(); ui.toast("Progress saved"); maybeComplete(g);
     },
   });
-  const missionForm = () => { const s = Store.settings(); ui.sheet({
-    title: "Our family mission",
-    body: `<div class="field"><label>Mission statement</label><textarea class="input" id="ms" rows="4" placeholder="We love God, love each other, and serve others with joy.">${U.esc(s.mission || "")}</textarea></div>
-      <div class="field"><label>Anchor verse <span class="faint">(optional)</span></label><input class="input" id="mv" value="${U.esc(s.missionVerse || "")}" placeholder="Joshua 24:15"></div>`,
-    foot: `<button class="btn" data-close>Cancel</button><div class="r"><button class="btn primary" data-save>Save</button></div>`,
-    onMount: (el, sh) => el.querySelector("[data-save]").onclick = () => { Store.set({ mission: el.querySelector("#ms").value.trim(), missionVerse: el.querySelector("#mv").value.trim() }); sh.close(); ui.toast("Mission saved"); },
-  }); };
-
   /* ---------- actions ---------- */
   H.goalProgress = progress;
   H.act("newGoal", () => goalForm({ who: st.who !== "all" ? [st.who] : ["family"] }));
   H.act("openGoal", (el) => openGoal(el.dataset.id));
-  H.act("editMission", missionForm);
   H.act("goalWho", (el) => { st.who = el.dataset.w; H.render(); });
   H.act("goalShow", (el) => { st.show = el.dataset.s; H.render(); });
   H.act("goalLog", (el) => logForm(Store.get(el.dataset.id)));
