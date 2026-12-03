@@ -263,7 +263,9 @@
     const items = decodeURIComponent(m[3] || "").split(/[|\n]/).map((x) => x.trim()).filter(Boolean).map((x) => {
       const [name, mins, cal] = x.split("~").map((y) => (y || "").trim());
       return { name: name || "Workout", minutes: Math.round(parseFloat(String(mins).replace(/[^\d.]/g, "")) || 0), cal: Math.round(parseFloat(String(cal || "").replace(/[^\d.]/g, "")) || 0) };
-    }).filter((x) => x.minutes > 0);
+    });
+    const merged = []; items.forEach((x) => { const key = x.name.toLowerCase(); const e = merged.find((y) => y.name.toLowerCase() === key); if (e) { e.minutes += x.minutes; e.cal += x.cal; } else merged.push({ ...x }); });
+    items.length = 0; merged.filter((x) => x.minutes >= 5).forEach((x) => { if (/^exercise( time)?$/i.test(x.name)) x.name = "Apple Watch exercise"; items.push(x); });
     const prefix = `wo_hk_${who}_${iso}_`;
     Store.all("workout", (w) => w.id.startsWith(prefix)).forEach((w) => Store.del(w.id));   // replace that day
     items.forEach((x, i) => {

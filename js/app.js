@@ -78,15 +78,20 @@
     const stepsLink = () => {
       const h = location.hash, k = h.indexOf("&workouts=");
       if (h.startsWith("#steps=") && k > 0) {
-        const sp = h.slice(0, k), wp = h.slice(k + 10), m = sp.match(/^#steps=([a-z0-9_-]+):\d+(?::(.*))?$/i);
-        const base = location.pathname + location.search;
-        history.replaceState(null, "", base + sp); H.importStepsFromLink && H.importStepsFromLink();
-        if (m && H.importWorkoutsFromLink) { const d = H.parseDay && H.parseDay(m[2]); history.replaceState(null, "", base + `#workouts=${m[1]}:${d ? U.iso(d) : ""}:${wp}`); H.importWorkoutsFromLink(); }
+        const sp = h.slice(0, k), wp = h.slice(k + 10), base = location.pathname + location.search;
+        const who = (sp.match(/^#steps=([a-z0-9_-]+)/i) || [])[1];
+        const rest = decodeURIComponent(sp.replace(/^#steps=[a-z0-9_-]+:?/i, ""));
+        const num = (rest.match(/^\s*([\d,]+)/) || [])[1], dateRaw = num ? rest.slice(rest.indexOf(num) + num.length).replace(/^\s*:/, "") : rest;
+        const d = H.parseDay && H.parseDay(dateRaw), iso = d ? U.iso(d) : "";
+        if (who && num) { history.replaceState(null, "", base + `#steps=${who}:${num.replace(/,/g, "")}${iso ? ":" + iso : ""}`); H.importStepsFromLink && H.importStepsFromLink(); }
+        else ui.toast(`Steps link had no step count (got “${rest.slice(0, 40) || "nothing"}”). Check the Shortcut’s Text step.`, { ms: 8000 });
+        if (who && H.importWorkoutsFromLink) { history.replaceState(null, "", base + `#workouts=${who}:${iso}:${wp}`); H.importWorkoutsFromLink(); }
         history.replaceState(null, "", base + "#home");
         return true;
       }
       if (H.importWorkoutsFromLink && H.importWorkoutsFromLink()) return true;
-      return H.importStepsFromLink && H.importStepsFromLink();
+      if (h.startsWith("#steps=") && !(H.importStepsFromLink && H.importStepsFromLink())) { ui.toast(`Couldn’t read the steps link: “${decodeURIComponent(h).slice(0, 60)}”`, { ms: 8000 }); history.replaceState(null, "", location.pathname + location.search + "#home"); return true; }
+      return h.startsWith("#steps=");
     };
     addEventListener("hashchange", () => { stepsLink(); H.route(); });
     stepsLink();
