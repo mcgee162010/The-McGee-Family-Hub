@@ -661,6 +661,7 @@ button, .kcard, .shop-item, .mcard, .rail a, .person, .quick button, .seg button
 .fit-nav { display: flex; align-items: center; gap: 6px; } .fit-nav b { min-width: 150px; text-align: center; font-weight: 600; }
 .fit-nav .btn { min-width: 44px; min-height: 44px; }
 .fit-kpis { grid-template-columns: repeat(4, 1fr); margin-bottom: var(--gap); }
+.fit-kpis.k5 { grid-template-columns: repeat(5, 1fr); }
 .kpi { position: relative; } .kpi-e { position: absolute; right: 18px; top: 16px; font-size: 26px; opacity: .9; }
 .kpi-v { font: 600 32px/1.1 var(--round); margin: 8px 0 4px; color: var(--ink); }
 .fit-main { grid-template-columns: 5fr 7fr; align-items: start; }

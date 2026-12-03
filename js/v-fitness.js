@@ -7,7 +7,6 @@
   "use strict";
   const H = window.H, U = H.U, Store = H.Store, L = H.L, ui = H.ui, I = H.icon;
   const st = (H.fitState = { period: "week", offset: 0 });
-  const STEPS_PER_MILE = 2000; // common average; varies with stride
 
   /* ---------- data ---------- */
   const stepMap = () => { const m = {}; Store.all("steps").forEach((r) => { (m[r.who] = m[r.who] || {})[r.date] = r.n || 0; }); return m; };
@@ -59,6 +58,7 @@
       .sort((a, b) => b.s.avg - a.s.avg || b.s.total - a.s.total);
     const famTotal = rows.reduce((a, x) => a + x.s.total, 0), famGoal = rows.reduce((a, x) => a + x.s.goalDays, 0);
     const topStreak = [...rows].sort((a, b) => b.streak - a.streak)[0];
+    const topBest = [...rows].filter((x) => x.s.best).sort((a, b) => b.s.best.n - a.s.best.n)[0];
     const champ = lastWeekChamp(map, ppl);
 
     return `
@@ -75,11 +75,12 @@
 
       ${todayPanel(map, ppl)}
       ${periodCalendar(map, ppl, r)}
-      <div class="grid fit-kpis">
+      <div class="grid fit-kpis k5">
         ${(() => { const pd = rows.reduce((a, x) => a + x.s.logged, 0), avg = pd ? Math.round(famTotal / pd) : 0, g = L.stepGoal(ppl[0] ? ppl[0].id : "ben"); return kpi("🎯", "Avg per person", avg ? U.nf(avg) : "—", avg ? `${Math.round((avg / g) * 100)}% of the ${U.nf(g)} goal` : "Log steps to see your average"); })()}
         ${kpi("✅", "10K days", `${U.nf(famGoal)}<span class="kpi-of"> of ${U.nf(rows.reduce((a, x) => a + x.s.logged, 0))}</span>`, "days anyone hit their goal")}
         ${kpi("👣", "Family steps", U.nf(famTotal), trendTxt(famTotal, rows.reduce((a, x) => a + x.p.total, 0)))}
         ${kpi("🔥", "Hottest streak", topStreak && topStreak.streak ? `${topStreak.streak} ${topStreak.streak === 1 ? "day" : "days"}` : "—", topStreak && topStreak.streak ? `${U.esc(topStreak.m.name)} · days in a row at goal` : "Hit 10K to start one")}
+        ${kpi("🏆", "Best day", topBest ? U.nf(topBest.s.best.n) : "—", topBest ? `${U.esc(topBest.m.name)} · ${U.fmtDate(U.parse(topBest.s.best.date), { month: "short", day: "numeric" })}` : "Log steps to set one")}
       </div>
 
       <div class="grid fit-main">
@@ -92,12 +93,7 @@
             <div class="legend" style="margin:0">${ppl.map((m) => `<span><i style="background:${U.esc(m.color)}"></i>${U.esc(m.name)}</span>`).join("")}</div></div>
           ${chart(map, ppl, r)}
         </section>
-      </div>
-
-      <section class="card" style="margin-top:var(--gap)">
-        <div class="card-head"><div class="h2"><span class="ico">${I.goal || I.star}</span>Personal records</div><span class="small muted">All time</span></div>
-        <div class="grid recs">${ppl.map((m) => recCard(map, m)).join("")}${famBest(map, ppl)}</div>
-      </section>`;
+      </div>`;
   });
 
   /* Period calendar: Week = green ✓ / red ✕; Month = compact calendar with per-person completion; Year = 12 mini-month calendars */
