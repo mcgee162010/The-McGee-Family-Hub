@@ -285,15 +285,25 @@
   H.act("logSteps", (el) => stepsSheet(el.dataset.who, U.iso(U.today())));
 
   /* Apple Health import via an iPhone Shortcut: opens #steps=WHO:COUNT[:YYYY-MM-DD] */
+  /* Apple Health Shortcut link: #steps=WHO:COUNT[:DATE]. DATE can be 2026-12-03, 12/3/26, "Dec 3, 2026" (time ignored). */
+  const parseDay = (raw) => {
+    if (!raw) return null;
+    const t = decodeURIComponent(raw).replace(/\+/g, " ").trim();
+    let m = t.match(/(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+    m = t.match(/(\d{1,2})\/(\d{1,2})\/(\d{2,4})/); if (m) { const y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; return new Date(y, +m[1] - 1, +m[2]); }
+    const d = new Date(t.replace(/\s+at\s+.*$/i, "").replace(/,?\s+\d{1,2}:\d{2}.*$/, "")); return isNaN(d) ? null : new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  };
   H.importStepsFromLink = () => {
-    const m = location.hash.match(/^#steps=([a-z0-9_-]+):(\d{1,6})(?::(\d{4}-\d{2}-\d{2}))?$/i);
+    const m = location.hash.match(/^#steps=([a-z0-9_-]+):(\d{1,6})(?::(.*))?$/i);
     if (!m) return false;
     const who = m[1].toLowerCase(), n = Math.min(100000, +m[2]), today = U.iso(U.today());
-    const iso = m[3] && m[3] <= today ? m[3] : today;
+    const pd = parseDay(m[3]), iso = pd && U.iso(pd) <= today ? U.iso(pd) : today;
     history.replaceState(null, "", location.pathname + location.search + "#home");
     if (!H.member(who) || who === "family") { ui.toast(`Unknown person “${who}” in the steps link`); return false; }
     const r = H.saveSteps(who, iso, n);
-    if (r.hitGoal) ui.celebrate(`${r.name} hit ${U.nf(r.goal)} steps!`, "👟"); else ui.toast(`${r.name}: ${U.nf(n)} steps saved from Apple Health`);
+    const when = iso === today ? "today" : U.relDay(U.parse(iso)).toLowerCase();
+    if (r.hitGoal) ui.celebrate(`${r.name} hit ${U.nf(r.goal)} steps!`, "👟", `${U.nf(n)} steps saved for ${when}`);
+    else ui.toast(`${r.name}: ${U.nf(n)} steps saved for ${when}`);
     return true;
   };
 
