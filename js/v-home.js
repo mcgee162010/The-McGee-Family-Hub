@@ -243,9 +243,9 @@
   H.act("verseReset", () => { verseOffset = 0; H.render(); });
 
   /* Step logging: any day (today or past), edit existing entries, change goal */
-  H.saveSteps = (who, iso, n) => {
+  H.saveSteps = (who, iso, n, src = "typed") => {
     const prev = L.steps(who, iso), g = L.stepGoal(who), m = H.member(who) || { name: who };
-    Store.put("steps", { id: `steps_${who}_${iso}`, who, date: iso, n });
+    Store.put("steps", { id: `steps_${who}_${iso}`, who, date: iso, n, src, at: Date.now(), dev: (navigator.userAgent.match(/iPhone|iPad|Macintosh/) || ["device"])[0].replace("Macintosh", "Mac") });
     return { hitGoal: iso === U.iso(U.today()) && n >= g && prev < g, name: m.name, goal: g };
   };
   const stepsSheet = (who, iso) => {
@@ -257,7 +257,7 @@
         <div class="field"><label>Steps from Apple Health</label><input class="input num" id="stepsN" type="number" inputmode="numeric" min="0" max="100000" step="1" placeholder="e.g. 8,450" style="font-size:28px;text-align:center"></div>
         <div class="pick text">${[2500, 5000, 7500, 10000].map((n) => `<button type="button" data-n="${n}">${U.nf(n)}</button>`).join("")}</div>
         <div class="h3" style="margin:18px 0 8px">Last 7 days <span class="small faint" style="font-weight:500">· tap a day to edit</span></div>
-        <div class="list" id="stepsHist">${days.map((d) => { const n = L.steps(who, d); return `<button type="button" class="item tap" data-day="${d}" style="width:100%;text-align:left"><div class="grow"><div class="title">${U.relDay(U.parse(d))}</div></div><span class="num ${n >= L.stepGoal(who) ? "" : "muted"}">${n ? U.nf(n) + (n >= L.stepGoal(who) ? " ✓" : "") : "—"}</span></button>`; }).join("")}</div>
+        <div class="list" id="stepsHist">${days.map((d) => { const n = L.steps(who, d); return `<button type="button" class="item tap" data-day="${d}" style="width:100%;text-align:left"><div class="grow"><div class="title">${U.relDay(U.parse(d))}</div>${(() => { const r = Store.get(`steps_${who}_${d}`); return r && r.at ? `<div class="tiny faint">${r.src === "shortcut" ? "From Shortcut" : "Typed"} · ${new Date(r.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${U.sameDay(new Date(r.at), U.parse(d)) ? "" : " " + U.fmtDate(new Date(r.at), { month: "short", day: "numeric" })}${r.dev ? " · " + r.dev : ""}</div>` : ""; })()}</div><span class="num ${n >= L.stepGoal(who) ? "" : "muted"}">${n ? U.nf(n) + (n >= L.stepGoal(who) ? " ✓" : "") : "—"}</span></button>`; }).join("")}</div>
         <div class="field" style="margin-top:18px"><label>Daily goal for ${U.esc(m.name)}</label><input class="input num" id="stepsG" type="number" inputmode="numeric" min="1000" max="50000" step="500" value="${L.stepGoal(who)}"></div>`,
       foot: `<button class="btn" data-close>Cancel</button><div class="r"><button class="btn ghost" data-clear>Clear this day</button><button class="btn primary" data-save>Save</button></div>`,
       onMount: (s, api) => {
@@ -301,7 +301,7 @@
     const pd = parseDay(m[3]), iso = pd && U.iso(pd) <= today ? U.iso(pd) : today;
     history.replaceState(null, "", location.pathname + location.search + "#home");
     if (!H.member(who) || who === "family") { ui.toast(`Unknown person “${who}” in the steps link`); return false; }
-    const r = H.saveSteps(who, iso, n);
+    const r = H.saveSteps(who, iso, n, "shortcut");
     const when = iso === today ? "today" : U.relDay(U.parse(iso)).toLowerCase();
     if (r.hitGoal) ui.celebrate(`${r.name} hit ${U.nf(r.goal)} steps!`, "👟", `${U.nf(n)} steps saved for ${when}`);
     else ui.toast(`${r.name}: ${U.nf(n)} steps saved for ${when}`);

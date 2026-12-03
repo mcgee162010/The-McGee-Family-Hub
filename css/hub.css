@@ -923,3 +923,6 @@ a.btn { text-decoration: none; }
 @media (max-width: 640px) { .wmins { grid-template-columns: repeat(3, 1fr); } }
 
 .hk-badge { font: 600 11px var(--sans); padding: 2px 7px; border-radius: 7px; background: color-mix(in srgb, #FF2D55 10%, transparent); color: #C21E45; vertical-align: 2px; }
+
+#stepsHist .item { background: var(--card-solid) !important; box-shadow: 0 0 0 1px var(--hair) !important; border: 0 !important; border-radius: 14px; margin-bottom: 6px; min-height: 56px; color: var(--ink); }
+#stepsHist .item.on { box-shadow: 0 0 0 2px var(--forest) !important; }
