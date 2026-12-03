@@ -926,3 +926,28 @@ a.btn { text-decoration: none; }
 
 #stepsHist .item { background: var(--card-solid) !important; box-shadow: 0 0 0 1px var(--hair) !important; border: 0 !important; border-radius: 14px; margin-bottom: 6px; min-height: 56px; color: var(--ink); }
 #stepsHist .item.on { box-shadow: 0 0 0 2px var(--forest) !important; }
+
+/* ---------- Steps vs goal ---------- */
+.today-steps { margin-bottom: var(--gap); }
+.ts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.ts { display: flex; gap: 12px; align-items: center; text-align: left; border: 0; background: color-mix(in srgb, var(--c) 7%, transparent); border-radius: var(--r-md); padding: 12px 14px; cursor: pointer; color: inherit; font: inherit; min-height: 72px; }
+.ts-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; } .ts-top .num { font: 700 22px var(--round); }
+.ts-bar { height: 12px; border-radius: 6px; background: color-mix(in srgb, var(--ink) 8%, transparent); overflow: hidden; margin-bottom: 5px; } .ts-bar i { display: block; height: 100%; background: var(--c); border-radius: 6px; }
+.ts-done { color: var(--good); font-weight: 700; }
+.kpi-of { font-size: 18px; color: var(--ink-3); font-weight: 500; }
+.gchart { position: relative; display: flex; align-items: stretch; gap: 8px; height: 240px; padding-top: 8px; }
+.gchart.month { gap: 3px; }
+.gc-goal { position: absolute; left: 0; right: 0; border-top: 2px dashed color-mix(in srgb, var(--good) 70%, transparent); z-index: 1; pointer-events: none; }
+.gc-goal span { position: absolute; right: 0; top: -20px; font: 700 11px var(--sans); color: var(--good); background: var(--card-solid); padding: 0 4px; }
+.gb { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.gb-col { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 3px; }
+.gb-col i { display: block; width: min(45%, 18px); min-height: 0; background: color-mix(in srgb, var(--c) 55%, transparent); border-radius: 5px 5px 2px 2px; transition: height .5s var(--ease); }
+.gb-col i.hit { background: var(--c); }
+.gchart.month .gb-col { gap: 1px; } .gchart.month .gb-col i { width: 45%; border-radius: 2px; }
+.gb.today .sb-l { color: var(--forest); font-weight: 700; }
+.ts-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.ts { width: 100%; min-width: 0; box-sizing: border-box; }
+.ts .grow { min-width: 0; flex: 1; }
+.ts-top { gap: 10px; }
+.today-steps .card-head { flex-wrap: wrap; gap: 4px 12px; }
+@media (max-width: 640px) { .fit-kpis { grid-template-columns: 1fr 1fr; } .kpi .eyebrow { padding-right: 34px; } .kpi-v { font-size: 26px; } }

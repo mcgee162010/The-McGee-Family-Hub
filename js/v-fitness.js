@@ -50,7 +50,8 @@
   H.view("fitness", (arg) => {
     st.tab = arg === "workouts" ? "workouts" : "steps";
     if (st.tab === "workouts" && H.workoutsView) return H.workoutsView();
-    const map = stepMap(), ppl = people(), today = U.iso(U.today());
+    const map = stepMap(), today = U.iso(U.today());
+    const ppl = people().filter((m) => Object.values(map[m.id] || {}).some((n) => n > 0) || !m.kid);
     const r = range(st.period, st.offset), days = isoList(r.start, r.end).filter((d) => d <= today);
     // Compare like with like: the same number of days into the previous period (a partial week vs a partial week)
     const prev = range(st.period, st.offset - 1), prevDays = isoList(prev.start, prev.end).slice(0, days.length);
@@ -72,20 +73,21 @@
         <div class="fit-nav"><button class="btn sm icon ghost" data-act="fitPrev" aria-label="Previous">${I.left}</button><b>${label(st.period, r)}</b><button class="btn sm icon ghost" data-act="fitNext" aria-label="Next" ${st.offset >= 0 ? "disabled" : ""}>${I.right}</button>${st.offset ? `<button class="btn sm ghost" data-act="fitNow">Now</button>` : ""}</div>
       </div>
 
+      ${todayPanel(map, ppl)}
       <div class="grid fit-kpis">
+        ${(() => { const pd = rows.reduce((a, x) => a + x.s.logged, 0), avg = pd ? Math.round(famTotal / pd) : 0, g = L.stepGoal(ppl[0] ? ppl[0].id : "ben"); return kpi("🎯", "Avg per person", avg ? U.nf(avg) : "—", avg ? `${Math.round((avg / g) * 100)}% of the ${U.nf(g)} goal` : "Log steps to see your average"); })()}
+        ${kpi("✅", "10K days", `${U.nf(famGoal)}<span class="kpi-of"> of ${U.nf(rows.reduce((a, x) => a + x.s.logged, 0))}</span>`, "days anyone hit their goal")}
         ${kpi("👣", "Family steps", U.nf(famTotal), trendTxt(famTotal, rows.reduce((a, x) => a + x.p.total, 0)))}
-        ${kpi("🛣️", "Family miles", `${U.nf(Math.round(famTotal / STEPS_PER_MILE))}`, `about ${U.nf(STEPS_PER_MILE)} steps a mile`)}
-        ${kpi("🎯", "Goal days hit", U.nf(famGoal), `${U.plural(days.length, "day")} so far`)}
-        ${kpi("🔥", "Hottest streak", topStreak && topStreak.streak ? `${topStreak.streak} ${topStreak.streak === 1 ? "day" : "days"}` : "—", topStreak && topStreak.streak ? U.esc(topStreak.m.name) : "Hit a goal to start one")}
+        ${kpi("🔥", "Hottest streak", topStreak && topStreak.streak ? `${topStreak.streak} ${topStreak.streak === 1 ? "day" : "days"}` : "—", topStreak && topStreak.streak ? `${U.esc(topStreak.m.name)} · days in a row at goal` : "Hit 10K to start one")}
       </div>
 
       <div class="grid fit-main">
         <section class="card">
-          <div class="card-head"><div class="h2"><span class="ico">${I.star}</span>Leaderboard</div><span class="small muted">Ranked by average per logged day</span></div>
+          <div class="card-head"><div class="h2"><span class="ico">${I.star}</span>Leaderboard</div><span class="small muted">Average steps per day</span></div>
           <div class="lb">${rows.map((x, i) => lbRow(x, i, days.length)).join("")}</div>
         </section>
         <section class="card">
-          <div class="card-head"><div class="h2"><span class="ico">${I.walk}</span>${st.period === "year" ? "Steps by month" : "Steps by day"}</div>
+          <div class="card-head"><div class="h2"><span class="ico">${I.walk}</span>${st.period === "year" ? "Daily average by month" : "Steps by day vs. goal"}</div>
             <div class="legend" style="margin:0">${ppl.map((m) => `<span><i style="background:${U.esc(m.color)}"></i>${U.esc(m.name)}</span>`).join("")}</div></div>
           ${chart(map, ppl, r)}
         </section>
@@ -97,6 +99,16 @@
       </section>`;
   });
 
+  /* Today: each person's progress to their goal, big and simple */
+  const todayPanel = (map, ppl) => {
+    if (st.offset || st.period !== "week") return "";
+    const t = U.iso(U.today());
+    return `<section class="card today-steps"><div class="card-head"><div class="h2"><span class="ico">${I.walk}</span>Today</div><span class="small muted">Goal ${U.nf(L.stepGoal(ppl[0] ? ppl[0].id : "ben"))} steps each</span></div>
+      <div class="ts-grid">${ppl.map((m) => { const n = (map[m.id] || {})[t] || 0, g = L.stepGoal(m.id), pct = Math.min(100, Math.round((n / g) * 100)), left = Math.max(0, g - n);
+        return `<button class="ts" data-act="logSteps" data-who="${m.id}" style="--c:${U.esc(m.color)}">${ui.avatar(m, 40)}<div class="grow"><div class="ts-top"><b>${U.esc(m.name)}</b><span class="num">${U.nf(n)}</span></div>
+          <div class="ts-bar"><i style="width:${pct}%"></i></div><div class="small ${left ? "muted" : "ts-done"}">${left ? `${U.nf(left)} to go` : "Goal hit! 🎉"}</div></div></button>`; }).join("")}</div></section>`;
+  };
+
   const kpi = (e, l, v, sub) => `<div class="card kpi"><div class="kpi-e" aria-hidden="true">${e}</div><div class="eyebrow">${l}</div><div class="kpi-v num">${v}</div><div class="small muted">${sub}</div></div>`;
   const trendTxt = (now, before) => { if (!before) return "First period logged"; const p = Math.round(((now - before) / before) * 100); return p === 0 ? "Same pace as last time" : `${p > 0 ? "▲" : "▼"} ${Math.abs(p)}% vs same point last ${st.period}`; };
 
@@ -107,8 +119,8 @@
     return `<button class="lb-row" data-act="logSteps" data-who="${x.m.id}" style="--c:${U.esc(x.m.color)}">
       <span class="lb-medal">${medal}</span>${ui.avatar(x.m, 44)}
       <div class="grow"><div class="lb-top"><b>${U.esc(x.m.name)}</b>${x.streak ? `<span class="chip">🔥 ${x.streak}</span>` : ""}${tr != null ? `<span class="small ${tr >= 0 ? "up" : "down"}">${tr >= 0 ? "▲" : "▼"} ${Math.abs(tr)}%</span>` : ""}</div>
-        <div class="bar"><i style="width:${pct}%;background:${U.esc(x.m.color)}"></i></div>
-        <div class="small muted">${x.s.logged ? `${U.nf(x.s.total)} total · goal hit ${x.s.goalDays} of ${nDays} days` : "No steps logged yet. Tap to add."}</div></div>
+        <div class="bar lb-goal"><i style="width:${pct}%;background:${U.esc(x.m.color)}"></i></div>
+        <div class="small muted">${x.s.logged ? `<b style="color:var(--ink)">${pct}%</b> of ${U.nf(L.stepGoal(x.m.id))} goal · hit it ${x.s.goalDays} of ${x.s.logged} days` : "No steps logged yet. Tap to add."}</div></div>
       <div class="lb-avg"><div class="num">${x.s.avg ? U.nf(x.s.avg) : "—"}</div><div class="tiny faint">per day</div></div></button>`;
   };
 
@@ -116,15 +128,19 @@
     const today = U.iso(U.today()); let buckets;
     if (st.period === "year") buckets = Array.from({ length: 12 }, (_, i) => { const s = new Date(r.start.getFullYear(), i, 1), e = new Date(r.start.getFullYear(), i + 1, 0); return { key: i, label: U.monthName(s, "narrow"), title: U.monthName(s), days: isoList(s, e).filter((d) => d <= today) }; });
     else buckets = isoList(r.start, r.end).map((d, i) => { const dt = U.parse(d); return { key: d, label: st.period === "week" ? U.dayName(dt, "narrow") : (i === 0 || (i + 1) % 5 === 0 ? String(dt.getDate()) : ""), title: U.fmtDate(dt), days: d <= today ? [d] : [], isToday: d === today }; });
-    buckets.forEach((b) => { b.parts = ppl.map((m) => ({ m, n: b.days.reduce((a, d) => a + ((map[m.id] || {})[d] || 0), 0) })); b.total = b.parts.reduce((a, p) => a + p.n, 0); });
-    const max = Math.max(1, ...buckets.map((b) => b.total));
-    const empty = buckets.every((b) => !b.total);
-    return `<div class="schart ${st.period}" role="img" aria-label="Stacked bar chart of steps">
+    /* Each bar = that person's steps per day (year view: average per logged day that month) */
+    buckets.forEach((b) => { b.parts = ppl.map((m) => { const vals = b.days.map((d) => (map[m.id] || {})[d] || 0).filter((n) => n > 0); return { m, n: vals.length ? Math.round(vals.reduce((a, v) => a + v, 0) / (st.period === "year" ? vals.length : 1)) : 0 }; }); });
+    const goal = L.stepGoal(ppl[0] ? ppl[0].id : "ben");
+    const max = Math.max(goal * 1.25, ...buckets.flatMap((b) => b.parts.map((p) => p.n)));
+    const empty = buckets.every((b) => b.parts.every((p) => !p.n));
+    return `<div class="gchart ${st.period}" role="img" aria-label="Steps per person per day compared with the ${U.nf(goal)} goal">
+      <div class="gc-goal" style="bottom:calc(22px + ${(goal / max) * 100}% * (1 - 22 / 240 * 0))"><span>${U.nf(goal)} goal</span></div>
       ${empty ? `<div class="empty schart-empty">No steps logged in this ${st.period} yet.</div>` : ""}
-      ${buckets.map((b) => `<div class="sb ${b.isToday ? "today" : ""}" title="${U.esc(b.title)}: ${U.nf(b.total)} steps${b.parts.filter((p) => p.n).map((p) => `\n${p.m.name}: ${U.nf(p.n)}`).join("")}">
-        <div class="sb-col"><div class="sb-stack" style="height:${(b.total / max) * 100}%">${b.parts.filter((p) => p.n).map((p) => `<i style="flex:${p.n};background:${U.esc(p.m.color)}"></i>`).join("")}</div></div>
+      ${buckets.map((b) => `<div class="gb ${b.isToday ? "today" : ""}" title="${U.esc(b.title)}${b.parts.map((p) => `\n${p.m.name}: ${p.n ? U.nf(p.n) : "—"}${p.n >= L.stepGoal(p.m.id) ? " ✓" : ""}`).join("")}">
+        <div class="gb-col">${b.parts.map((p) => `<i class="${p.n >= L.stepGoal(p.m.id) ? "hit" : ""}" style="height:${(p.n / max) * 100}%;--c:${U.esc(p.m.color)}"></i>`).join("")}</div>
         <span class="sb-l">${b.label}</span></div>`).join("")}
-    </div>`;
+    </div>
+    <div class="small muted" style="margin-top:8px">${st.period === "year" ? "Average steps per day each month." : "Each bar is one person’s steps that day."} Bars that reach the dashed line hit the goal.</div>`;
   };
 
   const recCard = (map, m) => {
