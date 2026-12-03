@@ -1,5 +1,5 @@
 /* Offline shell for the Family Hub. Network-first for code, cache-first for photos. */
-const V = "mcgee-hub-v47";
+const V = "mcgee-hub-v48";
 const SHELL = ["./", "index.html", "css/hub.css", "js/core.js", "js/logic.js", "js/data.js", "js/menu.js", "js/recipes-book.js", "js/ratings.js", "js/ext-cal.js", "js/app.js", "js/v-home.js", "js/v-calendar.js", "js/v-chores.js", "js/v-meals.js", "js/v-fitness.js", "js/v-workouts.js", "js/v-goals.js", "js/v-settings.js", "icon.svg", "manifest.webmanifest", "data/slideshow.js"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(V).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

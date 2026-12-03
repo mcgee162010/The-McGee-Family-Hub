@@ -909,3 +909,15 @@ a.btn { text-decoration: none; }
 .an-chip { display: inline-flex; align-items: center; gap: 8px; }
 .an-cad { font-size: 12px; font-weight: 600; color: var(--ink-3); padding: 2px 8px; border-radius: 8px; background: color-mix(in srgb, var(--ink) 5%, transparent); }
 .an-chip.due { border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: color-mix(in srgb, var(--bad) 7%, transparent); } .an-chip.due .an-cad { color: #B5523F; }
+
+/* Quick workout logging */
+.wtype { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.wtype button { min-height: 96px; border-radius: 18px; border: 2px solid var(--hair-2); background: var(--card-solid); font: 600 16px var(--sans); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer; }
+.wtype button .we { font-size: 34px; line-height: 1; }
+.wtype button.on { border-color: var(--forest); background: var(--sage-pale); color: var(--forest); }
+.wmins { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.wmins button { min-height: 64px; border-radius: 16px; border: 2px solid var(--hair-2); background: var(--card-solid); font: 700 22px var(--round); color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+.wmins button span { font: 500 12px var(--sans); color: var(--ink-3); margin-top: 4px; }
+.wmins button.on { border-color: var(--forest); background: var(--forest); color: #fff; } .wmins button.on span { color: rgba(255,255,255,.8); }
+.wdetail { margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--hair); }
+@media (max-width: 640px) { .wmins { grid-template-columns: repeat(3, 1fr); } }

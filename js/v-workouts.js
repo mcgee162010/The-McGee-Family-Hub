@@ -34,7 +34,7 @@
   const e1rm = (r, w) => (r > 0 && w > 0 ? Math.round(w * (1 + Math.min(r, 12) / 30)) : 0); // Epley; capped at 12 reps
   const wkStart = () => U.startOfWeek(U.today(), Store.settings().weekStart || 0);
   const icon = (w) => (w.type === "cardio" ? "🏃" : w.type === "other" ? "🤸" : "🏋️");
-  const title = (w) => w.name || (w.type === "cardio" ? (CARDIO.find((c) => c[0] === (w.cardio || {}).mode) || [, "🏃 Treadmill"])[1].replace(/^\S+\s/, "Treadmill: ") : w.type === "other" ? "Workout" : "Strength");
+  const title = (w) => w.type === "other" ? (w.name || "Workout") : w.type === "cardio" ? ((w.cardio || {}).mode && (w.cardio || {}).dist ? (CARDIO.find((c) => c[0] === w.cardio.mode) || [, "Treadmill"])[1].replace(/^\S+\s/, "Treadmill: ") : "Treadmill") : (w.name && w.ex && w.ex.length ? `Smith machine: ${w.name}` : "Smith machine");
 
   /* Per-person stats */
   const statsFor = (who) => {
@@ -108,8 +108,8 @@
   };
   const row = (w) => {
     const m = H.member(w.who) || {}, v = volume(w), c = w.cardio || {};
-    const detail = w.type === "cardio" ? [c.min && `${c.min} min`, c.dist && `${c.dist} mi`, c.incline && `${c.incline}% incline`, c.speed && `${c.speed} mph`].filter(Boolean).join(" · ")
-      : `${(w.ex || []).length} exercises · ${(w.ex || []).reduce((a, e) => a + (e.sets || []).length, 0)} sets${v ? ` · ${U.nf(v)} lb lifted` : ""}`;
+    const detail = w.type === "cardio" ? [!w.minutes && c.min && `${c.min} min`, c.dist && `${c.dist} mi`, c.incline && `${c.incline}% incline`, c.speed && `${c.speed} mph`].filter(Boolean).join(" · ")
+      : (w.ex || []).length ? `${(w.ex || []).length} exercises · ${(w.ex || []).reduce((a, e) => a + (e.sets || []).length, 0)} sets${v ? ` · ${U.nf(v)} lb lifted` : ""}` : "";
     return `<div class="item tap" data-act="openWorkout" data-id="${w.id}"><span class="av" style="--c:${U.esc(m.color || "#3E5E4A")};--s:40px">${icon(w)}</span>
       <div class="grow"><div class="title">${U.esc(title(w))} ${w.feel ? FEEL[w.feel] : ""}</div><div class="small muted">${U.esc(m.name || "")} · ${U.relDay(U.parse(w.date))}${w.minutes ? ` · ${w.minutes} min` : ""}</div><div class="small faint">${detail}</div></div>${I.right}</div>`;
   };
@@ -120,7 +120,7 @@
   };
 
   /* ---------- log / edit workout ---------- */
-  const blank = (who) => ({ who: who || (H.me() !== "family" ? H.me() : "ben"), date: U.iso(U.today()), type: "lift", minutes: "", feel: 0, ex: [], cardio: { mode: "walk", min: "", dist: "", incline: "", speed: "" }, notes: "" });
+  const blank = (who) => ({ who: who || (H.me() !== "family" ? H.me() : "ben"), date: U.iso(U.today()), type: ((all().find((w) => w.who === (who || H.me())) || {}).type) || "lift", minutes: "", feel: 0, ex: [], cardio: { mode: "walk", min: "", dist: "", incline: "", speed: "" }, notes: "" });
   const workoutForm = (w) => {
     const d = (st.draft = JSON.parse(JSON.stringify(w)));
     d.ex = d.ex || []; d.cardio = Object.assign({ mode: "walk", min: "", dist: "", incline: "", speed: "" }, d.cardio || {});
@@ -144,16 +144,20 @@
     if (["who", "type", "date", "notes", "name"].includes(k)) d[k] = t.value;
     if (k === "minutes") d.minutes = t.value === "" ? "" : +t.value;
   };
+  const MINS = [15, 20, 30, 45, 60, 90];
   const draw = (el) => {
     const d = st.draft, box = el.querySelector("#wof");
+    const detail = d.detail || (d.ex && d.ex.length) || (d.cardio && (+d.cardio.dist || +d.cardio.speed || +d.cardio.incline));
     box.innerHTML = `
-      <div class="row2"><div class="field"><span class="lbl">Who</span>${ui.whoPicker("who", d.who, { includeFamily: false })}</div>
-        <div class="field"><label>Date</label><input class="input" type="date" name="date" max="${U.iso(U.today())}" value="${d.date}"></div></div>
-      <div class="field"><span class="lbl">Workout</span>${ui.textPicker("type", d.type, [["lift", "🏋️ Smith machine / weights"], ["cardio", "🏃 Treadmill"], ["other", "🤸 Other"]])}</div>
-      ${d.type === "lift" ? liftFields(d) : d.type === "cardio" ? cardioFields(d) : `<div class="field"><label>What did you do?</label><input class="input" name="name" value="${U.esc(d.name || "")}" placeholder="Yoga, stretching, family hike…"></div>`}
-      <div class="row2"><div class="field"><label>Total minutes</label><input class="input num" type="number" inputmode="numeric" min="0" name="minutes" value="${d.minutes}" placeholder="45"></div>
-        <div class="field"><span class="lbl">How did it feel?</span><div class="pick text feel">${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="${d.feel === n ? "on" : ""}" data-feel="${n}" aria-label="Feel ${n} of 5">${FEEL[n]}</button>`).join("")}</div></div></div>
-      <div class="field"><label>Notes</label><textarea class="input" name="notes" rows="2" placeholder="Felt strong on squats. Go up 5 lb next time.">${U.esc(d.notes || "")}</textarea></div>`;
+      <div class="field"><span class="lbl">Who</span>${ui.whoPicker("who", d.who, { includeFamily: false })}</div>
+      <div class="field"><span class="lbl">What did you do?</span><div class="wtype">${[["lift", "🏋️", "Smith machine"], ["cardio", "🏃", "Treadmill"], ["other", "🤸", "Other"]].map(([v, e, l]) => `<button type="button" class="${d.type === v ? "on" : ""}" data-type="${v}"><span class="we">${e}</span>${l}</button>`).join("")}</div></div>
+      ${d.type === "other" ? `<div class="field"><label>What was it?</label><input class="input big" name="name" value="${U.esc(d.name || "")}" placeholder="Yoga, stretching, family hike…"></div>` : ""}
+      <div class="field"><span class="lbl">How long?</span><div class="wmins">${MINS.map((n) => `<button type="button" class="${+d.minutes === n ? "on" : ""}" data-min="${n}">${n}<span>min</span></button>`).join("")}</div>
+        <input class="input big num" type="number" inputmode="numeric" min="1" name="minutes" value="${d.minutes}" placeholder="Or type minutes" style="margin-top:10px"></div>
+      <div class="row2"><div class="field"><label>Date</label><input class="input" type="date" name="date" max="${U.iso(U.today())}" value="${d.date}"></div>
+        <div class="field"><span class="lbl">How did it feel? <span class="faint">(optional)</span></span><div class="pick text feel">${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="${d.feel === n ? "on" : ""}" data-feel="${n}" aria-label="Feel ${n} of 5">${FEEL[n]}</button>`).join("")}</div></div></div>
+      ${d.type !== "other" ? (detail ? `<div class="wdetail">${d.type === "lift" ? liftFields(d) : cardioFields(d)}</div>` : `<button type="button" class="link" data-detail>+ Add details (${d.type === "lift" ? "exercises, sets & weights" : "miles, speed, incline"}) <span class="faint">optional</span></button>`) : ""}
+      <div class="field" style="margin-top:14px"><label>Notes <span class="faint">(optional)</span></label><textarea class="input" name="notes" rows="2" placeholder="Felt strong today.">${U.esc(d.notes || "")}</textarea></div>`;
   };
   const liftFields = (d) => `
     ${d.ex.length ? "" : `<div class="field"><span class="lbl">Start from a template <span class="faint">(or add exercises one at a time)</span></span><div class="pick text">${TEMPLATES.map(([n], i) => `<button type="button" data-tpl="${i}">${n}</button>`).join("")}</div></div>`}
@@ -186,13 +190,19 @@
     else if (t.dataset.rmex != null) { d.ex.splice(+t.dataset.rmex, 1); draw(el); }
     else if (t.dataset.mode) { d.cardio.mode = t.dataset.mode; draw(el); }
     else if (t.dataset.feel) { d.feel = d.feel === +t.dataset.feel ? 0 : +t.dataset.feel; draw(el); }
+    else if (t.dataset.type) { d.type = t.dataset.type; draw(el); }
+    else if (t.dataset.min) { d.minutes = +t.dataset.min; draw(el); }
+    else if (t.hasAttribute("data-detail")) { d.detail = true; draw(el); }
   };
   const save = (api) => {
     const d = st.draft;
     if (!d.who) { ui.toast("Pick who worked out"); return; }
-    if (d.type === "lift") { d.ex = d.ex.map((e) => ({ ...e, sets: e.sets.filter((s) => +s.r > 0) })).filter((e) => e.sets.length); if (!d.ex.length) { ui.toast("Add at least one set with reps"); return; } }
-    if (d.type === "cardio" && !(+d.cardio.min || +d.cardio.dist)) { ui.toast("Add minutes or miles"); return; }
-    if (d.type === "cardio" && !d.minutes) d.minutes = +d.cardio.min || "";
+    if (d.type === "lift") d.ex = (d.ex || []).map((e) => ({ ...e, sets: e.sets.filter((s) => +s.r > 0) })).filter((e) => e.sets.length);
+    if (d.type === "cardio" && !d.minutes && +d.cardio.min) d.minutes = +d.cardio.min;
+    if (d.type === "cardio") d.cardio.min = d.cardio.min || d.minutes || "";
+    if (!(+d.minutes > 0) && !(d.ex && d.ex.length) && !(d.cardio && +d.cardio.dist)) { ui.toast("How long? Tap a time"); return; }
+    if (d.type === "other" && !d.name) d.name = "Workout";
+    delete d.detail;
     if (d.type !== "cardio") delete d.cardio;
     if (d.type !== "lift") d.ex = [];
     const before = prs(d.who);
