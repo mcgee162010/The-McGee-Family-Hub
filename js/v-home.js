@@ -14,9 +14,10 @@
     Slides.list = shuffle(custom.concat(site));
   };
   Slides.fetchCloud = async () => {
-    if (Slides.cloud && Date.now() - Slides.cloudAt < 60 * 60 * 1000) return;
+    if (Slides.fetching || (Slides.cloud && Date.now() - Slides.cloudAt < 60 * 60 * 1000)) return;
     const sb = H.Sync && H.Sync.client;
     if (!sb || !H.Sync.user) return;            // signed out: keep the built-in photos
+    Slides.fetching = true;
     Slides.cloudAt = Date.now();
     try {
       const bucket = sb.storage.from("hub-photos");
@@ -32,6 +33,7 @@
       const box = document.querySelector(".slides");
       if (box) Slides.mount(box.closest("main") || document);
     } catch (e) { Slides.cloudAt = 0; }
+    finally { Slides.fetching = false; }
   };
   document.addEventListener("hub:sync", (e) => { if (e.detail && e.detail.status === "live" && !Slides.cloud) Slides.fetchCloud(); });
   Slides.mount = (root) => {
@@ -44,6 +46,16 @@
     const layers = box.querySelectorAll(".sl");
     let layer = 0;
     const show = (step = 1) => {
+      const n0 = Slides.list.length;
+      if (step > 0 && Slides.i + step >= n0 && n0 > 2) {
+        /* Finished a full pass: start a fresh random order (never repeating the photo just shown),
+           and refresh album links so they never expire on an iPad left on Home all day */
+        const last = Slides.list[Slides.i];
+        shuffle(Slides.list);
+        if (Slides.list[0] === last) [Slides.list[0], Slides.list[n0 - 1]] = [Slides.list[n0 - 1], Slides.list[0]];
+        Slides.i = 0; step = 0;
+        Slides.fetchCloud();
+      }
       Slides.i = (Slides.i + step + Slides.list.length) % Slides.list.length;
       const s = Slides.list[Slides.i], L1 = layers[layer], L0 = layers[layer ^ 1];
       const fg = L1.querySelector(".fg"), bg = L1.querySelector(".bg");
@@ -54,7 +66,10 @@
         L1.classList.add("on"); L0.classList.remove("on"); layer ^= 1;
         const n = Slides.list[(Slides.i + 1) % Slides.list.length]; if (n) new Image().src = n.src;
       };
-      fg.onerror = () => { Slides.list.splice(Slides.i, 1); if (Slides.list.length) show(0); else box.innerHTML = H.heroArt(); };
+      fg.onerror = () => {
+        if (/\/storage\/v1\/object\/sign\//.test(s.src)) { Slides.cloudAt = 0; Slides.fetchCloud(); }  // album link expired: get fresh ones
+        Slides.list.splice(Slides.i, 1); if (Slides.list.length) show(0); else box.innerHTML = H.heroArt();
+      };
       bg.src = s.src; fg.src = s.src; fg.alt = `${s.album} photo`;
       clearTimeout(Slides.timer);
       if (Slides.playing && !matchMedia("(prefers-reduced-motion: reduce)").matches) Slides.timer = setTimeout(() => document.contains(box) && show(1), 8000);
