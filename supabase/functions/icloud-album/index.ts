@@ -8,54 +8,12 @@ const CORS = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 
-async function icloudPost(host: string, token: string, path: string, body: unknown) {
-  return fetch(`https://${host}/${token}/sharedstreams/${path}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "Origin": "https://www.icloud.com",
-      "User-Agent": "Mozilla/5.0",
-    },
-    body: JSON.stringify(body),
-  });
-}
-
-async function fetchLegacyStream(token: string) {
-  let host = "p01-sharedstreams.icloud.com";
-  let res = await icloudPost(host, token, "webstream", { streamCtag: null });
-  if (res.status === 330) {
-    host = res.headers.get("X-Apple-MMe-Host") || res.headers.get("x-apple-mme-host") || host;
-    res = await icloudPost(host, token, "webstream", { streamCtag: null });
-  }
-  if (!res.ok) return null;
-  const stream = await res.json();
-  const photos = (stream.photos || []).filter((p: Record<string, unknown>) => p.mediaAssetType !== "video");
-  const guids = photos.map((p: Record<string, unknown>) => p.photoGuid).filter(Boolean) as string[];
-  const items: Record<string, { url_location: string; url_path: string }> = {};
-  for (let i = 0; i < guids.length; i += 25) {
-    const r2 = await icloudPost(host, token, "webasseturls", { photoGuids: guids.slice(i, i + 25) });
-    if (r2.ok) Object.assign(items, (await r2.json()).items || {});
-  }
-  const out: { src: string; album: string }[] = [];
-  for (const p of photos) {
-    const derivs = Object.values((p.derivatives || {}) as Record<string, { fileSize?: string | number; checksum?: string }>);
-    derivs.sort((a, b) => Number(b.fileSize || 0) - Number(a.fileSize || 0));
-    const info = derivs[0]?.checksum ? items[derivs[0].checksum] : null;
-    if (info?.url_location && info?.url_path) {
-      out.push({ src: `https://${info.url_location}${info.url_path}`, album: stream.streamName || "Family" });
-    }
-  }
-  return out;
-}
-
 function extractUrlsFromRecords(records: Record<string, unknown>[], album: string) {
   const out: { src: string; album: string }[] = [];
   for (const r of records) {
     const fields = (r.fields || {}) as Record<string, { type?: string; value?: { downloadURL?: string; size?: number } }>;
-    // Skip videos
     const itemType = (fields.itemType as { value?: string } | undefined)?.value || "";
     if (itemType.includes("movie") || itemType.includes("video")) continue;
-    // Pick largest image asset field (resJPEGFullRes, resJPEGMedRes, resJPEGThumbRes, resOriginalRes, etc.)
     let bestUrl = "";
     let bestSize = -1;
     for (const [k, f] of Object.entries(fields)) {
@@ -90,34 +48,30 @@ async function fetchModernSharedAlbum(token: string) {
   const anonToken = first.anonymousPublicAccess.token;
   const albumTitle = first.share?.fields?.["cloudkit.title"]?.value || "Family";
   const zone = first.zoneID;
-  const qHdr = { ...hdr, "X-Apple-CloudKit-Request-Anonymous-Public-Access-Token": anonToken };
 
-  // Query records in the shared zone (try records/query and changes/zone)
-  const qUrl = `${part}/database/1/com.apple.photos.cloud/production/shared/records/query?ckAnonymousPublicAccessToken=${encodeURIComponent(anonToken)}`;
-  const qRes = await fetch(qUrl, {
-    method: "POST",
-    headers: qHdr,
-    body: JSON.stringify({ zoneID: zone, query: { recordType: "CPLAsset" }, resultsLimit: 200 }),
-  });
-  const qJson = await qRes.json().catch(() => ({}));
-  if (qRes.ok && Array.isArray(qJson.records)) {
-    const photos = extractUrlsFromRecords(qJson.records, albumTitle);
-    if (photos.length) return { ok: true, photos };
+  // Try CloudKit anonymous public access token formats
+  const attempts = [
+    { url: `${part}/database/1/com.apple.photos.cloud/production/shared/records/query?ckWebAuthToken=${encodeURIComponent(anonToken)}`, h: hdr },
+    { url: `${part}/database/1/com.apple.photos.cloud/production/shared/records/query`, h: { ...hdr, "X-Apple-CloudKit-Anonymous-Public-Access-Token": anonToken } },
+    { url: `${part}/database/1/com.apple.photos.cloud/production/shared/records/query`, h: { ...hdr, "X-Apple-CloudKit-Request-AnonymousPublicAccessToken": anonToken } },
+  ];
+
+  const diag: unknown[] = [];
+  for (const a of attempts) {
+    const r = await fetch(a.url, {
+      method: "POST",
+      headers: a.h,
+      body: JSON.stringify({ zoneID: zone, query: { recordType: "CPLAsset" }, resultsLimit: 200 }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && Array.isArray(j.records)) {
+      const photos = extractUrlsFromRecords(j.records, albumTitle);
+      if (photos.length) return { ok: true, photos };
+    }
+    diag.push({ status: r.status, j });
   }
 
-  // Fallback: changes/zone
-  const cUrl = `${part}/database/1/com.apple.photos.cloud/production/shared/changes/zone?ckAnonymousPublicAccessToken=${encodeURIComponent(anonToken)}`;
-  const cRes = await fetch(cUrl, {
-    method: "POST",
-    headers: qHdr,
-    body: JSON.stringify({ zones: [{ zoneID: zone }] }),
-  });
-  const cJson = await cRes.json().catch(() => ({}));
-  const recs = (cJson.zones || []).flatMap((z: { records?: Record<string, unknown>[] }) => z.records || []);
-  const photos = extractUrlsFromRecords(recs, albumTitle);
-  if (photos.length) return { ok: true, photos };
-
-  return { ok: false, step: "query", qStatus: qRes.status, qJson, cStatus: cRes.status, cJsonPreview: JSON.stringify(cJson).slice(0, 600) };
+  return { ok: false, step: "auth-attempts", diag };
 }
 
 Deno.serve(async (req) => {
@@ -126,21 +80,12 @@ Deno.serve(async (req) => {
   try {
     const url = new URL(req.url);
     const token = (url.searchParams.get("token") || DEFAULT_TOKEN).replace(/[^a-zA-Z0-9_-]/g, "");
-
-    const legacy = await fetchLegacyStream(token);
-    if (legacy && legacy.length) {
-      return new Response(JSON.stringify({ count: legacy.length, photos: legacy }), {
-        headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "public, max-age=900" },
-      });
-    }
-
     const modern = await fetchModernSharedAlbum(token);
     if (modern.ok && modern.photos) {
       return new Response(JSON.stringify({ count: modern.photos.length, photos: modern.photos }), {
         headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "public, max-age=900" },
       });
     }
-
     return new Response(JSON.stringify({ error: "Modern album query", modern }), {
       status: 502,
       headers: { ...CORS, "Content-Type": "application/json" },
