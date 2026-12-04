@@ -48,26 +48,76 @@ async function fetchLegacyStream(token: string) {
   return out;
 }
 
+function extractUrlsFromRecords(records: Record<string, unknown>[], album: string) {
+  const out: { src: string; album: string }[] = [];
+  for (const r of records) {
+    const fields = (r.fields || {}) as Record<string, { type?: string; value?: { downloadURL?: string; size?: number } }>;
+    // Skip videos
+    const itemType = (fields.itemType as { value?: string } | undefined)?.value || "";
+    if (itemType.includes("movie") || itemType.includes("video")) continue;
+    // Pick largest image asset field (resJPEGFullRes, resJPEGMedRes, resJPEGThumbRes, resOriginalRes, etc.)
+    let bestUrl = "";
+    let bestSize = -1;
+    for (const [k, f] of Object.entries(fields)) {
+      if (f?.type === "ASSETID" && f.value?.downloadURL) {
+        if (/thumb|mini/i.test(k) && bestUrl) continue;
+        const sz = Number(f.value.size || 0);
+        if (sz > bestSize || !bestUrl) {
+          bestSize = sz;
+          bestUrl = f.value.downloadURL;
+        }
+      }
+    }
+    if (bestUrl) out.push({ src: bestUrl, album });
+  }
+  return out;
+}
+
 async function fetchModernSharedAlbum(token: string) {
   const ckBase = "https://api.apple-cloudkit.com/database/1/com.apple.photos.cloud/production";
   const hdr = { "Content-Type": "application/json", "Origin": "https://photos.icloud.com" };
 
-  // 1) Try resolving shortGUID in CloudKit public & shared databases
-  const resolvePub = await fetch(`${ckBase}/public/records/resolve`, {
+  const resolveRes = await fetch(`${ckBase}/public/records/resolve`, {
     method: "POST", headers: hdr, body: JSON.stringify({ shortGUIDs: [{ value: token }] }),
   });
-  const resolvePubJson = await resolvePub.json().catch(() => ({}));
+  const resolveJson = await resolveRes.json().catch(() => ({}));
+  const first = (resolveJson.results || [])[0];
+  if (!first?.zoneID || !first?.anonymousPublicAccess?.token) {
+    return { ok: false, step: "resolve", resolveStatus: resolveRes.status, resolveJson };
+  }
 
-  // 2) Check main.js in photos3 to see exact shared-album API endpoint if resolve doesn't return assets
-  const jsRes = await fetch("https://photos.icloud.com/applications/photos3/2642Build18/en-us/main.js", {
-    headers: { "User-Agent": "Mozilla/5.0" },
+  const part = (first.anonymousPublicAccess.databasePartition || "https://api.apple-cloudkit.com").replace(/:443$/, "");
+  const anonToken = first.anonymousPublicAccess.token;
+  const albumTitle = first.share?.fields?.["cloudkit.title"]?.value || "Family";
+  const zone = first.zoneID;
+  const qHdr = { ...hdr, "X-Apple-CloudKit-Request-Anonymous-Public-Access-Token": anonToken };
+
+  // Query records in the shared zone (try records/query and changes/zone)
+  const qUrl = `${part}/database/1/com.apple.photos.cloud/production/shared/records/query?ckAnonymousPublicAccessToken=${encodeURIComponent(anonToken)}`;
+  const qRes = await fetch(qUrl, {
+    method: "POST",
+    headers: qHdr,
+    body: JSON.stringify({ zoneID: zone, query: { recordType: "CPLAsset" }, resultsLimit: 200 }),
   });
-  const js = await jsRes.text();
-  const matches = [...js.matchAll(/(sharedstreams|shared\/album|shortGUID|webstream|apple-cloudkit|sharedalbum|public\/records|SharedAlbum)/gi)]
-    .slice(0, 20)
-    .map((m) => js.slice(Math.max(0, m.index! - 60), m.index! + 80));
+  const qJson = await qRes.json().catch(() => ({}));
+  if (qRes.ok && Array.isArray(qJson.records)) {
+    const photos = extractUrlsFromRecords(qJson.records, albumTitle);
+    if (photos.length) return { ok: true, photos };
+  }
 
-  return { resolveStatus: resolvePub.status, resolvePubJson, jsHints: matches };
+  // Fallback: changes/zone
+  const cUrl = `${part}/database/1/com.apple.photos.cloud/production/shared/changes/zone?ckAnonymousPublicAccessToken=${encodeURIComponent(anonToken)}`;
+  const cRes = await fetch(cUrl, {
+    method: "POST",
+    headers: qHdr,
+    body: JSON.stringify({ zones: [{ zoneID: zone }] }),
+  });
+  const cJson = await cRes.json().catch(() => ({}));
+  const recs = (cJson.zones || []).flatMap((z: { records?: Record<string, unknown>[] }) => z.records || []);
+  const photos = extractUrlsFromRecords(recs, albumTitle);
+  if (photos.length) return { ok: true, photos };
+
+  return { ok: false, step: "query", qStatus: qRes.status, qJson, cStatus: cRes.status, cJsonPreview: JSON.stringify(cJson).slice(0, 600) };
 }
 
 Deno.serve(async (req) => {
@@ -85,7 +135,13 @@ Deno.serve(async (req) => {
     }
 
     const modern = await fetchModernSharedAlbum(token);
-    return new Response(JSON.stringify({ error: "Modern album probe", modern }), {
+    if (modern.ok && modern.photos) {
+      return new Response(JSON.stringify({ count: modern.photos.length, photos: modern.photos }), {
+        headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "public, max-age=900" },
+      });
+    }
+
+    return new Response(JSON.stringify({ error: "Modern album query", modern }), {
       status: 502,
       headers: { ...CORS, "Content-Type": "application/json" },
     });
