@@ -49,15 +49,25 @@ async function fetchLegacyStream(token: string) {
 }
 
 async function fetchModernSharedAlbum(token: string) {
-  // Modern photos.icloud.com/shared/album/<token> uses CloudKit public records
-  const ckUrl = `https://api.apple-cloudkit.com/database/1/com.apple.photos.cloud/production/public/records/lookup`;
-  const r = await fetch(ckUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Origin": "https://photos.icloud.com" },
-    body: JSON.stringify({ records: [{ recordName: token }] }),
+  const ckBase = "https://api.apple-cloudkit.com/database/1/com.apple.photos.cloud/production";
+  const hdr = { "Content-Type": "application/json", "Origin": "https://photos.icloud.com" };
+
+  // 1) Try resolving shortGUID in CloudKit public & shared databases
+  const resolvePub = await fetch(`${ckBase}/public/records/resolve`, {
+    method: "POST", headers: hdr, body: JSON.stringify({ shortGUIDs: [{ value: token }] }),
   });
-  const txt = await r.text();
-  return { status: r.status, preview: txt.slice(0, 600) };
+  const resolvePubJson = await resolvePub.json().catch(() => ({}));
+
+  // 2) Check main.js in photos3 to see exact shared-album API endpoint if resolve doesn't return assets
+  const jsRes = await fetch("https://photos.icloud.com/applications/photos3/2642Build18/en-us/main.js", {
+    headers: { "User-Agent": "Mozilla/5.0" },
+  });
+  const js = await jsRes.text();
+  const matches = [...js.matchAll(/(sharedstreams|shared\/album|shortGUID|webstream|apple-cloudkit|sharedalbum|public\/records|SharedAlbum)/gi)]
+    .slice(0, 20)
+    .map((m) => js.slice(Math.max(0, m.index! - 60), m.index! + 80));
+
+  return { resolveStatus: resolvePub.status, resolvePubJson, jsHints: matches };
 }
 
 Deno.serve(async (req) => {
@@ -74,15 +84,8 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Check photos.icloud.com page & CloudKit endpoint
-    const pageRes = await fetch(`https://photos.icloud.com/shared/album/${token}`, {
-      headers: { "User-Agent": "Mozilla/5.0" },
-    });
-    const html = await pageRes.text();
-    const ck = await fetchModernSharedAlbum(token);
-    const scripts = [...html.matchAll(/src="([^"]+)"/g)].map((m) => m[1]);
-
-    return new Response(JSON.stringify({ error: "Album format probe", pageStatus: pageRes.status, ck, scripts, htmlHead: html.slice(0, 800) }), {
+    const modern = await fetchModernSharedAlbum(token);
+    return new Response(JSON.stringify({ error: "Modern album probe", modern }), {
       status: 502,
       headers: { ...CORS, "Content-Type": "application/json" },
     });
