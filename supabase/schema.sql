@@ -128,3 +128,9 @@ revoke all on public.hub_families, public.hub_members, public.hub_invites, publi
 do $$ begin
   alter publication supabase_realtime add table public.hub_records;
 exception when duplicate_object then null; end $$;
+
+-- Family photos: private bucket filled by the Mac photo sync; only signed-in family members can view
+insert into storage.buckets (id, name, public) values ('hub-photos', 'hub-photos', false) on conflict (id) do nothing;
+drop policy if exists "family views hub photos" on storage.objects;
+create policy "family views hub photos" on storage.objects for select to authenticated
+  using (bucket_id = 'hub-photos' and public.hub_my_family() is not null);

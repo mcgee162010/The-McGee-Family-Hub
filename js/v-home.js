@@ -14,23 +14,26 @@
     Slides.list = shuffle(custom.concat(site));
   };
   Slides.fetchCloud = async () => {
-    if (Slides.cloud && Date.now() - Slides.cloudAt < 15 * 60 * 1000) return;
+    if (Slides.cloud && Date.now() - Slides.cloudAt < 60 * 60 * 1000) return;
+    const sb = H.Sync && H.Sync.client;
+    if (!sb || !H.Sync.user) return;            // signed out: keep the built-in photos
     Slides.cloudAt = Date.now();
     try {
-      const sb = Store.local("supabase");
-      const base = (sb && sb.url) || "https://piluuhobjignbukryrlq.supabase.co";
-      const key = (sb && sb.key) || "sb_publishable_uK1BTXS0TPlYEmg53bsWtA_DIGUWx0v";
-      const r = await fetch(`${base}/functions/v1/icloud-album`, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
-      if (!r.ok) return;
-      const d = await r.json();
-      if (d && Array.isArray(d.photos) && d.photos.length) {
-        Slides.cloud = d.photos;
-        Slides.load();
-        const box = document.querySelector(".slides");
-        if (box) Slides.mount(box.closest("main") || document);
-      }
-    } catch {}
+      const bucket = sb.storage.from("hub-photos");
+      const { data: blob } = await bucket.download("photos.json");
+      if (!blob) return;
+      const manifest = JSON.parse(await blob.text());
+      if (!manifest.photos || !manifest.photos.length) return;
+      const { data: signed } = await bucket.createSignedUrls(manifest.photos, 6 * 3600);
+      const photos = (signed || []).filter((x) => x.signedUrl).map((x) => ({ src: x.signedUrl, album: manifest.album || "Family" }));
+      if (!photos.length) return;
+      Slides.cloud = photos;
+      Slides.load();
+      const box = document.querySelector(".slides");
+      if (box) Slides.mount(box.closest("main") || document);
+    } catch (e) { Slides.cloudAt = 0; }
   };
+  document.addEventListener("hub:sync", (e) => { if (e.detail && e.detail.status === "live" && !Slides.cloud) Slides.fetchCloud(); });
   Slides.mount = (root) => {
     const box = root.querySelector(".slides"); if (!box) return;
     if (!Slides.list.length) Slides.load();
