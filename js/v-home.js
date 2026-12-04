@@ -113,6 +113,7 @@
       <section class="hero" aria-label="Family photos">
         <div class="slides"></div>
         <div class="hero-top">
+          <a class="glass-pill" href="https://photos.icloud.com/shared/album/041h5Y4tBor0fIzxl_GeiW1dw" target="_blank" rel="noopener" aria-label="Open shared album" style="width:auto;padding:0 14px;font-size:13px;font-weight:600;text-decoration:none">📷 Album ↗</a>
           <button class="glass-pill" data-act="slidePrev" aria-label="Previous photo">${I.left}</button>
           <button class="glass-pill" data-act="slidePlay" aria-label="Pause or play">${Slides.playing ? I.pause : I.play}</button>
           <button class="glass-pill" data-act="slideNext" aria-label="Next photo">${I.right}</button>
