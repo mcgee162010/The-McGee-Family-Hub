@@ -49,11 +49,12 @@ async function fetchModernSharedAlbum(token: string) {
   const albumTitle = first.share?.fields?.["cloudkit.title"]?.value || "Family";
   const zone = first.zoneID;
 
-  // Try CloudKit anonymous public access token formats
+  // Try passing anonToken as ckAPIToken, ckSession, and Authorization
   const attempts = [
-    { url: `${part}/database/1/com.apple.photos.cloud/production/shared/records/query?ckWebAuthToken=${encodeURIComponent(anonToken)}`, h: hdr },
-    { url: `${part}/database/1/com.apple.photos.cloud/production/shared/records/query`, h: { ...hdr, "X-Apple-CloudKit-Anonymous-Public-Access-Token": anonToken } },
-    { url: `${part}/database/1/com.apple.photos.cloud/production/shared/records/query`, h: { ...hdr, "X-Apple-CloudKit-Request-AnonymousPublicAccessToken": anonToken } },
+    { name: "ckAPIToken", url: `${part}/database/1/com.apple.photos.cloud/production/shared/records/query?ckAPIToken=${encodeURIComponent(anonToken)}`, h: hdr },
+    { name: "ckSession", url: `${part}/database/1/com.apple.photos.cloud/production/shared/records/query?ckSession=${encodeURIComponent(anonToken)}`, h: hdr },
+    { name: "bearer", url: `${part}/database/1/com.apple.photos.cloud/production/shared/records/query`, h: { ...hdr, Authorization: `Bearer ${anonToken}` } },
+    { name: "anonHdr", url: `${part}/database/1/com.apple.photos.cloud/production/shared/records/query`, h: { ...hdr, "X-Apple-CloudKit-AnonymousPublicAccessToken": anonToken } },
   ];
 
   const diag: unknown[] = [];
@@ -68,7 +69,7 @@ async function fetchModernSharedAlbum(token: string) {
       const photos = extractUrlsFromRecords(j.records, albumTitle);
       if (photos.length) return { ok: true, photos };
     }
-    diag.push({ status: r.status, j });
+    diag.push({ name: a.name, status: r.status, j });
   }
 
   return { ok: false, step: "auth-attempts", diag };
