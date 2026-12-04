@@ -8,29 +8,6 @@ const CORS = {
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 
-function extractUrlsFromRecords(records: Record<string, unknown>[], album: string) {
-  const out: { src: string; album: string }[] = [];
-  for (const r of records) {
-    const fields = (r.fields || {}) as Record<string, { type?: string; value?: { downloadURL?: string; size?: number } }>;
-    const itemType = (fields.itemType as { value?: string } | undefined)?.value || "";
-    if (itemType.includes("movie") || itemType.includes("video")) continue;
-    let bestUrl = "";
-    let bestSize = -1;
-    for (const [k, f] of Object.entries(fields)) {
-      if (f?.type === "ASSETID" && f.value?.downloadURL) {
-        if (/thumb|mini/i.test(k) && bestUrl) continue;
-        const sz = Number(f.value.size || 0);
-        if (sz > bestSize || !bestUrl) {
-          bestSize = sz;
-          bestUrl = f.value.downloadURL;
-        }
-      }
-    }
-    if (bestUrl) out.push({ src: bestUrl, album });
-  }
-  return out;
-}
-
 async function fetchModernSharedAlbum(token: string) {
   const ckBase = "https://api.apple-cloudkit.com/database/1/com.apple.photos.cloud/production";
   const hdr = { "Content-Type": "application/json", "Origin": "https://photos.icloud.com" };
@@ -44,51 +21,46 @@ async function fetchModernSharedAlbum(token: string) {
     return { ok: false, step: "resolve", resolveStatus: resolveRes.status, resolveJson };
   }
 
+  // Extract CloudKit API token & anonymousPublicAccess usage from photos3 main.js
+  const jsRes = await fetch("https://photos.icloud.com/applications/photos3/2642Build18/en-us/main.js", {
+    headers: { "User-Agent": "Mozilla/5.0" },
+  });
+  const js = await jsRes.text();
+  const apiTokens = [...new Set([...js.matchAll(/[0-9a-f]{64}/g)].map((m) => m[0]))].slice(0, 6);
+  const anonSnips = [...js.matchAll(/anonymousPublicAccess|ckAnonymous|PublicSharing|X-Apple-CloudKit/gi)]
+    .slice(0, 10)
+    .map((m) => js.slice(Math.max(0, m.index! - 40), m.index! + 80));
+
   const part = (first.anonymousPublicAccess.databasePartition || "https://api.apple-cloudkit.com").replace(/:443$/, "");
   const anonToken = first.anonymousPublicAccess.token;
-  const albumTitle = first.share?.fields?.["cloudkit.title"]?.value || "Family";
   const zone = first.zoneID;
-
-  // Try passing anonToken as ckAPIToken, ckSession, and Authorization
-  const attempts = [
-    { name: "ckAPIToken", url: `${part}/database/1/com.apple.photos.cloud/production/shared/records/query?ckAPIToken=${encodeURIComponent(anonToken)}`, h: hdr },
-    { name: "ckSession", url: `${part}/database/1/com.apple.photos.cloud/production/shared/records/query?ckSession=${encodeURIComponent(anonToken)}`, h: hdr },
-    { name: "bearer", url: `${part}/database/1/com.apple.photos.cloud/production/shared/records/query`, h: { ...hdr, Authorization: `Bearer ${anonToken}` } },
-    { name: "anonHdr", url: `${part}/database/1/com.apple.photos.cloud/production/shared/records/query`, h: { ...hdr, "X-Apple-CloudKit-AnonymousPublicAccessToken": anonToken } },
-  ];
-
   const diag: unknown[] = [];
-  for (const a of attempts) {
-    const r = await fetch(a.url, {
-      method: "POST",
-      headers: a.h,
-      body: JSON.stringify({ zoneID: zone, query: { recordType: "CPLAsset" }, resultsLimit: 200 }),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (r.ok && Array.isArray(j.records)) {
-      const photos = extractUrlsFromRecords(j.records, albumTitle);
-      if (photos.length) return { ok: true, photos };
+
+  for (const apiToken of apiTokens) {
+    for (const qParam of ["ckWebAuthToken", "ckAnonymousPublicAccessToken"]) {
+      const u = `${part}/database/1/com.apple.photos.cloud/production/shared/records/query?ckAPIToken=${apiToken}&${qParam}=${encodeURIComponent(anonToken)}`;
+      const r = await fetch(u, {
+        method: "POST",
+        headers: hdr,
+        body: JSON.stringify({ zoneID: zone, query: { recordType: "CPLAsset" }, resultsLimit: 200 }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) return { ok: true, apiToken, qParam, j };
+      diag.push({ apiToken: apiToken.slice(0, 8), qParam, status: r.status, j });
     }
-    diag.push({ name: a.name, status: r.status, j });
   }
 
-  return { ok: false, step: "auth-attempts", diag };
+  return { ok: false, step: "probe", apiTokens, anonSnips, diag };
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
-
   try {
     const url = new URL(req.url);
     const token = (url.searchParams.get("token") || DEFAULT_TOKEN).replace(/[^a-zA-Z0-9_-]/g, "");
     const modern = await fetchModernSharedAlbum(token);
-    if (modern.ok && modern.photos) {
-      return new Response(JSON.stringify({ count: modern.photos.length, photos: modern.photos }), {
-        headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "public, max-age=900" },
-      });
-    }
-    return new Response(JSON.stringify({ error: "Modern album query", modern }), {
-      status: 502,
+    return new Response(JSON.stringify(modern), {
+      status: modern.ok ? 200 : 502,
       headers: { ...CORS, "Content-Type": "application/json" },
     });
   } catch (err) {
