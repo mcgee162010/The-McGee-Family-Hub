@@ -112,10 +112,13 @@
       let hits = 0;
       const dots = weekDays.map((d) => {
         const dt = U.parse(d), n = (map[m.id] || {})[d] || 0, future = d > today, hit = !future && n >= g;
+        const live = d === today && !hit;   // today isn't over yet: show progress, not a miss
         if (hit) hits++;
-        const cls = future ? "" : hit ? "hit" : "miss";
-        const sym = future ? U.dayName(dt, "narrow") : hit ? "✓" : "✕";
-        return `<button type="button" class="wd ${cls} ${d === today ? "today" : ""}" data-act="logSteps" data-who="${m.id}" data-date="${d}" ${future ? "disabled" : ""} title="${U.fmtDate(dt)}${future ? "" : ` · ${n ? U.nf(n) + " steps" : "No steps"}`}" aria-label="${U.esc(m.name)} ${U.fmtDate(dt)}: ${future ? "upcoming" : hit ? "goal met" : "goal missed"}">${sym}</button>`;
+        const pct = Math.min(100, Math.round((n / g) * 100));
+        const cls = future ? "" : hit ? "hit" : live ? "live" : "miss";
+        const sym = future ? U.dayName(dt, "narrow") : hit ? "✓" : live ? `<span class="wd-ring" style="--p:${pct}"></span>` : "✕";
+        const state = future ? "upcoming" : hit ? "goal met" : live ? `in progress, ${pct}% of goal` : "goal missed";
+        return `<button type="button" class="wd ${cls} ${d === today ? "today" : ""}" data-act="logSteps" data-who="${m.id}" data-date="${d}" ${future ? "disabled" : ""} title="${U.fmtDate(dt)}${future ? "" : ` · ${n ? U.nf(n) + " steps" : "No steps"}`}" aria-label="${U.esc(m.name)} ${U.fmtDate(dt)}: ${state}">${sym}</button>`;
       }).join("");
       const elapsed = weekDays.filter((d) => d <= today).length;
       return `<div class="wk-row" style="--c:${U.esc(m.color)}">
@@ -124,7 +127,7 @@
         <div class="wk-goal ${hits >= elapsed && elapsed ? "met" : ""}" style="cursor:default"><span class="num">${hits}/${weekDays.length}</span><span class="tiny">this week</span></div></div>`;
     }).join("");
     return `<section class="card" style="margin-bottom:var(--gap)">
-      <div class="card-head"><div class="h2"><span class="ico">${I.cal}</span>${st.offset === 0 ? "This week" : "Week"} <span class="small muted" style="font-weight:500;margin-left:6px">${label("week", r)}</span></div><span class="small muted">Green ✓ = goal hit · red ✕ = missed · tap any day to log</span></div>
+      <div class="card-head"><div class="h2"><span class="ico">${I.cal}</span>${st.offset === 0 ? "This week" : "Week"} <span class="small muted" style="font-weight:500;margin-left:6px">${label("week", r)}</span></div><span class="small muted">Green ✓ = goal hit · red ✕ = missed · ring = today in progress · tap any day to log</span></div>
       <div class="wk-head"><span></span><div class="wk-dots">${colHead}</div><span></span></div>
       <div class="wk-people">${rows}</div>
     </section>`;
@@ -143,8 +146,9 @@
       const hits = future ? 0 : ppl.filter((m) => ((map[m.id] || {})[d] || 0) >= L.stepGoal(m.id)).length;
       const allHit = !future && ppl.length > 0 && hits === ppl.length;
       const badges = future ? "" : ppl.map((m) => {
-        const hit = ((map[m.id] || {})[d] || 0) >= L.stepGoal(m.id);
-        return `<i class="fcal-dot ${hit ? "hit" : "miss"}" style="--c:${U.esc(m.color)}" title="${U.esc(m.name)}: ${hit ? "goal hit" : "missed"}">${hit ? "✓" : "✕"}</i>`;
+        const n = (map[m.id] || {})[d] || 0, g = L.stepGoal(m.id), hit = n >= g, live = d === today && !hit;
+        const tip = hit ? "goal hit" : live ? `in progress, ${U.nf(n)} of ${U.nf(g)}` : "missed";
+        return `<i class="fcal-dot ${hit ? "hit" : live ? "live" : "miss"}" style="--c:${U.esc(m.color)};--p:${Math.min(100, Math.round((n / g) * 100))}" title="${U.esc(m.name)}: ${tip}">${hit ? "✓" : live ? "" : "✕"}</i>`;
       }).join("");
       return `<button type="button" class="fcal-c ${d === today ? "today" : ""} ${future ? "fut" : ""} ${allHit ? "all" : ""}" data-act="fitDay" data-date="${d}" ${future ? "disabled" : ""}>
         <span class="fcal-n num">${dt.getDate()}</span>
@@ -232,8 +236,8 @@
       title: U.fmtDate(U.parse(d), { weekday: "long", month: "short", day: "numeric" }),
       eyebrow: "Steps · tap someone to log or edit",
       body: `<div class="list">${ppl.map((m) => {
-        const n = (map[m.id] || {})[d] || 0, g = L.stepGoal(m.id), hit = n >= g;
-        return `<button type="button" class="item tap" data-pick="${m.id}" style="width:100%;text-align:left">${ui.avatar(m, 38)}<div class="grow"><b>${U.esc(m.name)}</b><div class="small muted">${n ? `${U.nf(n)} steps` : "No steps logged"} · goal ${U.nf(g)}</div></div><span class="chip ${hit ? "good" : ""}" style="${hit ? "background:var(--good);color:#fff" : ""}">${hit ? "✓ Hit" : "✕ Missed"}</span></button>`;
+        const n = (map[m.id] || {})[d] || 0, g = L.stepGoal(m.id), hit = n >= g, live = d === U.iso(U.today()) && !hit;
+        return `<button type="button" class="item tap" data-pick="${m.id}" style="width:100%;text-align:left">${ui.avatar(m, 38)}<div class="grow"><b>${U.esc(m.name)}</b><div class="small muted">${n ? `${U.nf(n)} steps` : "No steps logged"} · goal ${U.nf(g)}</div></div><span class="chip ${hit ? "good" : ""}" style="${hit ? "background:var(--good);color:#fff" : ""}">${hit ? "✓ Hit" : live ? `${U.nf(Math.max(0, g - n))} to go` : "✕ Missed"}</span></button>`;
       }).join("")}</div>`,
       onMount: (sEl, api) => sEl.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { api.close(); H.stepsSheet ? H.stepsSheet(b.dataset.pick, d) : document.querySelector(`[data-act="logSteps"][data-who="${b.dataset.pick}"]`)?.click(); }))
     });

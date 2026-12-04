@@ -724,6 +724,9 @@ button, .kcard, .shop-item, .mcard, .rail a, .person, .quick button, .seg button
 .wd.on { background: var(--c); color: #fff; font-size: 18px; } .wd.today { outline: 2px solid var(--wheat); outline-offset: 1px; }
 .wd.hit { background: var(--good); color: #fff; font-size: 18px; font-weight: 800; }
 .wd.miss { background: var(--bad); color: #fff; font-size: 16px; font-weight: 800; }
+.wd.live { background: var(--card-solid); box-shadow: inset 0 0 0 1.5px var(--hair-2); }
+.wd-ring { width: 24px; height: 24px; border-radius: 50%; display: block; background: conic-gradient(var(--good) calc(var(--p) * 1%), color-mix(in srgb, var(--ink) 12%, transparent) 0); -webkit-mask: radial-gradient(circle, transparent 7px, #000 7.5px); mask: radial-gradient(circle, transparent 7px, #000 7.5px); }
+.fcal-dot.live { background: conic-gradient(var(--c) calc(var(--p) * 1%), color-mix(in srgb, var(--c) 18%, transparent) 0); -webkit-mask: radial-gradient(circle, transparent 5.5px, #000 6px); mask: radial-gradient(circle, transparent 5.5px, #000 6px); }
 .fcal-hd { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; text-align: center; font: 700 11px var(--round); color: var(--ink-3); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px; }
 .fcal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
 .fcal-c { min-height: 66px; padding: 8px 10px; border: 1px solid var(--hair); border-radius: 14px; background: var(--card-solid); display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; cursor: pointer; font: inherit; color: var(--ink); transition: transform .12s var(--ease), background .15s, border-color .15s; }
