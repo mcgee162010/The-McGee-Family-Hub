@@ -6,17 +6,35 @@
   const H = window.H, U = H.U, Store = H.Store, L = H.L, ui = H.ui, I = H.icon;
 
   /* ---------- Hero slideshow (family photos) ---------- */
-  const Slides = (H.Slides = { list: [], i: 0, timer: null, playing: true });
+  const Slides = (H.Slides = { list: [], i: 0, timer: null, playing: true, cloudAt: 0, cloud: null });
+  const shuffle = (arr) => { for (let k = arr.length - 1; k > 0; k--) { const j = (Math.random() * (k + 1)) | 0; [arr[k], arr[j]] = [arr[j], arr[k]]; } return arr; };
   Slides.load = () => {
     const custom = Store.all("photo").map((p) => ({ src: p.src, album: p.album || "Family" }));
-    const site = (window.SLIDES || []).map((s) => ({ src: /^https?:/.test(s.src) ? s.src : "../" + s.src, album: s.album }));
-    const all = custom.concat(site);
-    for (let k = all.length - 1; k > 0; k--) { const j = (Math.random() * (k + 1)) | 0; [all[k], all[j]] = [all[j], all[k]]; }
-    Slides.list = all;
+    const site = (Slides.cloud && Slides.cloud.length ? Slides.cloud : (window.SLIDES || [])).map((s) => ({ src: /^https?:/.test(s.src) ? s.src : "../" + s.src, album: s.album }));
+    Slides.list = shuffle(custom.concat(site));
+  };
+  Slides.fetchCloud = async () => {
+    if (Slides.cloud && Date.now() - Slides.cloudAt < 15 * 60 * 1000) return;
+    Slides.cloudAt = Date.now();
+    try {
+      const sb = Store.local("supabase");
+      const base = (sb && sb.url) || "https://piluuhobjignbukryrlq.supabase.co";
+      const key = (sb && sb.key) || "sb_publishable_uK1BTXS0TPlYEmg53bsWtA_DIGUWx0v";
+      const r = await fetch(`${base}/functions/v1/icloud-album`, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+      if (!r.ok) return;
+      const d = await r.json();
+      if (d && Array.isArray(d.photos) && d.photos.length) {
+        Slides.cloud = d.photos;
+        Slides.load();
+        const box = document.querySelector(".slides");
+        if (box) Slides.mount(box.closest("main") || document);
+      }
+    } catch {}
   };
   Slides.mount = (root) => {
     const box = root.querySelector(".slides"); if (!box) return;
     if (!Slides.list.length) Slides.load();
+    Slides.fetchCloud();
     clearTimeout(Slides.timer);
     if (!Slides.list.length) { box.innerHTML = H.heroArt(); return; }
     box.innerHTML = `<div class="sl"><img class="bg" alt=""><img class="fg" alt=""></div><div class="sl"><img class="bg" alt=""><img class="fg" alt=""></div>`;
