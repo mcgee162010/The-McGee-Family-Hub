@@ -164,7 +164,7 @@
         const slDays = days.filter((d) => L.needsSchoolLunch(U.iso(d)));
         if (!slDays.length) return "";
         return `<section class="card" style="margin-bottom:14px"><div class="card-head"><div class="h2"><span class="ico">🎒</span>Levi’s school lunches</div><span class="small muted">Tap a day for Levi to pick</span></div>
-          <div class="tb-days" style="grid-template-columns:repeat(${slDays.length},1fr)">${slDays.map((d) => {
+          <div class="tb-days">${slDays.map((d) => {
             const iso = U.iso(d), p = (plans[iso] || []).find((x) => x.slot === "school"), r = p && Store.get(p.recipe);
             return `<div class="tb-day ${U.sameDay(d, today) ? "today" : ""}"><div class="tb-dn"><span class="eyebrow">${U.dayName(d)}</span><b>${d.getDate()}</b></div>
               ${r ? `<button class="tb-meal" data-act="openPlan" data-id="${p.id}"><span>${r.emoji || "🎒"}</span><span class="tb-mt">${U.esc(r.name)}</span></button>` : `<button class="tb-meal empty" data-act="planSlot" data-date="${iso}" data-slot="school">${I.plus} Pick lunch</button>`}</div>`;

@@ -707,8 +707,8 @@ button, .kcard, .shop-item, .mcard, .rail a, .person, .quick button, .seg button
 .gh-multi { display: flex; flex-direction: column; gap: 8px; width: 100%; }
 .gh-row { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 8px; }
 .gh-who { display: flex; align-items: center; gap: 6px; font: 600 13px var(--sans); min-width: 0; } .gh-who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (max-width: 1100px) { .fit-kpis { grid-template-columns: repeat(2, 1fr); } .fit-main { grid-template-columns: 1fr; } }
-@media (max-width: 640px) { .goals { grid-template-columns: 1fr; } .schart { height: 180px; } .fit-nav b { min-width: 0; } }
+@media (max-width: 1100px) { .fit-kpis, .fit-kpis.k5 { grid-template-columns: repeat(2, 1fr); } .fit-main { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .goals { grid-template-columns: 1fr; } .schart { height: 180px; } .fit-nav b { min-width: 0; } .gh-row { grid-template-columns: 1fr; gap: 4px; } }
 
 /* ---------- Workouts ---------- */
 .fit-tabs { margin-bottom: var(--gap); }
@@ -998,4 +998,4 @@ a.btn { text-decoration: none; }
 .ts .grow { min-width: 0; flex: 1; }
 .ts-top { gap: 10px; }
 .today-steps .card-head { flex-wrap: wrap; gap: 4px 12px; }
-@media (max-width: 640px) { .fit-kpis { grid-template-columns: 1fr 1fr; } .kpi .eyebrow { padding-right: 34px; } .kpi-v { font-size: 26px; } }
+@media (max-width: 640px) { .fit-kpis, .fit-kpis.k5 { grid-template-columns: 1fr 1fr; } .fit-kpis.k5 > :last-child { grid-column: 1 / -1; } .kpi .eyebrow { padding-right: 34px; } .kpi-v { font-size: 26px; } .g-cd { width: 100%; } .hc-row { flex-wrap: wrap; } .hc-acts { margin-left: 38px; } .crow { flex-wrap: wrap; } .crow .cwho { width: 100%; padding-left: 60px; } }
