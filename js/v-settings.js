@@ -41,7 +41,7 @@
             </div>
             ${(p.swaps || []).map((sw) => `<div class="item"><span style="font-size:22px">${sw.emoji || "✨"}</span><div class="grow"><div class="title">${U.esc(sw.name)}</div><div class="small muted">${L.sideLabel(sw.side)} · ${sw.s.replace("T", " ")} → ${sw.e.replace("T", " ")}</div></div><button class="btn sm icon ghost" data-act="rmSwap" data-id="${sw.id}" aria-label="Remove">${I.trash}</button></div>`).join("")}
             <div class="item"><span style="font-size:22px">🔒</span><div class="grow"><div class="title">Always on</div><div class="small muted">Levi’s weeks always show on Home, the calendar and Kiosk. They can’t be turned off or deleted by accident.</div></div></div>`
-            : `<div class="empty">Levi’s calendar isn’t loaded on this device. Connect sync to bring it in from the family database.</div>`}
+            : `<div class="empty">Levi’s calendar isn’t in the family database yet, so this device has nothing to download. On Ben’s Mac, run <b>Share Levi’s Calendar</b> (in Hub Tools), or open the private family link on this device. Then tap <b>Sync now</b>.</div>`}
         </section>
 
         <section class="card"><div class="card-head"><div class="h2">${I.sync.replace("<svg", '<svg width="22" height="22"')} Sync &amp; sign-in</div></div>
