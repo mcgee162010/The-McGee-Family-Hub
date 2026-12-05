@@ -124,6 +124,11 @@ grant select on public.hub_families, public.hub_members to authenticated;
 grant select, insert, update on public.hub_records to authenticated;
 revoke all on public.hub_families, public.hub_members, public.hub_invites, public.hub_records from anon;
 
+-- Mac admin tools (Share Levi's Calendar) use the secret key, which runs as service_role
+grant usage on schema public to service_role;
+grant select on public.hub_families to service_role;
+grant select, insert, update on public.hub_records to service_role;
+
 -- Realtime: stream record changes to open devices
 do $$ begin
   alter publication supabase_realtime add table public.hub_records;
