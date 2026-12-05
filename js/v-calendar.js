@@ -24,7 +24,13 @@
           <button class="btn icon sm" data-act="calNav" data-d="1" aria-label="Next">${I.right}</button>
           <button class="btn sm" data-act="calToday">Today</button></div>
       </div>
-      ${!L.plan() ? `<div class="gbanner warn"><span class="gb-i">🏡</span><div class="grow"><div class="gb-h">Levi’s co-parenting schedule isn’t on this device yet</div><div class="small muted">Open the family link once on any signed-in device. It saves to the family database and shows up on every device within seconds.</div></div></div>` : ""}
+      ${!L.plan() ? (() => {
+        const S = H.Sync || {}, live = S.status === "live", signedIn = !!S.user;
+        const sub = !signedIn ? "Sign in under Settings → Sync &amp; sign-in and it downloads automatically."
+          : live ? "This device is synced, but the family database doesn’t have it yet. On Ben’s Mac, run <b>Share Levi’s Calendar</b>, then tap Check again."
+          : "Connecting to the family database…";
+        return `<div class="gbanner warn"><span class="gb-i">🏡</span><div class="grow"><div class="gb-h">Levi’s co-parenting schedule isn’t on this device yet</div><div class="small muted">${sub}</div></div>${signedIn ? `<div class="gb-b"><button class="btn sm" data-act="calRecheck">${I.sync} Check again</button></div>` : `<div class="gb-b"><a class="btn sm" href="#settings">Sign in</a></div>`}</div>`;
+      })() : ""}
       ${st.mode !== "levi" ? `<div class="filters">${[H.member("family"), ...H.members()].map((m) => `<button class="${st.hidden.has(m.id) ? "off" : ""}" data-act="calFilter" data-id="${m.id}" aria-pressed="${!st.hidden.has(m.id)}">${ui.avatar(m, 28)}${U.esc(m.id === "family" ? "Everyone" : m.name)}</button>`).join("")}
         ${H.Ext && (H.Ext.events.length || H.Ext.status === "error") ? `<button class="${Store.local("hideBB") ? "off" : ""}" data-act="calBB" aria-pressed="${!Store.local("hideBB")}" title="${H.Ext.warn() ? "B&amp;B calendar: " + U.esc(H.Ext.error) : "Shared B&amp;B Google Calendar"}"><span class="av" style="--c:#2E7D7A;--s:28px">📅</span>B&amp;B${H.Ext.warn() ? " ⚠️" : ""}</button>` : ""}
         ${L.plan() ? `<button data-act="calLevi" aria-label="Levi’s weeks are always shown"><span class="av" style="--c:var(--levi);--s:28px">🏡</span>Levi’s weeks 🔒</button>` : ""}</div>` : ""}
@@ -45,6 +51,12 @@
   H.act("calFilter", (el) => { const id = el.dataset.id; st.hidden.has(id) ? st.hidden.delete(id) : st.hidden.add(id); Store.local("calHidden", [...st.hidden]); H.render(); });
   H.act("calLevi", () => { ui.toast("Levi’s weeks always stay on the calendar"); });
   H.act("calBB", () => { Store.local("hideBB", !Store.local("hideBB")); H.render(); });
+  H.act("calRecheck", async (el) => {
+    el.disabled = true;
+    try { await H.Sync.start(); } catch (e) {}
+    H.render();
+    H.ui.toast(L.plan() ? "Levi’s calendar is here 🏡" : "Not in the family database yet. Run Share Levi’s Calendar on Ben’s Mac.");
+  });
   H.act("gotoMonth", (el) => { st.cursor = new Date(+el.dataset.y, +el.dataset.m, 1); st.mode = "month"; H.go("calendar/month"); });
 
   const weekTitle = (c) => { const s = U.startOfWeek(c, 0), e = U.addDays(s, 6); return s.getMonth() === e.getMonth() ? `${U.monthName(s)} ${s.getDate()}–${e.getDate()}` : `${U.monthName(s, "short")} ${s.getDate()} – ${U.monthName(e, "short")} ${e.getDate()}`; };
