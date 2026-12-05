@@ -207,11 +207,12 @@
         await Sync.pull(true);
         Store.meta.syncedOnce = Date.now(); Store.save(); Store.emit();
       }
-      await Sync.pull(true);
+      const seen = await Sync.pull(true);
+      const filled = fillGaps(seen);
       await Sync.push();
       Sync.subscribe();
       Store.meta.syncedOnce = Store.meta.syncedOnce || Date.now(); Store.save();
-      Sync.setStatus("live");
+      Sync.setStatus("live", filled ? `shared ${filled} items with the family` : "");
     } catch (e) { console.error(e); Sync.setStatus("error", e.message); }
   };
   Sync.stop = () => { if (Sync.channel) { Sync.client.removeChannel(Sync.channel); Sync.channel = null; } };
@@ -224,14 +225,27 @@
   Sync.pull = async (full) => {
     const since = full ? 0 : Store.meta.pulledAt || 0;
     let from = 0, changed = 0;
+    const seen = new Set();
     for (;;) {
       const { data, error } = await Sync.client.from("hub_records").select("id,kind,data,deleted,updated_at").eq("family_id", Sync.family).gt("updated_at", since).order("updated_at").range(from, from + 999);
       if (error) throw error;
-      data.forEach((row) => { const rec = Object.assign({}, row.data, { id: row.id, kind: row.kind, deleted: row.deleted, updatedAt: row.updated_at }); if (Store.merge(rec, { silent: true })) changed++; Store.meta.pulledAt = Math.max(Store.meta.pulledAt || 0, row.updated_at); });
+      data.forEach((row) => { seen.add(row.id); const rec = Object.assign({}, row.data, { id: row.id, kind: row.kind, deleted: row.deleted, updatedAt: row.updated_at }); if (Store.merge(rec, { silent: true })) changed++; Store.meta.pulledAt = Math.max(Store.meta.pulledAt || 0, row.updated_at); });
       if (data.length < 1000) break; from += 1000;
     }
     if (changed) Store.emit();
     Store.save();
+    return seen;
+  };
+  /* Upload anything the family database is missing. Records that existed on a device before it joined
+     (e.g. Levi's calendar from the family link) were never marked as changed, so they never uploaded.
+     Only a device that has Levi's calendar holds the family's real data, so only it fills the gaps;
+     a fresh phone never pushes its generic starter records over the family's. Samples are never uploaded. */
+  const fillGaps = (seen) => {
+    if (!Store.get("levi-plan")) return 0;
+    let n = 0;
+    for (const id in Store.recs) { const r = Store.recs[id]; if (!seen.has(id) && !r.demo && !Store.dirty.has(id)) { Store.dirty.add(id); n++; } }
+    if (n) Store.save();
+    return n;
   };
   Sync.push = async (all) => {
     if (!Sync.client || !Sync.family) return;
