@@ -392,6 +392,21 @@
   ];
   L.aisle = (k) => L.AISLES.find((a) => a[0] === k) || L.AISLES[L.AISLES.length - 1];
   L.planFor = (dateStr) => Store.all("plan", (p) => p.date === dateStr);
+  /* Keep "leftovers for lunch" tied to the dinner they came from. Call after a dinner is changed, moved or
+     removed: the next-day leftover lunch follows the dinner's recipe and date, and goes away with it.
+     Only leftover lunches are touched; a lunch someone picked on purpose is never replaced. */
+  L.syncLeftovers = (oldDinner, newDinner) => {
+    const nextDay = (iso) => U.iso(U.addDays(U.parse(iso), 1));
+    const findLeft = (d) => d && d.recipe && L.planFor(nextDay(d.date)).find((x) => x.slot === "lunch" && x.leftover && x.recipe === d.recipe);
+    const left = findLeft(oldDinner);
+    if (!left) return null;
+    if (!newDinner || !newDinner.recipe || newDinner.slot !== "dinner") { Store.del(left.id); return "removed"; }
+    const nd = nextDay(newDinner.date), blocker = L.planFor(nd).find((x) => x.slot === "lunch" && x.id !== left.id);
+    if (blocker && !blocker.leftover) { Store.del(left.id); return "removed"; }     // next day already has a chosen lunch
+    if (blocker) Store.del(blocker.id);
+    Store.patch(left.id, { date: nd, recipe: newDinner.recipe });
+    return "updated";
+  };
   L.planWeek = (monday) => { const out = {}; for (let i = 0; i < 7; i++) { const k = U.iso(U.addDays(monday, i)); out[k] = L.planFor(k); } return out; };
   const SING = { cups: "cup", heads: "head", pints: "pint", jars: "jar", crowns: "crown", bunches: "bunch", bags: "bag", scoops: "scoop", cans: "can", loaves: "loaf", packets: "packet", packs: "pack", boxes: "box", tubs: "tub", slices: "slice" };
   const PLUR = Object.fromEntries(Object.entries(SING).map(([p, s]) => [s, p]));

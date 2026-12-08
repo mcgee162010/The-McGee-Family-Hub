@@ -150,12 +150,12 @@
             ${tmr ? `<div class="tn-next">Tomorrow: <b>${U.esc(tmr.name)}</b>${meat.length ? ` · 🧊 If the ${U.esc(meat[0])} is frozen, move it to the fridge tonight.` : ""}</div>` : ""}</div>
           <span class="btn primary">Recipe</span></section>${new Date().getHours() >= 17 && H.rateBlock ? `<section class="card tonight-rate"><div class="h3" style="margin-bottom:6px">How was it? ⭐</div>${H.rateBlock(tIso)}</section>` : ""}` : ""}
       ${nextStep}
-      <div class="sec-h"><h2 class="h2">Dinners</h2><span class="small muted">Tap a dinner for the recipe</span></div>
+      <div class="sec-h"><h2 class="h2">Dinners</h2><span class="small muted">Tap for the recipe · hold and drag to move a dinner</span></div>
       <section class="dinners">${days.map((d) => {
         const iso = U.iso(d), p = dn(iso), r = p && Store.get(p.recipe), isT = iso === tIso, shop = iso === L.trip(d).start;
-        return `<article class="dcard ${isT ? "today" : ""} ${r ? "" : "empty"}">
+        return `<article class="dcard ${isT ? "today" : ""} ${r ? "" : "empty"}" data-drop="${iso}|dinner">
           <div class="dc-day"><span class="dc-dw">${isT ? "Today" : U.dayName(d, "long")}</span><span class="dc-dt">${U.fmtDate(d, { month: "short", day: "numeric" })}</span>${shop ? `<span class="dc-shop" title="Grocery day">🛒</span>` : ""}</div>
-          ${r ? `<button class="dc-main" data-act="openPlan" data-id="${p.id}"><span class="dc-e">${r.emoji || "🍽️"}</span><span class="dc-txt"><span class="dc-t">${p.leftover ? "Leftovers: " : ""}${U.esc(r.name)}</span><span class="dc-s">${(() => { const rr = H.recipeRating ? H.recipeRating(r.id) : { avg: 0 }; return rr.avg ? `<b class="dc-star">★ ${rr.avg.toFixed(1)}</b> · ` : ""; })()}${time(r) ? `${time(r)} min` : "No cooking"}${p.cook && p.cook !== "family" ? ` · ${U.esc((H.member(p.cook) || {}).name || "")}` : ""}</span></span></button>
+          ${r ? `<button class="dc-main" data-act="openPlan" data-id="${p.id}" ${p.leftover ? "" : `draggable="true" data-drag="${p.id}"`}><span class="dc-e">${r.emoji || "🍽️"}</span><span class="dc-txt"><span class="dc-t">${p.leftover ? "Leftovers: " : ""}${U.esc(r.name)}</span><span class="dc-s">${(() => { const rr = H.recipeRating ? H.recipeRating(r.id) : { avg: 0 }; return rr.avg ? `<b class="dc-star">★ ${rr.avg.toFixed(1)}</b> · ` : ""; })()}${time(r) ? `${time(r)} min` : "No cooking"}${p.cook && p.cook !== "family" ? ` · ${U.esc((H.member(p.cook) || {}).name || "")}` : ""}</span></span></button>
               <div class="dc-foot">${ord(p, d)}<button class="btn sm ghost" data-act="swapPlan" data-id="${p.id}">${L.tripRec(L.trip(d).start) ? "🔒 Change" : "Swap"}</button></div>`
             : `<button class="dc-add" data-act="planSlot" data-date="${iso}" data-slot="dinner">${I.plus}<span>Pick dinner</span></button>`}
         </article>`; }).join("")}</section>
@@ -204,8 +204,8 @@
     e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "x");
     (p || r).classList.add("dragging");
   });
-  document.addEventListener("dragend", (e) => { ui.$$(".dragging").forEach((x) => x.classList.remove("dragging")); ui.$$(".slot.drop").forEach((x) => x.classList.remove("drop")); });
-  document.addEventListener("dragover", (e) => { const s = e.target.closest("[data-drop]"); if (!s || !drag) return; e.preventDefault(); ui.$$(".slot.drop").forEach((x) => x !== s && x.classList.remove("drop")); s.classList.add("drop"); });
+  document.addEventListener("dragend", (e) => { ui.$$(".dragging").forEach((x) => x.classList.remove("dragging")); ui.$$(".drop").forEach((x) => x.classList.remove("drop")); });
+  document.addEventListener("dragover", (e) => { const s = e.target.closest("[data-drop]"); if (!s || !drag) return; e.preventDefault(); ui.$$(".drop").forEach((x) => x !== s && x.classList.remove("drop")); s.classList.add("drop"); });
   document.addEventListener("drop", (e) => { const s = e.target.closest("[data-drop]"); if (!s || !drag) return; e.preventDefault(); dropOn(s.dataset.drop); drag = null; });
   // Touch drag: long-press a meal card, then drag
   let touch = null;
@@ -218,29 +218,49 @@
     if (!touch.active) { clearTimeout(touch.t); touch = null; return; }
     e.preventDefault();
     const t = e.touches[0], el = document.elementFromPoint(t.clientX, t.clientY), s = el && el.closest("[data-drop]");
-    ui.$$(".slot.drop").forEach((x) => x !== s && x.classList.remove("drop")); if (s) s.classList.add("drop"); touch.over = s;
+    ui.$$(".drop").forEach((x) => x !== s && x.classList.remove("drop")); if (s) s.classList.add("drop"); touch.over = s;
   }, { passive: false });
   /* If iOS cancels the gesture (scroll, notification), reset so nothing stays stuck mid-drag. */
-  document.addEventListener("touchcancel", () => { if (!touch) return; clearTimeout(touch.t); touch.card.classList.remove("dragging"); ui.$$(".slot.drop").forEach((x) => x.classList.remove("drop")); touch = null; });
+  document.addEventListener("touchcancel", () => { if (!touch) return; clearTimeout(touch.t); touch.card.classList.remove("dragging"); ui.$$(".drop").forEach((x) => x.classList.remove("drop")); touch = null; });
   /* Long-press opens the iOS context menu on images; suppress it on meal cards so drag works. */
   document.addEventListener("contextmenu", (e) => { if (e.target.closest("[data-drag]")) e.preventDefault(); });
   document.addEventListener("touchend", (e) => {
     if (!touch) return; clearTimeout(touch.t);
-    if (touch.active) { e.preventDefault(); touch.card.classList.remove("dragging"); if (touch.over) { drag = { plan: touch.id }; dropOn(touch.over.dataset.drop); drag = null; } ui.$$(".slot.drop").forEach((x) => x.classList.remove("drop")); }
+    if (touch.active) { e.preventDefault(); touch.card.classList.remove("dragging"); if (touch.over) { drag = { plan: touch.id }; dropOn(touch.over.dataset.drop); drag = null; } ui.$$(".drop").forEach((x) => x.classList.remove("drop")); }
     touch = null;
   });
   const dropOn = async (key) => {
     const [date, slot] = key.split("|");
     const target = L.planFor(date).find((x) => x.slot === slot);
     const dp = drag.plan, dr = drag.recipe;
-    if (!(await H.orderedGuard([date, dp && (Store.get(dp) || {}).date]))) return;
     if (dp) {
       const src = Store.get(dp); if (!src || (src.date === date && src.slot === slot)) return;
-      if (target) Store.patch(target.id, { date: src.date, slot: src.slot });
+      if (src.leftover) { ui.toast("Leftovers follow their dinner. Move the dinner instead."); return; }
+      /* Rearranging inside one shopping week only reshuffles groceries already bought, so no warning. */
+      const sameTrip = L.trip(U.parse(src.date)).start === L.trip(U.parse(date)).start;
+      if (!sameTrip && !(await H.orderedGuard([date, src.date]))) return;
+      const a = { ...src }, b = target && { ...target };
+      /* Find each dinner's leftover lunch before anything moves, so they can't be confused mid-swap */
+      const leftOf = (d) => d && d.slot === "dinner" && L.planFor(U.iso(U.addDays(U.parse(d.date), 1))).find((x) => x.slot === "lunch" && x.leftover && x.recipe === d.recipe);
+      const la = leftOf(a), lb = leftOf(b);
+      if (target) Store.patch(target.id, { date: a.date, slot: a.slot });
       Store.patch(src.id, { date, slot });
-      ui.toast(target ? "Swapped meals" : `Moved to ${U.dayName(U.parse(date), "long")}`);
+      const follow = (left, dinner) => {
+        if (!left) return;
+        if (!dinner || dinner.slot !== "dinner") { Store.del(left.id); return; }
+        const nd = U.iso(U.addDays(U.parse(dinner.date), 1));
+        const clash = L.planFor(nd).find((x) => x.slot === "lunch" && x.id !== left.id && x.id !== (la && la.id) && x.id !== (lb && lb.id));
+        if (clash && !clash.leftover) { Store.del(left.id); return; }   // never replace a lunch someone chose
+        if (clash) Store.del(clash.id);
+        Store.patch(left.id, { date: nd });
+      };
+      follow(la, Store.get(src.id)); if (target) follow(lb, Store.get(target.id));
+      ui.toast((target ? "Swapped meals" : `Moved to ${U.dayName(U.parse(date), "long")}`) + (la || lb ? " · leftovers moved too" : ""));
     } else if (dr) {
+      if (!(await H.orderedGuard(date))) return;
+      const before = target && { ...target };
       if (target) Store.patch(target.id, { recipe: dr, demo: false }); else Store.put("plan", { date, slot, recipe: dr, cook: "family" });
+      if (before && before.slot === "dinner" && !before.leftover) L.syncLeftovers(before, Store.get(before.id));
       ui.toast("Added to the plan");
     }
   };
@@ -278,8 +298,10 @@
           list.querySelectorAll("[data-r]").forEach((b) => (b.onclick = () => {
             const cook = el.querySelector("input[name=cook]").value || "family";
             const existing = planId ? Store.get(planId) : L.planFor(date).find((x) => x.slot === slot);
+            const before = existing && { ...existing };
             if (existing) Store.patch(existing.id, { recipe: b.dataset.r, cook, demo: false, leftover: false, auto: true }); else Store.put("plan", { date, slot, recipe: b.dataset.r, cook, auto: true });
-            s.close(); ui.toast("Meal planned");
+            const lo = before && before.slot === "dinner" && !before.leftover ? L.syncLeftovers(before, Store.get(before.id)) : null;
+            s.close(); ui.toast(lo === "updated" ? "Meal planned · tomorrow’s leftover lunch updated" : "Meal planned");
           }));
         };
         q.addEventListener("input", draw); draw();
@@ -307,7 +329,11 @@
       onMount: (el2) => el2.querySelectorAll("[data-a]").forEach((b) => (b.onclick = async () => {
         const a = b.dataset.a; s.close();
         if ((a === "remove" || a === "swap") && !(await H.orderedGuard(p.date))) return;
-        if (a === "remove") ui.softDelete(p.id, "Meal removed");
+        if (a === "remove") {
+          const before = { ...p };
+          ui.softDelete(p.id, "Meal removed");
+          if (before.slot === "dinner" && !before.leftover) L.syncLeftovers(before, null);
+        }
         if (a === "fav") { Store.patch(r.id, { fav: !r.fav }); ui.toast(r.fav ? "Removed from favorites" : "Saved to favorites ❤️"); }
         if (a === "swap") H.mealPick({ date: p.date, slot: p.slot, planId: p.id });
         if (a === "edit") H.recipeForm(r);
@@ -442,7 +468,9 @@
         if (!date) { ui.toast("Pick a day"); return; }
         if (!(await H.orderedGuard(date))) return;
         const ex = L.planFor(date).find((x) => x.slot === slot);
+        const before = ex && { ...ex };
         if (ex) Store.patch(ex.id, { recipe: r.id, leftover: false, auto: true }); else Store.put("plan", { date, slot, recipe: r.id, cook: "family", auto: true });
+        if (before && before.slot === "dinner" && !before.leftover) L.syncLeftovers(before, Store.get(before.id));
         sh.close(); ui.toast(`Added to ${U.dayName(U.parse(date), "long")}`);
       } });
   };
