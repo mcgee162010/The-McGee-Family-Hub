@@ -653,9 +653,8 @@
           <div class="small muted" style="margin:12px 4px">Need something extra? Add it to next week’s list.</div>`
       : `<div class="sec-h"><h2 class="h2">Shopping list</h2><span class="small muted">${left.length ? `${U.plural(left.length, "item")} left · tap to check off` : "All checked off"}</span></div>
       <form class="add-bar" id="gadd" autocomplete="off"><input class="input big" name="name" placeholder="Add something… (diapers, 2 lb grapes)" aria-label="Add grocery item"><button class="btn primary big">${I.plus} Add</button></form>
-      ${left.length ? byCat(left).map(([k, l, e, list]) => `<div class="gcat"><div class="gcat-h"><span class="e">${e}</span><div class="h3">${l}</div><span class="chip">${list.length}</span></div>${list.map((g) => gRow(g)).join("")}</div>`).join("") : `<div class="card empty"><div class="art">🧺</div>${items.length ? "Everything’s checked off." : "No groceries yet. Pick some dinners and the list fills in."}</div>`}
-      ${got.length ? `<details class="gcat"><summary class="gcat-h" style="cursor:pointer;list-style:none"><span class="e">✅</span><div class="h3">Checked off</div><span class="chip">${got.length}</span></summary><div style="margin-top:8px">${got.map((g) => gRow(g)).join("")}</div></details>` : ""}
-      <p class="small muted" style="margin:18px 4px">Shopping in the store instead? <button class="link" data-act="shopMode" ${left.length ? "" : "disabled"}>Open the big-button store list</button></p>`}`;
+      ${items.length ? byCat(items).map(([k, l, e, list]) => { const n = list.filter((g) => !g.got).length; return `<div class="gcat"><div class="gcat-h"><span class="e">${e}</span><div class="h3">${l}</div><span class="chip">${n ? n : "✓"}</span></div>${list.map((g) => gRow(g)).join("")}</div>`; }).join("") : `<div class="card empty"><div class="art">🧺</div>${items.length ? "Everything’s checked off." : "No groceries yet. Pick some dinners and the list fills in."}</div>`}
+            <p class="small muted" style="margin:18px 4px">Shopping in the store instead? <button class="link" data-act="shopMode" ${left.length ? "" : "disabled"}>Open the big-button store list</button></p>`}`;
   });
   H.act("gSkipPlan", (el) => orderPlaced(el.dataset.trip));
   H.act("gJumpTrip", (el) => { gst.monday = U.parse(el.dataset.trip); H.render(); });
@@ -682,15 +681,20 @@
     });
   };
   const qtyLabel = (g) => { const q = (g.qty || 0) + (g.adj || 0); if (g.staple) return "Check the pantry"; const need = L.qtyText(q || null, g.unit); const buy = !g.adj && g.buy; return buy ? `Buy ${buy}` : need; };
+  const usedFor = (g) => (g.meals && g.meals.length ? `<div class="g-for">For ${g.meals.map((m) => U.esc(m)).join(" · ")}</div>` : "");
   const gRow = (g, ro) => `<div class="gitem ${g.got ? "got" : ""}">
       ${ro ? "" : `<input type="checkbox" class="check" ${g.got ? "checked" : ""} data-act="gToggle" data-id="${g.id}" aria-label="${U.esc(g.name)}">`}
-      <div class="grow" ${ro ? "" : `data-act="gToggle" data-id="${g.id}" role="button"`}><div class="title">${U.esc(g.name)}</div><div class="sub">${U.esc(qtyLabel(g))}${g.note ? ` · ${U.esc(g.note)}` : ""}</div></div>
+      <div class="grow" ${ro ? "" : `data-act="gToggle" data-id="${g.id}" role="button"`}><div class="title">${U.esc(g.name)}</div><div class="sub">${U.esc(qtyLabel(g))}${g.note ? ` · ${U.esc(g.note)}` : ""}</div>${usedFor(g)}</div>
       ${ro ? "" : `<a class="btn sm icon ghost" href="${frysSearch(g.name)}" target="_blank" rel="noopener" aria-label="Find ${U.esc(g.name)} on Fry’s" title="Find on Fry’s">🔍</a>
       <button class="btn sm icon ghost" data-act="gEdit" data-id="${g.id}" aria-label="Change ${U.esc(g.name)}">${I.edit}</button>`}</div>`;
   const findItem = (id) => H.groceryItems().find((g) => g.id === id) || H.groceryItems(U.addDays(gst.monday, -7)).find((g) => g.id === id);
   const savePlanItem = (g, patch) => Store.put("gstate", Object.assign({ id: g.id, week: g.week, got: g.got, note: g.note, who: g.who, adj: g.adj }, patch));
   const upd = (g, patch) => (g.source === "plan" ? savePlanItem(g, patch) : Store.patch(g.id, patch));
-  H.act("gToggle", (el) => { const g = findItem(el.dataset.id); if (g) upd(g, { got: !g.got, gotAt: Date.now() }); });
+  H.act("gToggle", (el) => {
+    const g = findItem(el.dataset.id); if (!g) return;
+    const was = g.got; upd(g, { got: !was, gotAt: Date.now() });
+    if (!was) ui.toast(`Checked off ${g.name}`, { undo: () => { const x = findItem(g.id); if (x) upd(x, { got: false }); } });
+  });
   H.act("gQty", (el) => { const g = findItem(el.dataset.id); if (!g) return; const d = +el.dataset.d; if (g.source === "plan") savePlanItem(g, { adj: Math.max(-(g.qty || 0), (g.adj || 0) + d) }); else Store.patch(g.id, { qty: Math.max(0, (g.qty || 0) + d) }); });
   H.act("gWeek", (el) => { const d = +el.dataset.d; gst.monday = d ? U.addDays(gst.monday, 7 * d) : L.tripStart(U.today()); H.render(); });
   H.act("gEdit", (el) => {
@@ -732,7 +736,7 @@
       wrap.innerHTML = `<div class="shop-head"><div><div class="eyebrow">Shopping mode</div><div class="h1">${left ? `${left} to go` : "All done! 🎉"}</div></div>
         <button class="btn" data-x>${I.close} Done shopping</button></div>
         <div class="bar" style="height:12px;margin-bottom:20px"><i style="width:${items.length ? ((items.length - left) / items.length) * 100 : 0}%"></i></div>
-        ${L.AISLES.map(([k, l, e]) => { const list = items.filter((g) => g.cat === k).sort((a, b) => (a.got ? 1 : 0) - (b.got ? 1 : 0)); return list.length ? `<div style="font:700 15px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin:22px 4px 10px">${e} ${l}</div>` + list.map((g) => `<button class="shop-item ${g.got ? "got" : ""}" data-id="${g.id}"><input type="checkbox" class="check" ${g.got ? "checked" : ""} tabindex="-1" aria-hidden="true"><div><div class="t">${U.esc(g.name)}</div><div class="sub">${U.esc(qtyLabel(g))}${g.note ? " · " + U.esc(g.note) : ""}</div></div></button>`).join("") : ""; }).join("")}`;
+        ${L.AISLES.map(([k, l, e]) => { const list = items.filter((g) => g.cat === k); return list.length ? `<div style="font:700 15px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-3);margin:22px 4px 10px">${e} ${l}</div>` + list.map((g) => `<button class="shop-item ${g.got ? "got" : ""}" data-id="${g.id}"><input type="checkbox" class="check" ${g.got ? "checked" : ""} tabindex="-1" aria-hidden="true"><div><div class="t">${U.esc(g.name)}</div><div class="sub">${U.esc(qtyLabel(g))}${g.note ? " · " + U.esc(g.note) : ""}</div>${usedFor(g)}</div></button>`).join("") : ""; }).join("")}`;
     };
     wrap.addEventListener("click", (e) => {
       if (e.target.closest("[data-x]")) { wrap.remove(); H.render(); return; }

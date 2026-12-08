@@ -876,6 +876,9 @@ button, .kcard, .shop-item, .mcard, .rail a, .person, .quick button, .seg button
 .gitem .grow[role="button"] { cursor: pointer; min-height: 48px; display: flex; flex-direction: column; justify-content: center; }
 .gitem .title { font-size: 17px; } .gitem .sub { font-size: 14px; }
 .gitem .btn.icon { min-width: 44px; min-height: 44px; }
+.g-for { margin-top: 2px; font: 500 13px var(--sans); color: var(--forest); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.gitem.got .g-for, .shop-item.got .g-for { text-decoration: none; }
+.shop-item .g-for { font-size: 15px; }
 @media (max-width: 700px) { .tonight { flex-wrap: wrap; } .nextstep { flex-wrap: wrap; } .nextstep .btn, .st-b .btn { width: 100%; justify-content: center; } .ws-back { display: none; } }
 a.btn { text-decoration: none; }
 .gbanner .grow { flex: 1; min-width: 0; } .gbanner .gb-b { margin-left: auto; }
