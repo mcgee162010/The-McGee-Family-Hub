@@ -508,7 +508,8 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
 .gitem .grow { flex: 1; min-width: 0; }
 .gitem .title { font-weight: 600; }
 .gitem .sub { font-size: 13px; color: var(--ink-3); }
-.gitem.got { opacity: .55; }
+.gitem.got { background: color-mix(in srgb, var(--card-solid) 60%, transparent); box-shadow: none; }
+.gitem.got .title, .gitem.got .sub, .gitem.got .g-for, .gitem.got .check { opacity: .55; }
 .gitem.got .title { text-decoration: line-through; }
 .qty { display: inline-flex; align-items: center; background: var(--cream); border-radius: 12px; }
 .qty button { width: 40px; height: 40px; border: 0; background: none; font-size: 20px; font-weight: 600; color: var(--ink-2); }
@@ -879,6 +880,10 @@ button, .kcard, .shop-item, .mcard, .rail a, .person, .quick button, .seg button
 .g-for { margin-top: 2px; font: 500 13px var(--sans); color: var(--forest); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .gitem.got .g-for, .shop-item.got .g-for { text-decoration: none; }
 .shop-item .g-for { font-size: 15px; }
+.g-got { margin-top: 2px; font: 600 13px var(--sans); color: var(--good); }
+.gitem.got .g-got { text-decoration: none; }
+.gshow { margin: 0 0 14px; }
+.gshow button { min-height: 44px; }
 @media (max-width: 700px) { .tonight { flex-wrap: wrap; } .nextstep { flex-wrap: wrap; } .nextstep .btn, .st-b .btn { width: 100%; justify-content: center; } .ws-back { display: none; } }
 a.btn { text-decoration: none; }
 .gbanner .grow { flex: 1; min-width: 0; } .gbanner .gb-b { margin-left: auto; }
@@ -1008,3 +1013,16 @@ a.btn { text-decoration: none; }
 .ts-top { gap: 10px; }
 .today-steps .card-head { flex-wrap: wrap; gap: 4px 12px; }
 @media (max-width: 640px) { .fit-kpis, .fit-kpis.k5 { grid-template-columns: 1fr 1fr; } .fit-kpis.k5 > :last-child { grid-column: 1 / -1; } .kpi .eyebrow { padding-right: 34px; } .kpi-v { font-size: 26px; } .g-cd { width: 100%; } .hc-row { flex-wrap: wrap; } .hc-acts { margin-left: 38px; } .crow { flex-wrap: wrap; } .crow .cwho { width: 100%; padding-left: 60px; } }
+
+/* Rate any dinner */
+.rs-sec { font: 700 13px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); margin: 14px 4px 8px; }
+.rs-item { border-radius: 16px; background: var(--card-solid); box-shadow: 0 0 0 1px var(--hair); margin-bottom: 8px; overflow: hidden; }
+.rs-item.open { box-shadow: 0 0 0 2px var(--forest); }
+.rs-h { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 10px 16px; border: 0; background: none; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.rs-e { font-size: 28px; }
+.rs-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rs-t b { font-size: 17px; }
+.rs-h .chip.ok { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
+.rs-b { padding: 0 16px 14px; }
+.ratecard .card-head .r { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.rv-rate { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
