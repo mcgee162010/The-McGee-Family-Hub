@@ -3,3 +3,6 @@ private/
 *.backup.json
 mcgee-hub-backup-*.json
 .DS_Store
+
+# Supabase CLI local state (project link, pooler URL): never publish
+supabase/.temp/
