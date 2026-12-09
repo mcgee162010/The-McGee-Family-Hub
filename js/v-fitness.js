@@ -165,7 +165,9 @@
 
   /* When the Watch (iPhone Shortcut) last sent steps. Stale = nothing since yesterday, so a broken automation is obvious. */
   const watchSync = (who) => {
-    const last = Store.all("steps", (r) => r.who === who && (r.src === "watch" || r.src === "shortcut")).reduce((mx, r) => Math.max(mx, r.at || 0), 0);
+    /* Heartbeat from the server (every run, even if nothing changed); falls back to the newest synced step record */
+    const beat = (Store.get(`stepsync_${who}`) || {}).at || 0;
+    const last = Math.max(beat, Store.all("steps", (r) => r.who === who && (r.src === "watch" || r.src === "shortcut")).reduce((mx, r) => Math.max(mx, r.at || 0), 0));
     if (!last) return "";
     const d = new Date(last), today = U.sameDay(d, U.today()), stale = U.daysBetween(d, U.today()) >= 2;
     return `<div class="ts-sync ${stale ? "stale" : ""}">⌚ ${stale ? "No Watch sync since " + U.relDayIn(d) : "Synced " + (today ? U.fmtTime(d) : U.relDayIn(d) + " " + U.fmtTime(d))}</div>`;

@@ -107,10 +107,15 @@ Deno.serve(async (req) => {
       data: { who, date: d.date, n: d.steps, src: "watch", at: now, dev: "iPhone" },
     }));
 
-  if (rows.length) {
-    const { error } = await sb.from("hub_records").upsert(rows, { onConflict: "family_id,id" });
-    if (error) return json({ ok: false, error: error.message }, 500);
-  }
+  // Heartbeat: every successful run is recorded, even when no counts changed,
+  // so the hub's "⌚ Synced" time reflects the last run, not the last change.
+  rows.push({
+    family_id: family, id: `stepsync_${who}`, kind: "stepsync", deleted: false, updated_at: now + rows.length,
+    data: { who, at: now, entries: raw.length, days: days.length, changed: rows.length },
+  } as any);
+  const { error } = await sb.from("hub_records").upsert(rows, { onConflict: "family_id,id" });
+  if (error) return json({ ok: false, error: error.message }, 500);
+  rows.pop(); // keep the reply's "saved" list to step days only
   // entries = raw date~steps pairs sent (Watch + iPhone lists ≈ 2× the days); received = distinct days
   return json({ ok: true, who, entries: raw.length, received: days.length, saved: rows.map((r) => ({ date: r.data.date, steps: r.data.n })), unchanged: days.length - rows.length });
 });
