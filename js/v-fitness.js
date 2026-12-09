@@ -168,11 +168,31 @@
     /* Heartbeat from the server (every run, even if nothing changed); falls back to the newest synced step record */
     const beat = (Store.get(`stepsync_${who}`) || {}).at || 0;
     const last = Math.max(beat, Store.all("steps", (r) => r.who === who && (r.src === "watch" || r.src === "shortcut")).reduce((mx, r) => Math.max(mx, r.at || 0), 0));
-    const info = `<span class="ts-info" role="button" tabindex="0" data-act="syncInfo" data-who="${who}" aria-label="How Watch sync works">ⓘ</span>`;
+    const info = `<span class="ts-sync-acts"><span class="ts-now" role="button" tabindex="0" data-act="watchSyncNow" data-who="${who}" aria-label="Sync now">↻ Sync</span><span class="ts-info" role="button" tabindex="0" data-act="syncInfo" data-who="${who}" aria-label="How Watch sync works">ⓘ</span></span>`;
     if (!last) return (H.member(who) || {}).kid ? "" : `<div class="ts-sync">⌚ Not syncing yet ${info}</div>`;
     const d = new Date(last), today = U.sameDay(d, U.today()), stale = U.daysBetween(d, U.today()) >= 2;
     return `<div class="ts-sync ${stale ? "stale" : ""}">⌚ ${stale ? "No Watch sync since " + U.relDayIn(d) : "Synced " + (today ? U.fmtTime(d) : U.relDayIn(d) + " " + U.fmtTime(d))} ${info}</div>`;
   };
+  /* "Sync now": runs the person's iPhone Shortcut (web pages can't read Apple Health themselves).
+     x-success brings the iPhone back to the hub afterwards; the hub then pulls the new numbers. */
+  const SHORTCUT = "Sync steps to Hub";
+  const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const runLink = () => `shortcuts://x-callback-url/run-shortcut?name=${encodeURIComponent(SHORTCUT)}&x-success=${encodeURIComponent(location.origin + location.pathname + "#fitness/synced")}`;
+  H.act("watchSyncNow", (el, e) => {
+    e && e.stopPropagation && e.stopPropagation();
+    if (!isIOS()) { ui.toast("Sync runs on the iPhone. Open the hub there, or run “Sync steps to Hub” in Shortcuts."); return; }
+    Store.local("syncAsked", Date.now());
+    location.href = runLink();
+  });
+  /* Back from Shortcuts: pull right away so the new steps show without waiting */
+  const backFromSync = () => {
+    if (!/^#fitness\/synced/.test(location.hash)) return;
+    history.replaceState(null, "", location.pathname + location.search + "#fitness");
+    const S = H.Sync || {};
+    (S.pull ? S.pull() : Promise.resolve()).catch(() => {}).finally(() => { ui.toast("⌚ Steps synced"); H.render(); });
+  };
+  addEventListener("hashchange", backFromSync); setTimeout(backFromSync, 400);
+
   /* ⓘ next to the sync line: what triggers a sync, how to sync now, and what to check if it stops */
   H.act("syncInfo", (el, e) => {
     e && e.stopPropagation && e.stopPropagation();
@@ -188,7 +208,8 @@
           <li>It also runs when the iPhone is <b>plugged in to charge</b>, which catches the end of the day overnight.</li>
           <li>Each run sends the <b>last 7 days</b>, so a missed run fills in the next time.</li></ul>
         <h3 class="h3">Sync right now</h3>
-        <ul><li>On the iPhone, open <b>Shortcuts</b> and tap <b>Sync steps to Hub</b>.</li>
+        <ul><li>Tap <b>↻ Sync</b> on the step card (iPhone only). It runs the Shortcut and comes back here.</li>
+          <li>Or open <b>Shortcuts</b> and tap <b>Sync steps to Hub</b>.</li>
           <li>Or say <b>“Hey Siri, Sync steps to Hub.”</b></li></ul>
         <h3 class="h3">If the numbers look behind</h3>
         <ul><li><b>Phone was locked:</b> iOS hides Health data while the phone is locked, so that run sends nothing. The next unlocked run catches up.</li>
@@ -196,7 +217,7 @@
           <li><b>Red “No Watch sync” for 2 days:</b> the automations have stopped. In Shortcuts › Automation, check that each one is on and set to <b>Run Immediately</b>.</li>
           <li><b>New Watch or iPhone:</b> update the <b>Source</b> in the Shortcut’s “Find Health Samples” step to the new device.</li></ul>
       </div>`,
-      foot: `<div class="r"><button class="btn primary" data-close>Got it</button></div>`,
+      foot: `<div class="r"><button class="btn" data-close>Close</button><button class="btn primary" data-act="watchSyncNow" data-who="${who}">↻ Sync now</button></div>`,
     });
   });
   /* Today: each person's progress to their goal, big and simple */

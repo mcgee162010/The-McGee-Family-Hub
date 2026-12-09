@@ -1080,3 +1080,6 @@ a.btn { text-decoration: none; }
 .sh-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 16px; font: 600 14px var(--sans); }
 .sh-flow span { padding: 6px 10px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .sh-flow i { font-style: normal; color: var(--ink-3); }
+.ts-sync-acts { display: inline-flex; align-items: center; margin-left: 4px; }
+.ts-now { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; margin: -14px 0; font: 600 13px var(--sans); color: var(--forest); cursor: pointer; border-radius: 99px; }
+.ts-now:active { background: var(--sage-pale); transform: scale(.95); }
