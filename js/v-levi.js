@@ -345,12 +345,16 @@
     spawn();
   });
 
+  /* A star belongs to the day the chore was FOR (its period), not the moment it was checked off,
+     so ticking Monday's chore on Wednesday still counts for Monday. */
+  const doneDay = (x) => { const m = String(x.period || "").match(/^x?(\d{4}-\d{2}-\d{2})$/); return m ? m[1] : U.iso(new Date(x.at)); };
+  H.leviDoneDay = doneDay;
   const starWeek = () => {
     const mon = U.monday(U.today()), today = U.iso(U.today());
     const days = Array.from({ length: 7 }, (_, i) => U.addDays(mon, i));
-    const startMs = mon.getTime(), endMs = U.addDays(mon, 7).getTime();
-    const done = Store.all("done", (x) => x.by === KID && (x.stars || 0) > 0 && x.at >= startMs && x.at < endMs);
-    const perDay = days.map((d) => { const k = U.iso(d); const items = done.filter((x) => U.iso(new Date(x.at)) === k); return { d, k, n: items.reduce((a, x) => a + (x.stars || 0), 0), items }; });
+    const startMs = mon.getTime(), endMs = U.addDays(mon, 7).getTime(), first = U.iso(mon), last = U.iso(days[6]);
+    const done = Store.all("done", (x) => x.by === KID && (x.stars || 0) > 0 && doneDay(x) >= first && doneDay(x) <= last);
+    const perDay = days.map((d) => { const k = U.iso(d); const items = done.filter((x) => doneDay(x) === k); return { d, k, n: items.reduce((a, x) => a + (x.stars || 0), 0), items }; });
     const total = perDay.reduce((a, x) => a + x.n, 0), best = Math.max(1, ...perDay.map((x) => x.n));
     const spent = Store.all("redeem", (x) => x.who === KID && x.at >= startMs && x.at < endMs);
     return `<section class="lv-card lv-sweek"><div class="grow">
@@ -361,8 +365,8 @@
     </div></section>`;
   };
   H.act("levStarDay", (el) => {
-    const k = el.dataset.date, d = U.parse(k), s0 = d.getTime(), e0 = U.addDays(d, 1).getTime();
-    const items = Store.all("done", (x) => x.by === KID && (x.stars || 0) > 0 && x.at >= s0 && x.at < e0).sort((a, b) => a.at - b.at);
+    const k = el.dataset.date, d = U.parse(k);
+    const items = Store.all("done", (x) => x.by === KID && (x.stars || 0) > 0 && doneDay(x) === k).sort((a, b) => a.at - b.at);
     ui.sheet({
       title: `${U.dayName(d, "long")}’s stars ⭐`, eyebrow: U.fmtDate(d, { month: "long", day: "numeric" }),
       body: `<div class="list">${items.map((x) => { const c = Store.get(x.chore) || {}; return `<div class="item"><span style="font-size:28px">${c.emoji || "⭐"}</span><div class="grow"><div class="title">${U.esc(c.title || "Chore")}</div><div class="small muted">${new Date(x.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div></div><b style="color:#B07A12">+${x.stars} ⭐</b></div>`; }).join("")}</div>`,
