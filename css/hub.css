@@ -1271,3 +1271,33 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 @media (max-width: 900px) { .mu-cols { grid-template-columns: 1fr; gap: 12px; } .music.full .mu-art { max-width: 200px; } }
 .music.full .mu-vol .mu-chip.ghost { margin-left: 4px; }
 .music.full .mu-vol { gap: 10px; }
+
+/* ---------- Levi's tab ---------- */
+.levi-tab { display: flex; flex-direction: column; gap: var(--gap); }
+.lv-top, .lv-row { display: grid; gap: var(--gap); }
+.lv-top { grid-template-columns: 1fr 1fr; }
+.lv-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lv-card { display: flex; align-items: center; gap: 16px; padding: 20px 22px; border-radius: var(--r-xl); background: linear-gradient(160deg, #FFF5DB, #FCE9D9); color: #3F2E14; box-shadow: var(--shadow-1); min-height: 112px; }
+.lv-card .grow { flex: 1; min-width: 0; }
+.lv-big { font-size: 56px; line-height: 1; flex: none; }
+.lv-h { font: 800 24px/1.2 var(--round); color: #3F2E14; }
+.lv-s { font: 700 16px var(--round); color: #7A5A22; margin-top: 4px; }
+.lv-lbl { font: 800 13px var(--round); letter-spacing: .08em; text-transform: uppercase; color: #9A7420; }
+.lv-of { font-size: 16px; color: #9A7420; }
+.lv-week.home { background: linear-gradient(160deg, #FCE3D6, #F7D3C3); }
+.lv-week.dad { background: linear-gradient(160deg, #DCEAF2, #CADDE8); }
+.lv-bday { background: linear-gradient(160deg, #F0E4F5, #E3D3EE); }
+.lv-steps .ring .num { color: #3F2E14; }
+.lv-btn { flex: none; min-height: 52px; padding: 0 20px; border-radius: 16px; border: 0; background: #E58E3A; color: #fff; font: 800 18px var(--round); cursor: pointer; box-shadow: 0 4px 0 #B8661F; }
+.lv-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #B8661F; }
+.lv-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+.lv-opt { display: flex; flex-direction: column; align-items: center; gap: 10px; min-height: 150px; padding: 16px; border-radius: 22px; border: 0; background: #FFF5DB; color: #3F2E14; font: 800 17px/1.2 var(--round); cursor: pointer; box-shadow: 0 5px 0 #EBD6A6; text-align: center; }
+.lv-opt span { font-size: 52px; }
+.lv-opt:active { transform: translateY(3px); box-shadow: 0 2px 0 #EBD6A6; }
+.rail .nav-kid .av { box-shadow: 0 0 0 2px var(--levi); }
+/* Kid board stays light in dark mode: keep its text dark */
+.kid .reward { color: #3F2E14; }
+.kid .kid-empty { color: #7A5A22; font: 700 16px var(--round); }
+.kid .kid-add { background: #fff; color: #7A5A22; border: 1px solid #EBD6A6; font-weight: 700; min-height: 44px; }
+.kid .empty { color: #7A5A22; }
+@media (max-width: 900px) { .lv-top, .lv-row { grid-template-columns: 1fr; } }

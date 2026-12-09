@@ -25,7 +25,7 @@
 
   /* ---------- Navigation ---------- */
   const NAV = [
-    ["home", "Home", I.home], ["calendar", "Calendar", I.cal], ["goals", "Goals", I.goal], ["meals", "Meals", I.meal],
+    ["home", "Home", I.home], ["levi", "Levi", I.star || I.home], ["calendar", "Calendar", I.cal], ["goals", "Goals", I.goal], ["meals", "Meals", I.meal],
     ["grocery", "Grocery", I.cart], ["fitness", "Fitness", I.fit], ["chores", "Chores", I.chore], ["music", "Music", I.music], ["routines", "Routines", I.routine, true],
     ["memories", "Memories", I.memory, true], ["settings", "Settings", I.gear],
   ];
@@ -37,7 +37,7 @@
     <div class="app">
       <aside class="rail" aria-label="Main">
         <a href="#home" aria-label="Home">${H.mark(52)}</a>
-        <nav>${NAV.map(([k, label, icon, soon]) => `<a href="#${k}" data-nav="${k}" class="${soon ? "soon" : ""} ${PHONE_TABS.includes(k) ? "" : "rail-extra"}" ${soon ? 'aria-disabled="true" title="Coming in the next phase"' : ""}>${icon}<span>${label}</span></a>`).join("")}<button type="button" class="nav rail-more" data-act="moreTabs" aria-label="More">${I.more || "•••"}<span>More</span></button></nav>
+        <nav>${NAV.map(([k, label, icon, soon]) => `<a href="#${k}" data-nav="${k}" class="${soon ? "soon" : ""} ${PHONE_TABS.includes(k) ? "" : "rail-extra"} ${k === "levi" ? "nav-kid" : ""}" ${soon ? 'aria-disabled="true" title="Coming in the next phase"' : ""}>${k === "levi" && H.member("levi") ? ui.avatar("levi", 30) : icon}<span>${label}</span></a>`).join("")}<button type="button" class="nav rail-more" data-act="moreTabs" aria-label="More">${I.more || "•••"}<span>More</span></button></nav>
         <div class="foot">
           <button class="nav" data-act="search" aria-label="Search">${I.search}<span>Search</span></button>
         </div>

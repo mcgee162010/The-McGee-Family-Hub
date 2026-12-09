@@ -110,7 +110,7 @@
           ${list.length ? `<div class="clist">${list.map((c) => row(c, kind, today)).join("")}</div>` : `<div class="cempty">${kind === "asneeded" ? "Things you do whenever they come up (laundry, air filters) go here." : "Nothing here."} <button class="link" data-act="newChoreFreq" data-f="${kind === "today" ? "daily" : kind}">Add one</button></div>`}
         </section>`; }).join("")}</div>`;
   });
-  H.act("choreTab", (el) => { st.tab = el.dataset.t; H.go(st.tab === "all" ? "chores" : "chores/" + st.tab); H.render(); });
+  H.act("choreTab", (el) => { if (el.dataset.t === "levi") { H.go("levi"); return; } st.tab = el.dataset.t; H.go(st.tab === "all" ? "chores" : "chores/" + st.tab); H.render(); });
   H.act("choreWeekNav", (el) => { const dir = +el.dataset.dir; st.monday = dir === 0 ? U.monday(U.today()) : U.addDays(st.monday, dir * 7); H.render(); });
   H.act("newChoreFreq", (el) => H.choreForm({ freq: el.dataset.f }));
 
@@ -214,8 +214,8 @@
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:26px">
         <div><div style="font:800 22px var(--round);color:#5A3E12;margin-bottom:12px">🎁 Rewards</div>
           ${rewards.map((r) => `<div class="reward" style="margin-bottom:10px"><span style="font-size:34px">${r.emoji}</span><div class="grow" style="flex:1"><div style="font:800 17px var(--round);color:#3F2E14">${U.esc(r.title)}</div><div class="bar" style="height:8px;margin-top:6px"><i style="width:${Math.min(100, (st2.balance / r.cost) * 100)}%;background:linear-gradient(90deg,#F2C14E,#E58E3A)"></i></div></div>
-            <button class="btn sm ${st2.balance >= r.cost ? "primary" : ""}" ${st2.balance >= r.cost ? "" : "disabled"} data-act="redeem" data-id="${r.id}">${r.cost} ⭐</button></div>`).join("") || `<div class="reward">Ask Mom or Dad to add a reward!</div>`}
-          <button class="btn sm ghost" data-act="newReward" data-who="${kidId}" style="margin-top:4px">${I.plus} Add reward</button></div>
+            <button class="btn sm ${st2.balance >= r.cost ? "primary" : ""}" ${st2.balance >= r.cost ? "" : "disabled"} data-act="redeem" data-id="${r.id}">${r.cost} ⭐</button></div>`).join("") || `<div class="reward kid-empty">Ask Mom or Dad to add a reward!</div>`}
+          <button class="btn sm kid-add" data-act="newReward" data-who="${kidId}" style="margin-top:4px">${I.plus} Add reward</button></div>
         <div><div style="font:800 22px var(--round);color:#5A3E12;margin-bottom:12px">🏅 Milestones</div>
           ${[10, 25, 50, 100, 250].map((n) => `<div class="reward" style="margin-bottom:10px;${st2.earned >= n ? "" : "opacity:.45"}"><span style="font-size:30px">${st2.earned >= n ? "🏅" : "🔒"}</span><div style="font:800 17px var(--round);color:#3F2E14">${n} stars earned</div><span style="margin-left:auto;font-weight:800;color:#B07A12">${st2.earned >= n ? "Unlocked!" : `${n - st2.earned} to go`}</span></div>`).join("")}
           ${nextR ? `<p style="font:700 15px var(--round);color:#7A5A22">Only ${nextR.cost - st2.balance} more ⭐ until “${U.esc(nextR.title)}”!</p>` : ""}</div>
