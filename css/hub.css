@@ -1070,3 +1070,4 @@ a.btn { text-decoration: none; }
 .out-kpis .kpi-v { font-size: 28px; }
 .kpi-warn { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--warn) 55%, transparent); }
 .dc-foot { flex-wrap: wrap; gap: 6px; }
+.dc-skip { border: 0; cursor: pointer; font: 600 13px var(--sans); min-height: 32px; text-align: left; }

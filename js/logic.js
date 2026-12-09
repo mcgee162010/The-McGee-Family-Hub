@@ -412,12 +412,25 @@
      bought = that dinner's groceries were in the Fry's order, so the food was paid for and not cooked. */
   L.OUT_ID = "recipe_m_out";
   L.isOut = (p) => !!p && (p.recipe === L.OUT_ID || !!p.ateOut);
+  /* Groceries bought but not cooked: the recipe this past dinner was ordered for, if it never got made.
+     Covers "ate out" and "swapped to something else after ordering". Not waste if that recipe was cooked
+     on another day of the same shopping week, or the family said they used the groceries anyway. */
+  L.skippedRecipe = (p) => {
+    if (!p || p.slot !== "dinner" || p.leftover || p.groceriesUsed || p.date >= U.iso(U.today())) return null;
+    const trip = L.tripRec(L.trip(U.parse(p.date)).start);
+    let orig = p.ateOut && p.ateOut.bought ? p.ateOut.wasted : null;
+    if (!orig && trip && trip.recipes && trip.recipes[p.id] && trip.recipes[p.id] !== p.recipe) orig = trip.recipes[p.id];
+    if (!orig || orig === p.recipe || orig === L.OUT_ID) return null;
+    if (trip && L.tripMeals(trip.start).some((x) => x.id !== p.id && x.recipe === orig && x.date < U.iso(U.today()))) return null;
+    return orig;
+  };
   L.outStats = (fromIso, toIso) => {
     const dinners = Store.all("plan", (p) => p.slot === "dinner" && !p.leftover && p.date >= fromIso && p.date <= toIso && Store.get(p.recipe));
-    const out = dinners.filter(L.isOut), skipped = out.filter((p) => p.ateOut && p.ateOut.bought);
-    return { dinners: dinners.length, out: out.length, skipped: skipped.length, planned: out.length - skipped.length,
+    const out = dinners.filter(L.isOut), skipped = dinners.filter((p) => L.skippedRecipe(p));
+    const skippedOut = skipped.filter(L.isOut).length;
+    return { dinners: dinners.length, out: out.length, skipped: skipped.length, skippedOut, swapped: skipped.length - skippedOut,
       pct: dinners.length ? Math.round((out.length / dinners.length) * 100) : 0,
-      wastedRecipes: skipped.map((p) => p.ateOut.wasted).filter(Boolean) };
+      wastedRecipes: skipped.map(L.skippedRecipe) };
   };
   L.planWeek = (monday) => { const out = {}; for (let i = 0; i < 7; i++) { const k = U.iso(U.addDays(monday, i)); out[k] = L.planFor(k); } return out; };
   const SING = { cups: "cup", heads: "head", pints: "pint", jars: "jar", crowns: "crown", bunches: "bunch", bags: "bag", scoops: "scoop", cans: "can", loaves: "loaf", packets: "packet", packs: "pack", boxes: "box", tubs: "tub", slices: "slice" };

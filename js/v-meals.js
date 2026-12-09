@@ -137,8 +137,10 @@
     const tonight = inWeek ? dn(tIso) : null, tr = tonight && Store.get(tonight.recipe);
     const tmw = inWeek ? dn(U.iso(U.addDays(today, 1))) : null, tmr = tmw && Store.get(tmw.recipe);
     const meat = tmr && !tmw.leftover ? (tmr.ingredients || []).filter((g) => g.aisle === "meat" && !/deli|bacon|sausage/i.test(g.item)).map((g) => g.item.toLowerCase().replace(/,.*$/, "")) : [];
-    const outTag = (p) => { const w = p.ateOut && Store.get(p.ateOut.wasted); return p.ateOut && p.ateOut.bought ? `<span class="dc-ord miss" title="Groceries were bought for ${U.esc(w ? w.name : "this dinner")}">🛒 Skipped${w ? ": " + U.esc(w.name) : ""}</span>` : `<span class="dc-ord">Planned night out</span>`; };
-    const ord = (p, d) => (!p || p.leftover || !L.tripRec(L.trip(d).start) ? "" : L.inOrder(p) ? `<span class="dc-ord ok">✓ In Fry’s order</span>` : p.date < tIso ? `<span class="dc-ord">✎ Updated</span>` : `<span class="dc-ord miss">Not in order</span>`);
+    /* Bought-but-not-cooked tag is tappable: "we used those groceries anyway" clears it from the waste count */
+    const skipTag = (p) => { const w = Store.get(L.skippedRecipe(p)); return `<button class="dc-ord miss dc-skip" data-act="groceriesUsed" data-id="${p.id}" title="Groceries were bought for ${U.esc(w ? w.name : "this dinner")}. Tap if you used them anyway.">🛒 Bought: ${U.esc(w ? w.name : "another meal")}</button>`; };
+    const outTag = (p) => (L.skippedRecipe(p) ? skipTag(p) : `<span class="dc-ord">${p.ateOut ? "Ate out" : "Planned night out"}</span>`);
+    const ord = (p, d) => (!p || p.leftover || !L.tripRec(L.trip(d).start) ? "" : L.inOrder(p) ? `<span class="dc-ord ok">✓ In Fry’s order</span>` : p.date < tIso ? (L.skippedRecipe(p) ? skipTag(p) : `<span class="dc-ord">✎ Updated</span>`) : `<span class="dc-ord miss">Not in order</span>`);
     const time = (r) => (r.prep || 0) + (r.cook || 0);
     const nextStep = t.step === 1
       ? `<div class="nextstep"><div class="ns-n">1</div><div class="grow"><div class="ns-h">${U.plural(t.empty.length, "dinner")} to pick</div><div class="small muted">Pick them yourself, or let the hub choose favorites you haven’t had lately.</div></div><button class="btn primary big" data-act="fillWeek">✨ Pick for me</button></div>`
@@ -159,7 +161,7 @@
         const iso = U.iso(d), p = dn(iso), r = p && Store.get(p.recipe), isT = iso === tIso, shop = iso === L.trip(d).start;
         return `<article class="dcard ${isT ? "today" : ""} ${r ? "" : "empty"}" data-drop="${iso}|dinner">
           <div class="dc-day"><span class="dc-dw">${isT ? "Today" : U.dayName(d, "long")}</span><span class="dc-dt">${U.fmtDate(d, { month: "short", day: "numeric" })}</span>${shop ? `<span class="dc-shop" title="Grocery day">🛒</span>` : ""}</div>
-          ${r ? `<button class="dc-main" data-act="openPlan" data-id="${p.id}" ${p.leftover ? "" : `draggable="true" data-drag="${p.id}"`}><span class="dc-e">${r.emoji || "🍽️"}</span><span class="dc-txt"><span class="dc-t">${p.leftover ? "Leftovers: " : ""}${U.esc(r.name)}</span><span class="dc-s">${(() => { const rr = H.recipeRating ? H.recipeRating(r.id) : { avg: 0 }; return rr.avg ? `<b class="dc-star">★ ${rr.avg.toFixed(1)}</b> · ` : ""; })()}${time(r) ? `${time(r)} min` : "No cooking"}${p.cook && p.cook !== "family" ? ` · ${U.esc((H.member(p.cook) || {}).name || "")}` : ""}</span></span></button>
+          ${r ? `<button class="dc-main" data-act="openPlan" data-id="${p.id}" ${p.leftover ? "" : `draggable="true" data-drag="${p.id}"`}><span class="dc-e">${r.emoji || "🍽️"}</span><span class="dc-txt"><span class="dc-t">${p.leftover ? "Leftovers: " : ""}${U.esc(r.name)}</span><span class="dc-s">${(() => { const rr = H.recipeRating ? H.recipeRating(r.id) : { avg: 0 }; return [rr.avg ? `<b class="dc-star">★ ${rr.avg.toFixed(1)}</b>` : "", time(r) ? `${time(r)} min` : L.isOut(p) ? "No cooking" : "", p.cook && p.cook !== "family" ? U.esc((H.member(p.cook) || {}).name || "") : ""].filter(Boolean).join(" · "); })()}</span></span></button>
               <div class="dc-foot">${L.isOut(p) ? outTag(p) : ord(p, d)}${iso <= tIso && !L.isOut(p) ? `<button class="btn sm ghost" data-act="ateOut" data-date="${iso}" data-id="${p.id}">🍽️ Ate out</button>` : ""}<button class="btn sm ghost" data-act="swapPlan" data-id="${p.id}">${iso < tIso ? "Change" : L.tripRec(L.trip(d).start) ? "🔒 Change" : "Swap"}</button></div>`
             : `<button class="dc-add" data-act="planSlot" data-date="${iso}" data-slot="dinner">${I.plus}<span>Pick dinner</span></button>`}
         </article>`; }).join("")}</section>
@@ -189,7 +191,7 @@
     return `<div class="grid fit-kpis out-kpis">
       ${kpi("🍽️", U.iso(mon) === U.iso(L.tripStart(U.today())) ? "Ate out this week" : "Ate out that week", `${wk.out}<span class="kpi-of"> of ${wk.dinners}</span>`, !wk.dinners ? "Week hasn’t started" : wkEnd === U.iso(U.addDays(mon, 6)) ? "dinners" : "dinners so far")}
       ${kpi("📆", "Last 30 days", m30.pct + "%", `${m30.out} of ${m30.dinners} dinners out`)}
-      ${kpi("🛒", "Groceries skipped", m30.skipped, m30.skipped ? "bought, then ate out (30 days)" : "Nothing wasted. Nice!", m30.skipped >= 3)}
+      ${kpi("🛒", "Bought, not cooked", m30.skipped, m30.skipped ? [m30.skippedOut ? `${m30.skippedOut} ate out` : "", m30.swapped ? `${m30.swapped} swapped` : ""].filter(Boolean).join(" · ") + " · 30 days" : "Nothing wasted. Nice!", m30.skipped >= 3)}
       ${kpi("🔁", "Most skipped", topR ? `<span style="font-size:20px">${topR.emoji || ""} ${U.esc(topR.name)}</span>` : "–", topR ? `${U.plural(top[1], "time")} in 30 days` : "Cook what you buy 👏")}
     </div>`;
   };
@@ -361,6 +363,13 @@
       },
     });
   };
+  H.act("groceriesUsed", async (el, e) => {
+    e && e.stopPropagation && e.stopPropagation();
+    const p = Store.get(el.dataset.id), w = p && Store.get(L.skippedRecipe(p)); if (!p) return;
+    if (!(await ui.confirm(`Did you use the ${w ? w.name.toLowerCase() : "groceries"} groceries anyway?`, { ok: "Yes, we used them", danger: false, detail: "Maybe you cooked it on another night or used the ingredients for something else. It won’t count as wasted." }))) return;
+    Store.patch(p.id, { groceriesUsed: true });
+    ui.toast("Got it. Not counted as wasted", { undo: () => Store.patch(p.id, { groceriesUsed: false }) });
+  });
   H.act("ateOut", (el, e) => { e && e.stopPropagation && e.stopPropagation(); H.markAteOut(el.dataset.date, el.dataset.id); });
 
   /* Plan detail: recipe + actions */
