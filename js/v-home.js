@@ -161,6 +161,7 @@
       </section>
       ${H.weatherCard()}
       ${nowStrip(today, evs, sideNow, next, meals, chores, doneCount)}
+      ${H.musicCard ? H.musicCard() : ""}
       ${H.orderCheck ? H.orderCheck() : ""}
 
       <section class="family" aria-label="Family members">
