@@ -250,7 +250,7 @@
     return `<section class="lv-card ${meta.cls}"><div class="grow">
       <div class="lv-lt"><div class="lv-lbl">${meta.t}</div><span class="lv-count">${items.length}</span></div>
       <div class="lv-wishes">${items.map((w) => `<div class="lv-wish"><span>${U.esc(w.emoji || "🎁")}</span><b>${U.esc(w.title)}</b><button class="lv-x" data-act="levWishDel" data-id="${w.id}" aria-label="Remove ${U.esc(w.title)}">×</button></div>`).join("") || `<div class="lv-s">${meta.empty}</div>`}</div>
-      <button class="lv-btn lv-add" data-act="levWishAdd" data-list="${list}">+ Add</button></div></section>`;
+      <div class="lv-add-row"><button class="lv-btn lv-add" data-act="levWishAdd" data-list="${list}">+ Add</button><button class="lv-paste" data-act="levWishPaste" data-list="${list}">📋 Paste a list</button></div></div></section>`;
   };
 
   const MOODS = [
@@ -416,6 +416,28 @@
       onMount: (box) => {
         const f = box.querySelector("#wf"), go = () => { if (!f.reportValidity()) return; const d = ui.formData(f); Store.put("wish", { who: KID, list, title: d.title.trim(), emoji: d.emoji || "🎁", at: Date.now() }); s.close(); ui.confetti && ui.confetti(30); ui.toast("Added! Mom and Dad can see it 💛"); };
         box.querySelector("[data-save]").onclick = go; f.addEventListener("submit", (e) => { e.preventDefault(); go(); });
+      },
+    });
+  });
+  const EMO_GUESS = [[/trampoline/i, "🤸"], [/watch/i, "⌚"], [/bb|gun|nerf/i, "🎯"], [/bike|scooter/i, "🚲"], [/dog|puppy/i, "🐶"], [/cat|kitten/i, "🐱"],
+    [/switch|nintendo|xbox|playstation|game|tetris|smash|mario|zelda/i, "🎮"], [/madden|football|nfl|jersey|gloves/i, "🏈"], [/cd|music|speaker|headphone/i, "💿"], [/telescope|space/i, "🔭"],
+    [/shades|sunglasses|glasses/i, "🕶️"], [/drone/i, "🚁"], [/lamp|flashlight|light/i, "🔦"], [/goggles|night vision/i, "🥽"], [/knife|leatherman|multi.?tool/i, "🔪"], [/axe|hatchet/i, "🪓"],
+    [/lego/i, "🧱"], [/book/i, "📚"], [/ball/i, "⚽"], [/dino/i, "🦖"], [/art|paint|draw/i, "🎨"], [/camp|tent/i, "⛺"]];
+  const guessEmo = (t) => (EMO_GUESS.find(([re]) => re.test(t)) || [, "🎁"])[1];
+  H.act("levWishPaste", (el) => {
+    const list = el.dataset.list;
+    const s = ui.sheet({
+      title: list === "xmas" ? "Paste the Christmas list 🎄" : "Paste the wish list ⭐", eyebrow: "For grown-ups",
+      body: `<p class="small muted" style="margin-top:0">One item per line. Duplicates are skipped, and each item gets a picture automatically.</p>
+        <textarea class="input" id="wl" rows="12" placeholder="A trampoline&#10;A digital watch&#10;Telescope"></textarea>`,
+      foot: `<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Add to list</button></div>`,
+      onMount: (box) => box.querySelector("[data-save]").onclick = () => {
+        const key = (t) => t.trim().toLowerCase().replace(/^(a|an|the|new)\s+/, "").replace(/[^a-z0-9]+/g, " ").trim();
+        const have = new Set(listItems(list).map((w) => key(w.title)));
+        const lines = box.querySelector("#wl").value.split(/\r?\n/).map((x) => x.replace(/^[\s•*\-–\d.)]+/, "").trim()).filter(Boolean);
+        let n = 0, at = Date.now();
+        lines.forEach((t) => { const k = key(t); if (!k || have.has(k)) return; have.add(k); Store.put("wish", { who: KID, list, title: t.slice(0, 60), emoji: guessEmo(t), at: at++ }); n++; });
+        s.close(); ui.toast(n ? `Added ${n} ${n === 1 ? "item" : "items"}${lines.length > n ? ` · ${lines.length - n} already on the list` : ""} 💛` : "Those are already on the list");
       },
     });
   });
