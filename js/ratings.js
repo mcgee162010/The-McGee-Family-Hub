@@ -1,19 +1,21 @@
 /* ==========================================================================
    DINNER RATINGS + PHOTOS
    One "rating" record per dinner night: { id: "rate_<date>", date, plan, recipe,
-   scores: { ben: 5, brittney: 4, levi: 5 }, photo, note }
+   scores: { ben: 5, brittney: 4.5, levi: 4.9 }, photo, note }   (scores go to one decimal, 0.1–5)
    Recipe stars = average of every family score ever given to that recipe.
    ========================================================================== */
 (function () {
   "use strict";
   const H = window.H, U = H.U, Store = H.Store, L = H.L, ui = H.ui, I = H.icon;
 
-  const dinnerOn = (iso) => L.planFor(iso).find((p) => p.slot === "dinner" && Store.get(p.recipe));
+  /* Nights we ate out aren't rated (nothing was cooked) */
+  const dinnerOn = (iso) => L.planFor(iso).find((p) => p.slot === "dinner" && Store.get(p.recipe) && !(L.isOut && L.isOut(p)));
   const rateId = (iso) => "rate_" + iso;
   const raters = (iso) => { const d = (L.diners ? L.diners(iso, "dinner") : []); return (d.length ? d : H.members().filter((m) => !m.baby).map((m) => m.id)).map((id) => H.member(id)).filter(Boolean); };
 
   /* ---------- averages ---------- */
   H.recipeRating = (rid) => {
+    if (rid === L.OUT_ID) return { avg: 0, n: 0, nights: 0 };
     let sum = 0, n = 0, nights = 0;
     Store.all("rating", (r) => r.recipe === rid).forEach((r) => { const v = Object.values(r.scores || {}).filter((x) => x > 0); if (v.length) nights++; v.forEach((x) => { sum += x; n++; }); });
     return { avg: n ? Math.round((sum / n) * 10) / 10 : 0, n, nights };
@@ -21,8 +23,11 @@
   H.starsText = (avg) => (avg ? `★ ${avg.toFixed(1)}` : "");
 
   /* ---------- star row (big, touch-friendly) ---------- */
+  /* Whole stars by tap, tenths with − / + (Levi’s 4.9 = tap 5 stars, then −). Stars fill partway for fractions. */
+  const fmtScore = (v) => (v ? (Number.isInteger(v) ? String(v) : v.toFixed(1)) : "–");
   const starRow = (iso, m, val) => `<div class="rate-row" style="--c:${U.esc(m.color)}">${ui.avatar(m, 40)}<span class="rr-n">${U.esc(m.name)}</span>
-    <div class="stars" role="radiogroup" aria-label="${U.esc(m.name)}’s rating">${[1, 2, 3, 4, 5].map((n) => `<button class="star ${n <= val ? "on" : ""}" data-act="rateStar" data-date="${iso}" data-who="${m.id}" data-n="${n}" role="radio" aria-checked="${n === val}" aria-label="${n} star${n > 1 ? "s" : ""}">★</button>`).join("")}</div></div>`;
+    <div class="stars" role="radiogroup" aria-label="${U.esc(m.name)}’s rating">${[1, 2, 3, 4, 5].map((n) => { const f = Math.max(0, Math.min(1, val - (n - 1))); return `<button class="star ${f >= 1 ? "on" : f > 0 ? "part" : ""}" style="--f:${Math.round(f * 100)}%" data-act="rateStar" data-date="${iso}" data-who="${m.id}" data-n="${n}" role="radio" aria-checked="${n === Math.ceil(val)}" aria-label="${n} star${n > 1 ? "s" : ""}">★</button>`; }).join("")}</div>
+    <div class="rr-fine"><button class="rr-nudge" data-act="rateNudge" data-date="${iso}" data-who="${m.id}" data-d="-1" ${val > 0.1 ? "" : "disabled"} aria-label="${U.esc(m.name)}: a tenth less">−</button><span class="rr-v num" aria-live="polite">${fmtScore(val)}</span><button class="rr-nudge" data-act="rateNudge" data-date="${iso}" data-who="${m.id}" data-d="1" ${val && val < 5 ? "" : "disabled"} aria-label="${U.esc(m.name)}: a tenth more">+</button></div></div>`;
   const rateBlock = (iso, { compact = false } = {}) => {
     const p = dinnerOn(iso); if (!p) return "";
     const r = Store.get(p.recipe), rec = Store.get(rateId(iso)) || {}, sc = rec.scores || {};
@@ -99,12 +104,19 @@
   H.act("rateSkip", (el) => { Store.local("rateSkip_" + el.dataset.date, 1); H.render(); });
 
   /* ---------- actions ---------- */
-  H.act("rateStar", (el) => {
-    const iso = el.dataset.date, p = dinnerOn(iso); if (!p) return;
+  const setScore = (iso, who, next) => {
+    const p = dinnerOn(iso); if (!p) return null;
     const cur = Store.get(rateId(iso)) || { id: rateId(iso), date: iso, scores: {} };
-    const n = +el.dataset.n, old = (cur.scores || {})[el.dataset.who];
-    const scores = Object.assign({}, cur.scores, { [el.dataset.who]: old === n ? 0 : n });
+    const val = next(+((cur.scores || {})[who]) || 0);
+    const scores = Object.assign({}, cur.scores, { [who]: val > 0 ? Math.round(Math.min(5, val) * 10) / 10 : 0 });
     Store.put("rating", Object.assign({}, cur, { date: iso, plan: p.id, recipe: p.recipe, scores }));
+    return { p, scores };
+  };
+  H.act("rateNudge", (el) => { setScore(el.dataset.date, el.dataset.who, (v) => (v ? Math.max(0.1, v + 0.1 * +el.dataset.d) : 0)); });
+  H.act("rateStar", (el) => {
+    const iso = el.dataset.date, n = +el.dataset.n;
+    const res = setScore(iso, el.dataset.who, (old) => (old === n ? 0 : n)); if (!res) return;
+    const { p, scores } = res;
     const people = raters(iso);
     if (people.every((m) => scores[m.id])) { const v = people.map((m) => scores[m.id]), avg = v.reduce((a, b) => a + b, 0) / v.length;
       if (avg >= 4.5) ui.celebrate("A family favorite!", "🏆", "Saved to favorites ❤️"), Store.patch(p.recipe, { fav: true });

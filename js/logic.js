@@ -407,6 +407,18 @@
     Store.patch(left.id, { date: nd, recipe: newDinner.recipe });
     return "updated";
   };
+  /* ---------- Ate out: a past dinner that was replaced by eating out ----------
+     plan.ateOut = { at, wasted: <recipe id that was planned>, bought: true|false }
+     bought = that dinner's groceries were in the Fry's order, so the food was paid for and not cooked. */
+  L.OUT_ID = "recipe_m_out";
+  L.isOut = (p) => !!p && (p.recipe === L.OUT_ID || !!p.ateOut);
+  L.outStats = (fromIso, toIso) => {
+    const dinners = Store.all("plan", (p) => p.slot === "dinner" && !p.leftover && p.date >= fromIso && p.date <= toIso && Store.get(p.recipe));
+    const out = dinners.filter(L.isOut), skipped = out.filter((p) => p.ateOut && p.ateOut.bought);
+    return { dinners: dinners.length, out: out.length, skipped: skipped.length, planned: out.length - skipped.length,
+      pct: dinners.length ? Math.round((out.length / dinners.length) * 100) : 0,
+      wastedRecipes: skipped.map((p) => p.ateOut.wasted).filter(Boolean) };
+  };
   L.planWeek = (monday) => { const out = {}; for (let i = 0; i < 7; i++) { const k = U.iso(U.addDays(monday, i)); out[k] = L.planFor(k); } return out; };
   const SING = { cups: "cup", heads: "head", pints: "pint", jars: "jar", crowns: "crown", bunches: "bunch", bags: "bag", scoops: "scoop", cans: "can", loaves: "loaf", packets: "packet", packs: "pack", boxes: "box", tubs: "tub", slices: "slice" };
   const PLUR = Object.fromEntries(Object.entries(SING).map(([p, s]) => [s, p]));
