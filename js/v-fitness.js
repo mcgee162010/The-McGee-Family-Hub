@@ -107,27 +107,32 @@
   const weekGrid = (map, ppl, r) => {
     const today = U.iso(U.today()), weekDays = isoList(r.start, r.end);
     const colHead = weekDays.map((d) => { const dt = U.parse(d); return `<span class="wk-d ${d === today ? "today" : ""}"><b>${U.dayName(dt, "narrow")}</b><span>${dt.getDate()}</span></span>`; }).join("");
+    const kfmt = (n) => (n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(n));
     const rows = ppl.map((m) => {
       const g = L.stepGoal(m.id);
-      let hits = 0;
+      let hits = 0, total = 0;
       const dots = weekDays.map((d) => {
         const dt = U.parse(d), n = (map[m.id] || {})[d] || 0, future = d > today, hit = !future && n >= g;
         const live = d === today && !hit;   // today isn't over yet: show progress, not a miss
         if (hit) hits++;
-        const pct = Math.min(100, Math.round((n / g) * 100));
+        if (!future) total += n;
+        const pct = Math.min(100, Math.round((n / g) * 100)), raw = Math.round((n / g) * 100);
         const cls = future ? "" : hit ? "hit" : live ? "live" : "miss";
-        const sym = future ? U.dayName(dt, "narrow") : hit ? "✓" : live ? `<span class="wd-ring" style="--p:${pct}"></span>` : "✕";
+        /* Each past/today cell: % of the daily goal, steps underneath. Color still means hit / missed / in progress. */
+        const sym = future ? U.dayName(dt, "narrow") : `<b>${raw}%</b><small>${kfmt(n)}</small>`;
         const state = future ? "upcoming" : hit ? "goal met" : live ? `in progress, ${pct}% of goal` : "goal missed";
-        return `<button type="button" class="wd ${cls} ${d === today ? "today" : ""}" data-act="logSteps" data-who="${m.id}" data-date="${d}" ${future ? "disabled" : ""} title="${U.fmtDate(dt)}${future ? "" : ` · ${n ? U.nf(n) + " steps" : "No steps"}`}" aria-label="${U.esc(m.name)} ${U.fmtDate(dt)}: ${state}">${sym}</button>`;
+        return `<button type="button" class="wd ${cls} ${d === today ? "today" : ""}" style="--p:${pct}" data-act="logSteps" data-who="${m.id}" data-date="${d}" ${future ? "disabled" : ""} title="${U.fmtDate(dt)}${future ? "" : ` · ${n ? U.nf(n) + " steps" : "No steps"}`}" aria-label="${U.esc(m.name)} ${U.fmtDate(dt)}: ${state}">${sym}</button>`;
       }).join("");
       const elapsed = weekDays.filter((d) => d <= today).length;
+      /* Week totals: steps so far, and % of the whole week's goal (goal × 7) */
+      const wkGoal = g * weekDays.length, wkPct = Math.round((total / wkGoal) * 100);
       return `<div class="wk-row" style="--c:${U.esc(m.color)}">
-        <button class="wk-who" data-act="logSteps" data-who="${m.id}">${ui.avatar(m, 44)}<div><b>${U.esc(m.name)}</b><div class="small muted">${hits} of ${elapsed} ${elapsed === 1 ? "day" : "days"} at ${U.nf(g)}</div></div></button>
+        <button class="wk-who" data-act="logSteps" data-who="${m.id}">${ui.avatar(m, 44)}<div><b>${U.esc(m.name)}</b><div class="small muted"><b class="wk-tot num">${U.nf(total)}</b> steps · ${hits} of ${elapsed} ${elapsed === 1 ? "day" : "days"} at ${U.nf(g)}</div></div></button>
         <div class="wk-dots">${dots}</div>
-        <div class="wk-goal ${hits >= elapsed && elapsed ? "met" : ""}" style="cursor:default"><span class="num">${hits}/${weekDays.length}</span><span class="tiny">this week</span></div></div>`;
+        <div class="wk-goal ${total >= wkGoal ? "met" : ""}" style="cursor:default;--p:${Math.min(100, wkPct)}" title="${U.nf(total)} of ${U.nf(wkGoal)} steps this week"><span class="num">${wkPct}%</span><span class="tiny">of ${kfmt(wkGoal)} week</span><i class="wk-bar"></i></div></div>`;
     }).join("");
     return `<section class="card" style="margin-bottom:var(--gap)">
-      <div class="card-head"><div class="h2"><span class="ico">${I.cal}</span>${st.offset === 0 ? "This week" : "Week"} <span class="small muted" style="font-weight:500;margin-left:6px">${label("week", r)}</span></div><span class="small muted">Green ✓ = goal hit · red ✕ = missed · ring = today in progress · tap any day to log</span></div>
+      <div class="card-head"><div class="h2"><span class="ico">${I.cal}</span>${st.offset === 0 ? "This week" : "Week"} <span class="small muted" style="font-weight:500;margin-left:6px">${label("week", r)}</span></div><span class="small muted">% of daily goal · green = hit · red = missed · today fills as you go · tap any day to log</span></div>
       <div class="wk-head"><span></span><div class="wk-dots">${colHead}</div><span></span></div>
       <div class="wk-people">${rows}</div>
     </section>`;
