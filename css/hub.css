@@ -1228,3 +1228,6 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
   .mu-ctrl { width: 100%; justify-content: center; }
   .mu-row { flex-direction: column; gap: 6px; } .mu-lbl { padding-top: 0; }
 }
+.mu-hint { margin: 8px 0 0 88px; }
+.mu-chip:disabled { opacity: .6; }
+@media (max-width: 640px) { .mu-hint { margin-left: 0; } }

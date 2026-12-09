@@ -62,7 +62,11 @@
     const j = await r.json().catch(() => null);
     if (!r.ok) {
       const msg = (j && j.error && j.error.message) || "Spotify error " + r.status;
-      throw new Error(r.status === 404 ? "No speaker is active. Pick a speaker first." : r.status === 403 ? (/premium/i.test(msg) ? "Spotify Premium is needed to control music" : "That speaker doesn’t allow this from here") : msg);
+      throw new Error(r.status === 404 ? "No speaker is active. Pick a speaker first."
+        : r.status === 403 && /premium/i.test(msg) ? "Spotify Premium is needed to control music"
+        : r.status === 403 && /user|registered|developer/i.test(msg) ? "This Spotify account isn’t allowed yet. Add its email in the Spotify developer dashboard → User Management."
+        : r.status === 403 ? "That speaker doesn’t allow this from here"
+        : r.status === 429 ? "Spotify is busy. Try again in a moment." : msg);
     }
     return j;
   };
@@ -73,8 +77,12 @@
     if (!tok() || (st.busy && !force)) return;
     st.busy = true;
     try {
-      const [now, dev] = await Promise.all([sp("/me/player?additional_types=episode").catch((e) => { if (e.message === "signin") throw e; return null; }), sp("/me/player/devices").catch(() => ({ devices: [] }))]);
-      st.now = now; st.devices = (dev && dev.devices) || []; st.err = ""; st.at = Date.now();
+      let devErr = "";
+      const [now, dev] = await Promise.all([
+        sp("/me/player?additional_types=episode").catch((e) => { if (e.message === "signin") throw e; return null; }),
+        sp("/me/player/devices").catch((e) => { if (e.message === "signin") throw e; devErr = e.message; return { devices: [] }; }),
+      ]);
+      st.now = now; st.devices = (dev && dev.devices) || []; st.err = devErr; st.at = Date.now();
     } catch (e) { st.err = e.message === "signin" ? "" : e.message; }
     st.busy = false;
     paint();
@@ -113,7 +121,13 @@
         </div>
       </div>
       ${vol != null ? `<div class="mu-vol"><span aria-hidden="true">🔈</span><input type="range" min="0" max="100" step="5" value="${vol}" data-change="musicVol" aria-label="Volume"><span aria-hidden="true">🔊</span></div>` : ""}
-      <div class="mu-row"><span class="mu-lbl">Speakers</span><div class="mu-chips">${st.devices.length ? st.devices.map((d) => `<button class="mu-chip ${d.is_active ? "on" : ""}" data-act="musicDevice" data-id="${U.esc(d.id)}">${DEV_ICON[d.type] || "🔊"} ${U.esc(d.name)}</button>`).join("") : `<span class="small muted">No speakers found. Open the Sonos or Spotify app once so they wake up.</span>`}<button class="mu-chip ghost" data-act="musicRefresh" aria-label="Refresh speakers">↻</button></div></div>
+      <div class="mu-row"><span class="mu-lbl">Speakers</span><div class="mu-chips">
+        ${st.devices.map((d) => `<button class="mu-chip ${d.is_active ? "on" : ""}" data-act="musicDevice" data-id="${U.esc(d.id)}" data-name="${U.esc(d.name)}">${DEV_ICON[d.type] || "🔊"} ${U.esc(d.name)}${d.is_active ? " ✓" : ""}</button>`).join("")}
+        ${isAppleTablet() && !st.devices.some((d) => d.type === "Tablet") ? `<button class="mu-chip" data-act="musicThisIpad">📱 This iPad</button>` : ""}
+        <button class="mu-chip ghost" data-act="musicRefresh" aria-label="Look for speakers again" ${st.busy ? "disabled" : ""}>${st.busy ? "Looking…" : "↻ Find speakers"}</button>
+        <button class="mu-chip ghost" data-act="musicSpeakerHelp" aria-label="Why isn't my speaker listed?">ⓘ</button>
+      </div></div>
+      ${!st.devices.length && !st.busy && !st.err ? `<div class="mu-hint small muted">Spotify only lists speakers that are awake. Open the <b>Sonos</b> app (or Spotify on a phone) for a moment, then tap <b>Find speakers</b>.</div>` : ""}
       <div class="mu-row"><span class="mu-lbl">Playlists</span><div class="mu-chips">${pls.map((p) => `<button class="mu-chip pl" data-act="musicPlaylist" data-uri="${U.esc(p.uri)}">${U.esc(p.emoji || "🎶")} ${U.esc(p.name)}</button>`).join("")}<button class="mu-chip ghost" data-act="musicPickPlaylists">${pls.length ? "Edit" : "+ Add family playlists"}</button></div></div>
       ${st.err ? `<div class="mu-err small">${U.esc(st.err)}</div>` : ""}
       <div class="mu-foot tiny faint">HomePods: start music from your phone, then control it here.</div>
@@ -125,7 +139,38 @@
   const activeId = () => (st.now && st.now.device && st.now.device.id) || (st.devices.find((d) => d.is_active) || {}).id || "";
   H.act("musicSignIn", () => H.musicSignIn());
   H.act("musicSignOut", () => H.musicSignOut());
-  H.act("musicRefresh", () => refresh(true));
+  const isAppleTablet = () => /iPad/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  H.act("musicRefresh", async () => {
+    st.busy = true; st.err = ""; paint();
+    await refresh(true);
+    ui.toast(st.err ? st.err : st.devices.length ? `Found ${U.plural(st.devices.length, "speaker")}` : "No speakers awake right now");
+  });
+  /* The iPad itself: web pages can't be a Spotify speaker on iPadOS, but the Spotify app can.
+     Opening it makes this iPad show up as a speaker (and its AirPlay button reaches the HomePods). */
+  H.act("musicThisIpad", () => {
+    const s = ui.sheet({
+      title: "Play on this iPad", eyebrow: "Music",
+      body: `<p style="margin-top:0">Spotify lets the <b>Spotify app</b> play on the iPad, but not a web page like the hub. Here’s the quickest way:</p>
+        <ol style="line-height:1.7;padding-left:20px">
+          <li>Tap <b>Open Spotify</b> below. (If Guided Access is on, end it first: triple-click the top button.)</li>
+          <li>Start any song in Spotify, then come back to the hub.</li>
+          <li>Tap <b>↻ Find speakers</b>. This iPad now shows up as a speaker you can control from here.</li>
+        </ol>
+        <p class="small muted">Want the <b>HomePods</b>? In the Spotify app, tap the speaker icon → <b>AirPlay or Bluetooth</b> and pick them. The hub then controls play, pause and skip.</p>`,
+      foot: `<div class="r"><button class="btn" data-close>Close</button><a class="btn primary" href="spotify:" data-open>Open Spotify</a></div>`,
+      onMount: (el) => { el.querySelector("[data-open]").onclick = () => setTimeout(() => s.close(), 300); },
+    });
+  });
+  H.act("musicSpeakerHelp", () => ui.sheet({
+    title: "Why isn’t my speaker listed?", eyebrow: "Music",
+    body: `<ul style="line-height:1.7;padding-left:20px;margin-top:0">
+      <li><b>Sonos:</b> shows up when it’s awake. Open the Sonos app for a few seconds, then tap <b>Find speakers</b>. Grouped rooms appear as one speaker.</li>
+      <li><b>HomePods and AirPlay speakers:</b> Spotify can’t see them from here. Start music on a phone or the iPad’s Spotify app and pick them with AirPlay. The hub then controls play, pause and skip.</li>
+      <li><b>This iPad:</b> open the Spotify app on it once (see <b>📱 This iPad</b>).</li>
+      <li><b>Phones:</b> appear while the Spotify app is open on them.</li>
+      <li>All speakers must use the <b>same Spotify account</b> that’s connected here.</li>
+    </ul>`,
+  }));
   H.act("musicCmd", (el) => {
     const c = el.dataset.c;
     if (c === "play" && !activeId() && st.devices[0]) return run(() => sp("/me/player", { method: "PUT", body: { device_ids: [st.devices[0].id], play: true } }));
@@ -133,7 +178,10 @@
     if (st.now) st.now.is_playing = c === "play" ? true : c === "pause" ? false : st.now.is_playing; paint();
     run(() => sp(path[0], { method: path[1] }));
   });
-  H.act("musicDevice", (el) => run(() => sp("/me/player", { method: "PUT", body: { device_ids: [el.dataset.id], play: !!(st.now && st.now.is_playing) } }), "Switched speaker"));
+  H.act("musicDevice", (el) => {
+    st.devices.forEach((d) => (d.is_active = d.id === el.dataset.id)); paint();
+    run(() => sp("/me/player", { method: "PUT", body: { device_ids: [el.dataset.id], play: true } }), `🔊 Playing on ${el.dataset.name || "that speaker"}`);
+  });
   let volT = null;
   H.act("musicVol", (el) => { clearTimeout(volT); const v = +el.value; volT = setTimeout(() => run(() => sp(`/me/player/volume?volume_percent=${v}`, { method: "PUT" })), 250); });
   H.act("musicPlaylist", (el) => {
