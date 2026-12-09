@@ -168,10 +168,37 @@
     /* Heartbeat from the server (every run, even if nothing changed); falls back to the newest synced step record */
     const beat = (Store.get(`stepsync_${who}`) || {}).at || 0;
     const last = Math.max(beat, Store.all("steps", (r) => r.who === who && (r.src === "watch" || r.src === "shortcut")).reduce((mx, r) => Math.max(mx, r.at || 0), 0));
-    if (!last) return "";
+    const info = `<span class="ts-info" role="button" tabindex="0" data-act="syncInfo" data-who="${who}" aria-label="How Watch sync works">ⓘ</span>`;
+    if (!last) return (H.member(who) || {}).kid ? "" : `<div class="ts-sync">⌚ Not syncing yet ${info}</div>`;
     const d = new Date(last), today = U.sameDay(d, U.today()), stale = U.daysBetween(d, U.today()) >= 2;
-    return `<div class="ts-sync ${stale ? "stale" : ""}">⌚ ${stale ? "No Watch sync since " + U.relDayIn(d) : "Synced " + (today ? U.fmtTime(d) : U.relDayIn(d) + " " + U.fmtTime(d))}</div>`;
+    return `<div class="ts-sync ${stale ? "stale" : ""}">⌚ ${stale ? "No Watch sync since " + U.relDayIn(d) : "Synced " + (today ? U.fmtTime(d) : U.relDayIn(d) + " " + U.fmtTime(d))} ${info}</div>`;
   };
+  /* ⓘ next to the sync line: what triggers a sync, how to sync now, and what to check if it stops */
+  H.act("syncInfo", (el, e) => {
+    e && e.stopPropagation && e.stopPropagation();
+    const who = el.dataset.who, m = H.member(who) || { name: "" }, beat = Store.get(`stepsync_${who}`);
+    const when = beat && beat.at ? `${U.relDay(new Date(beat.at))} at ${U.fmtTime(new Date(beat.at))}` : "";
+    ui.sheet({
+      title: "How Watch steps sync", eyebrow: U.esc(m.name),
+      body: `<div class="sync-help">
+        ${when ? `<div class="sh-last">Last sync <b>${U.esc(when)}</b>${beat.changed ? ` · ${U.plural(beat.changed, "day")} updated` : " · no changes"}</div>` : `<div class="sh-last">No sync from ${U.esc(m.name)}’s iPhone yet. It needs the “Sync steps to Hub” Shortcut and a private key.</div>`}
+        <div class="sh-flow"><span>⌚ Watch</span><i>›</i><span>❤️ Health on iPhone</span><i>›</i><span>⚡ Shortcut</span><i>›</i><span>🏡 Hub</span></div>
+        <h3 class="h3">What starts a sync</h3>
+        <ul><li>The <b>“Sync steps to Hub”</b> Shortcut runs on its own at <b>9 AM, noon, 3 PM, 6 PM and 9 PM</b>.</li>
+          <li>It also runs when the iPhone is <b>plugged in to charge</b>, which catches the end of the day overnight.</li>
+          <li>Each run sends the <b>last 7 days</b>, so a missed run fills in the next time.</li></ul>
+        <h3 class="h3">Sync right now</h3>
+        <ul><li>On the iPhone, open <b>Shortcuts</b> and tap <b>Sync steps to Hub</b>.</li>
+          <li>Or say <b>“Hey Siri, Sync steps to Hub.”</b></li></ul>
+        <h3 class="h3">If the numbers look behind</h3>
+        <ul><li><b>Phone was locked:</b> iOS hides Health data while the phone is locked, so that run sends nothing. The next unlocked run catches up.</li>
+          <li><b>Watch hasn’t passed its steps to the iPhone yet:</b> open the Fitness app on the iPhone for a moment, then sync.</li>
+          <li><b>Red “No Watch sync” for 2 days:</b> the automations have stopped. In Shortcuts › Automation, check that each one is on and set to <b>Run Immediately</b>.</li>
+          <li><b>New Watch or iPhone:</b> update the <b>Source</b> in the Shortcut’s “Find Health Samples” step to the new device.</li></ul>
+      </div>`,
+      foot: `<div class="r"><button class="btn primary" data-close>Got it</button></div>`,
+    });
+  });
   /* Today: each person's progress to their goal, big and simple */
   const todayPanel = (map, ppl) => {
     if (st.offset || st.period !== "week") return "";
