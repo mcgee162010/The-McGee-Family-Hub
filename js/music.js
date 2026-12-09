@@ -87,9 +87,14 @@
     st.busy = false;
     paint();
   };
-  const paint = () => { const box = document.getElementById("music"); if (box) box.outerHTML = H.musicCard(); };
-  setInterval(() => { if (tok() && document.getElementById("music") && !document.hidden && !document.documentElement.classList.contains("is-night")) refresh(); }, 10000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && document.getElementById("music")) refresh(); });
+  const paint = () => {
+    const box = document.getElementById("music"); if (box) box.outerHTML = H.musicCard();
+    const mini = document.getElementById("music-mini"); if (mini) mini.outerHTML = H.musicMini();
+    const nav = document.querySelector('.rail [data-nav="music"]'); if (nav) nav.classList.toggle("playing", !!(st.now && st.now.is_playing));
+  };
+  const onScreen = () => document.getElementById("music") || document.getElementById("music-mini");
+  setInterval(() => { if (tok() && onScreen() && !document.hidden && !document.documentElement.classList.contains("is-night")) refresh(); }, 10000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && onScreen()) refresh(); });
 
   /* ---------- family playlists (synced like everything else; no secrets) ---------- */
   const playlists = () => (Store.settings().playlists || []);
@@ -98,7 +103,7 @@
   const DEV_ICON = { Speaker: "🔊", Computer: "💻", Smartphone: "📱", Tablet: "📱", TV: "📺", AVR: "🔊", CastAudio: "🔊" };
   H.musicCard = () => {
     const t = tok();
-    if (!t) return `<section class="card col-12 music" id="music" aria-label="Music">
+    if (!t) return `<section class="card music full" id="music" aria-label="Music">
       <div class="mu-empty"><span class="mu-logo" aria-hidden="true">🎵</span><div class="grow"><div class="h3">Music</div><div class="small muted">Connect Spotify to play to the Sonos speakers and control what’s playing from here.</div></div>
       <button class="btn primary" data-act="musicSignIn">Connect Spotify</button></div></section>`;
     const n = st.now, item = n && n.item, dev = n && n.device, playing = n && n.is_playing;
@@ -106,7 +111,7 @@
     const sub = item ? (item.artists ? item.artists.map((a) => a.name).join(", ") : (item.show && item.show.name) || "") : "";
     const vol = dev && dev.volume_percent != null && dev.supports_volume !== false ? dev.volume_percent : null;
     const pls = playlists();
-    return `<section class="card col-12 music" id="music" aria-label="Music">
+    return `<section class="card music full" id="music" aria-label="Music"><div class="mu-cols"><div class="mu-left">
       <div class="mu-top">
         <div class="mu-art" style="${art ? `background-image:url('${U.esc(art.url)}')` : ""}">${art ? "" : "🎵"}</div>
         <div class="mu-meta">
@@ -120,7 +125,13 @@
           <button class="mu-b" data-act="musicCmd" data-c="next" aria-label="Next" ${dev ? "" : "disabled"}>⏭</button>
         </div>
       </div>
-      ${vol != null ? `<div class="mu-vol"><span aria-hidden="true">🔈</span><input type="range" min="0" max="100" step="5" value="${vol}" data-change="musicVol" aria-label="Volume"><span aria-hidden="true">🔊</span></div>` : ""}
+      ${vol != null ? `<div class="mu-vol">
+        <button class="mu-b mu-vb" data-act="musicVolStep" data-d="-10" aria-label="Volume down" ${vol <= 0 ? "disabled" : ""}>−</button>
+        <div class="mu-vpct"><span class="num">${vol}%</span><span class="tiny faint">${U.esc(dev.name)} volume</span></div>
+        <button class="mu-b mu-vb" data-act="musicVolStep" data-d="10" aria-label="Volume up" ${vol >= 100 ? "disabled" : ""}>+</button>
+        <button class="mu-chip ghost" data-act="musicSlider" aria-label="Fine volume" aria-expanded="${!!st.slider}">🔊</button>
+      </div>${st.slider ? `<div class="mu-slider"><input type="range" min="0" max="100" step="1" value="${vol}" data-change="musicVol" aria-label="Volume"></div>` : ""}` : ""}
+      </div><div class="mu-right">
       <div class="mu-row"><span class="mu-lbl">Speakers</span><div class="mu-chips">
         ${st.devices.map((d) => `<button class="mu-chip ${d.is_active ? "on" : ""}" data-act="musicDevice" data-id="${U.esc(d.id)}" data-name="${U.esc(d.name)}">${DEV_ICON[d.type] || "🔊"} ${U.esc(d.name)}${d.is_active ? " ✓" : ""}</button>`).join("")}
         ${isAppleTablet() && !st.devices.some((d) => d.type === "Tablet") ? `<button class="mu-chip" data-act="musicThisIpad">📱 This iPad</button>` : ""}
@@ -131,8 +142,27 @@
       <div class="mu-row"><span class="mu-lbl">Playlists</span><div class="mu-chips">${pls.map((p) => `<button class="mu-chip pl" data-act="musicPlaylist" data-uri="${U.esc(p.uri)}">${U.esc(p.emoji || "🎶")} ${U.esc(p.name)}</button>`).join("")}<button class="mu-chip ghost" data-act="musicPickPlaylists">${pls.length ? "Edit" : "+ Add family playlists"}</button></div></div>
       ${st.err ? `<div class="mu-err small">${U.esc(st.err)}</div>` : ""}
       <div class="mu-foot tiny faint">HomePods: start music from your phone, then control it here.</div>
+    </div></div></section>`;
+  };
+
+  /* Home: a slim now-playing bar (only when connected and something is on). Tap it for the Music screen. */
+  H.musicMini = () => {
+    const n = st.now, item = n && n.item;
+    if (!tok() || !item) return `<div id="music-mini" hidden></div>`;
+    const art = ((item.album && item.album.images) || item.images || []).slice(-1)[0], playing = n.is_playing;
+    const sub = item.artists ? item.artists.map((a) => a.name).join(", ") : (item.show && item.show.name) || "";
+    return `<section class="music-mini col-12" id="music-mini" aria-label="Now playing">
+      <a href="#music" class="mm-open"><span class="mm-art" style="${art ? `background-image:url('${U.esc(art.url)}')` : ""}">${art ? "" : "🎵"}</span>
+        <span class="mm-meta"><span class="eyebrow">${playing ? "Now playing" : "Paused"}${n.device ? " · " + U.esc(n.device.name) : ""}</span><b>${U.esc(item.name)}</b><span class="small muted">${U.esc(sub)}</span></span></a>
+      ${n.device && n.device.volume_percent != null && n.device.supports_volume !== false ? `<button class="mu-b mm-b" data-act="musicVolStep" data-d="-10" aria-label="Volume down">−</button><button class="mu-b mm-b" data-act="musicVolStep" data-d="10" aria-label="Volume up">+</button>` : ""}
+      <button class="mu-b mm-play" data-act="musicCmd" data-c="${playing ? "pause" : "play"}" aria-label="${playing ? "Pause" : "Play"}">${playing ? I.pause : I.play}</button>
+      <button class="mu-b mm-b" data-act="musicCmd" data-c="next" aria-label="Next">⏭</button>
     </section>`;
   };
+
+  /* Music screen (sidebar) */
+  H.view("music", () => `<div class="page-head"><div><div class="eyebrow">Music</div><h1 class="display">What’s playing</h1></div></div>
+    <div class="music-page">${H.musicCard()}</div>`);
 
   /* ---------- actions ---------- */
   const run = async (fn, okMsg) => { try { await fn(); if (okMsg) ui.toast(okMsg); setTimeout(() => refresh(true), 700); } catch (e) { if (e.message === "signin") { H.render(); return; } st.err = e.message; paint(); } };
@@ -183,6 +213,13 @@
     run(() => sp("/me/player", { method: "PUT", body: { device_ids: [el.dataset.id], play: true } }), `🔊 Playing on ${el.dataset.name || "that speaker"}`);
   });
   let volT = null;
+  H.act("musicVolStep", (el) => {
+    const dev = st.now && st.now.device; if (!dev || dev.volume_percent == null) return;
+    const v = Math.max(0, Math.min(100, Math.round((dev.volume_percent + +el.dataset.d) / 10) * 10));
+    dev.volume_percent = v; paint();
+    clearTimeout(volT); volT = setTimeout(() => run(() => sp(`/me/player/volume?volume_percent=${v}`, { method: "PUT" })), 300);
+  });
+  H.act("musicSlider", () => { st.slider = !st.slider; paint(); });
   H.act("musicVol", (el) => { clearTimeout(volT); const v = +el.value; volT = setTimeout(() => run(() => sp(`/me/player/volume?volume_percent=${v}`, { method: "PUT" })), 250); });
   H.act("musicPlaylist", (el) => {
     const id = activeId() || (st.devices[0] && st.devices[0].id);
