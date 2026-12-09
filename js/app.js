@@ -27,13 +27,15 @@
     ["grocery", "Grocery", I.cart], ["fitness", "Fitness", I.fit], ["chores", "Chores", I.chore], ["routines", "Routines", I.routine, true],
     ["memories", "Memories", I.memory, true], ["settings", "Settings", I.gear],
   ];
+  /* iPhone tab bar: 5 tabs (HIG), the rest live under More */
+  const PHONE_TABS = ["home", "calendar", "meals", "grocery", "chores"];
   H.views = {};
   H.view = (name, render) => { H.views[name] = render; };
   const shell = () => `
     <div class="app">
       <aside class="rail" aria-label="Main">
         <a href="#home" aria-label="Home">${H.mark(52)}</a>
-        <nav>${NAV.map(([k, label, icon, soon]) => `<a href="#${k}" data-nav="${k}" class="${soon ? "soon" : ""}" ${soon ? 'aria-disabled="true" title="Coming in the next phase"' : ""}>${icon}<span>${label}</span></a>`).join("")}</nav>
+        <nav>${NAV.map(([k, label, icon, soon]) => `<a href="#${k}" data-nav="${k}" class="${soon ? "soon" : ""} ${PHONE_TABS.includes(k) ? "" : "rail-extra"}" ${soon ? 'aria-disabled="true" title="Coming in the next phase"' : ""}>${icon}<span>${label}</span></a>`).join("")}<button type="button" class="nav rail-more" data-act="moreTabs" aria-label="More">${I.more || "•••"}<span>More</span></button></nav>
         <div class="foot">
           <button class="nav" data-act="search" aria-label="Search">${I.search}<span>Search</span></button>
         </div>
@@ -49,6 +51,7 @@
     const view = H.views[name] ? name : "home";
     current = { name: view, arg: rest.join("/") };
     ui.$$(".rail [data-nav]").forEach((a) => a.classList.toggle("on", a.dataset.nav === view));
+    const mb = document.querySelector(".rail-more"); if (mb) mb.classList.toggle("on", !PHONE_TABS.includes(view));
     H.render();
     const main = ui.$("#main"); if (main) main.scrollTop = 0; scrollTo(0, 0);
   };
@@ -244,6 +247,14 @@
   H.act("quickGrocery", () => H.groceryAdd && H.groceryAdd());
   H.act("quickMeal", () => H.mealPick && H.mealPick({ date: U.iso(U.today()), slot: "dinner" }));
   H.act("quickChore", () => H.choreForm && H.choreForm({}));
+  H.act("moreTabs", () => {
+    const extra = NAV.filter(([k, , , soon]) => !PHONE_TABS.includes(k) && !soon);
+    const s = ui.sheet({
+      title: "More",
+      body: `<div class="more-grid">${extra.map(([k, label, icon]) => `<a href="#${k}" class="more-tile" data-go="${k}">${icon}<span>${label}</span></a>`).join("")}<button type="button" class="more-tile" data-go="__search">${I.search}<span>Search</span></button></div>`,
+      onMount: (el) => el.querySelectorAll("[data-go]").forEach((a) => (a.onclick = (e) => { s.close(); if (a.dataset.go === "__search") { e.preventDefault(); H.actions.search(); } })),
+    });
+  });
   H.act("search", () => {
     const s = ui.sheet({
       title: "Search", wide: true, body: `<input class="input" id="q" placeholder="Search events, meals, chores, groceries…" autocomplete="off"><div class="list search-res" id="qr" style="margin-top:12px"></div>`,
