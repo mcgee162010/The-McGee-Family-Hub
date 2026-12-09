@@ -154,6 +154,46 @@
     </section>`;
   };
 
+  /* ---------- Rate: last night's dinner + today's (or the last) school lunch, big faces ---------- */
+  const FACES = [[1, "😖", "Yuck"], [2, "😕", "Meh"], [3, "🙂", "OK"], [4, "😋", "Yum"], [5, "🤩", "Love it"]];
+  const lastDinner = () => {
+    for (let i = (new Date().getHours() >= 18 ? 0 : 1); i <= 3; i++) {
+      const iso = U.iso(U.addDays(U.today(), -i)), p = L.planFor(iso).find((x) => x.slot === "dinner" && !x.leftover && Store.get(x.recipe) && !(L.isOut && L.isOut(x)));
+      if (p && (L.diners ? L.diners(iso, "dinner").includes(KID) : true)) return { iso, p, r: Store.get(p.recipe), score: ((Store.get("rate_" + iso) || {}).scores || {})[KID] || 0, i };
+    }
+    return null;
+  };
+  const lastLunch = () => {
+    for (let i = (new Date().getHours() >= 12 ? 0 : 1); i <= 4; i++) {
+      const iso = U.iso(U.addDays(U.today(), -i)), p = L.planFor(iso).find((x) => x.slot === "school" && Store.get(x.recipe));
+      if (p) return { iso, p, r: Store.get(p.recipe), score: (Store.get("lrate_" + iso) || {}).score || 0, i };
+    }
+    return null;
+  };
+  const faceRow = (kind, iso, score) => `<div class="lv-faces" role="radiogroup">${FACES.map(([n, e, l]) => `<button type="button" class="lv-face ${score === n ? "on" : ""}" data-act="levRate" data-k="${kind}" data-date="${iso}" data-n="${n}" role="radio" aria-checked="${score === n}" aria-label="${l}"><span>${e}</span><small>${l}</small></button>`).join("")}</div>`;
+  const rateCards = () => {
+    const d = lastDinner(), l = lastLunch(); if (!d && !l) return "";
+    const when = (i, meal) => (i === 0 ? `today’s ${meal}` : i === 1 ? (meal === "dinner" ? "last night’s dinner" : "yesterday’s lunch") : `${U.dayName(U.addDays(U.today(), -i), "long")}’s ${meal}`);
+    return `<div class="lv-top">
+      ${d ? `<section class="lv-card lv-rate"><div class="grow"><div class="lv-lbl">⭐ Rate ${when(d.i, "dinner")}</div><div class="lv-h">${d.r.emoji || "🍽️"} ${U.esc(d.r.name)}</div>${faceRow("dinner", d.iso, Math.round(d.score))}</div></section>` : ""}
+      ${l ? `<section class="lv-card lv-rate"><div class="grow"><div class="lv-lbl">⭐ Rate ${when(l.i, "lunch")}</div><div class="lv-h">${l.r.emoji || "🎒"} ${U.esc(l.r.name)}</div>${faceRow("lunch", l.iso, l.score)}</div></section>` : ""}
+    </div>`;
+  };
+
+  /* ---------- Wish list + Christmas list (synced, so Mom and Dad see them) ---------- */
+  const LIST_EMO = ["🎁", "🧸", "🚲", "🎮", "📚", "⚽", "🦖", "🚀", "🎨", "🧩", "🏀", "🎧"];
+  const listItems = (list) => Store.all("wish", (w) => w.who === KID && w.list === list && !w.done).sort((a, b) => (a.at || 0) - (b.at || 0));
+  const listCard = (list) => {
+    const xmasSeason = U.today().getMonth() >= 9; // Oct–Dec
+    const meta = list === "xmas" ? { t: "🎄 My Christmas list", cls: "lv-xlist", empty: "What would you love for Christmas?" } : { t: "⭐ My wish list", cls: "lv-wlist", empty: "Something you’re saving stars or dreaming about?" };
+    if (list === "xmas" && !xmasSeason && !listItems("xmas").length) return "";
+    const items = listItems(list);
+    return `<section class="lv-card ${meta.cls}"><div class="grow">
+      <div class="lv-lt"><div class="lv-lbl">${meta.t}</div><span class="lv-count">${items.length}</span></div>
+      <div class="lv-wishes">${items.map((w) => `<div class="lv-wish"><span>${U.esc(w.emoji || "🎁")}</span><b>${U.esc(w.title)}</b><button class="lv-x" data-act="levWishDel" data-id="${w.id}" aria-label="Remove ${U.esc(w.title)}">×</button></div>`).join("") || `<div class="lv-s">${meta.empty}</div>`}</div>
+      <button class="lv-btn lv-add" data-act="levWishAdd" data-list="${list}">+ Add</button></div></section>`;
+  };
+
   H.view("levi", () => {
     const m = H.member(KID); if (!m) return `<div class="empty">Levi isn’t set up on this device yet.</div>`;
     const snow = U.today().getMonth() === 11 ? `<div class="lv-snowfall" aria-hidden="true">${Array.from({ length: 16 }, (_, i) => `<i style="--x:${(i * 6.3 + 2) % 100}%;--d:${7 + (i % 5) * 1.6}s;--w:${-(i % 7) * 1.3}s;--s:${12 + (i % 4) * 5}px">${i % 4 ? "❄" : "✦"}</i>`).join("")}</div>` : "";
@@ -167,11 +207,44 @@
       <div class="lv-top">${myWeek()}${birthday()}</div>
       <div class="lv-top">${encourage()}</div>
       <div class="lv-top">${funRow()}</div>
+      ${rateCards()}
       ${H.kidBoard ? H.kidBoard(KID) : ""}
       <div class="lv-row">${tonight()}${lunch()}${steps()}</div>
+      <div class="lv-top">${listCard("xmas")}${listCard("wish")}</div>
     </div>`;
   });
 
+  H.act("levRate", (el) => {
+    const iso = el.dataset.date, n = +el.dataset.n;
+    if (el.dataset.k === "dinner") {
+      const p = L.planFor(iso).find((x) => x.slot === "dinner" && !x.leftover); if (!p) return;
+      const cur = Store.get("rate_" + iso) || { id: "rate_" + iso, date: iso, scores: {} };
+      Store.put("rating", Object.assign({}, cur, { date: iso, plan: p.id, recipe: p.recipe, scores: Object.assign({}, cur.scores, { [KID]: n }) }));
+    } else {
+      const p = L.planFor(iso).find((x) => x.slot === "school"); if (!p) return;
+      Store.put("lunchrating", { id: "lrate_" + iso, date: iso, plan: p.id, recipe: p.recipe, who: KID, score: n });
+    }
+    if (n >= 4) ui.confetti && ui.confetti(30);
+    ui.toast(n >= 4 ? "Yum! Thanks, Levi! 😋" : n <= 2 ? "Got it. We’ll remember! 👍" : "Thanks for telling us!");
+  });
+  H.act("levWishAdd", (el) => {
+    const list = el.dataset.list;
+    const s = ui.sheet({
+      title: list === "xmas" ? "Add to my Christmas list 🎄" : "Add to my wish list ⭐",
+      body: `<form id="wf"><div class="field"><label>What is it?</label><input class="input lv-in" name="title" required maxlength="60" placeholder="${list === "xmas" ? "A new bike…" : "A LEGO set…"}" autocomplete="off"></div>
+        <div class="field"><span class="lbl">Pick a picture</span>${ui.emojiPicker("emoji", "🎁", LIST_EMO)}</div></form>`,
+      foot: `<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Add it!</button></div>`,
+      onMount: (box) => {
+        const f = box.querySelector("#wf"), go = () => { if (!f.reportValidity()) return; const d = ui.formData(f); Store.put("wish", { who: KID, list, title: d.title.trim(), emoji: d.emoji || "🎁", at: Date.now() }); s.close(); ui.confetti && ui.confetti(30); ui.toast("Added! Mom and Dad can see it 💛"); };
+        box.querySelector("[data-save]").onclick = go; f.addEventListener("submit", (e) => { e.preventDefault(); go(); });
+      },
+    });
+  });
+  H.act("levWishDel", async (el) => {
+    const w = Store.get(el.dataset.id); if (!w) return;
+    if (!(await ui.confirm(`Take “${w.title}” off your list?`, { ok: "Yes, remove it", danger: false }))) return;
+    ui.softDelete ? ui.softDelete(w.id, "Removed") : Store.del(w.id);
+  });
   H.act("levJoke", (el) => { el.classList.toggle("open"); if (el.classList.contains("open")) ui.confetti && ui.confetti(24); });
   H.act("levParty", (el) => { ui.confetti && ui.confetti(40); el.classList.remove("wiggle"); void el.offsetWidth; el.classList.add("wiggle"); });
 

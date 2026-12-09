@@ -1362,3 +1362,24 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 .levi-tab .kid { box-shadow: 0 8px 24px rgba(120, 90, 30, .12); }
 @media (prefers-reduced-motion: reduce) { .lv-card, .lv-snowfall i, .wiggle { animation: none !important; } .lv-snowfall { display: none; } }
 @media (max-width: 640px) { .levi-tab { padding: 10px; border-radius: 22px; } .lv-stars { min-height: 52px; font-size: 24px; padding: 0 16px; } .lv-hello .av { --s: 52px !important; } }
+
+/* ---------- Levi: rate meals + wish / Christmas lists ---------- */
+.lv-rate { background: linear-gradient(160deg, #FFF1DA, #FFE2C2); align-items: flex-start; }
+.lv-faces { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; }
+.lv-face { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 72px; border: 0; border-radius: 18px; background: rgba(255,255,255,.75); cursor: pointer; box-shadow: 0 4px 0 #EBCFA6; font: inherit; color: #5A3E12; }
+.lv-face span { font-size: 34px; line-height: 1; transition: transform .25s var(--spring); }
+.lv-face small { font: 800 12px var(--round); }
+.lv-face:active { transform: translateY(3px); box-shadow: 0 1px 0 #EBCFA6; }
+.lv-face.on { background: #fff; box-shadow: 0 0 0 3px #E58E3A, 0 4px 0 #B8661F; }
+.lv-face.on span { transform: scale(1.2); }
+.lv-xlist { background: linear-gradient(160deg, #E3F2E1, #F7DAD4); align-items: flex-start; }
+.lv-wlist { background: linear-gradient(160deg, #FFF6D6, #FDE7B8); align-items: flex-start; }
+.lv-lt { display: flex; align-items: center; gap: 8px; }
+.lv-count { min-width: 28px; height: 28px; padding: 0 8px; border-radius: 99px; background: #fff; display: grid; place-items: center; font: 800 14px var(--round); color: #7A5A22; }
+.lv-wishes { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.lv-wish { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 4px 4px 12px; border-radius: 16px; background: #fff; box-shadow: 0 3px 0 rgba(0,0,0,.06); color: #3F2E14; }
+.lv-wish span { font-size: 24px; } .lv-wish b { font: 800 16px var(--round); }
+.lv-x { width: 40px; height: 40px; border: 0; border-radius: 12px; background: transparent; color: #B0896A; font-size: 24px; cursor: pointer; }
+.lv-add { align-self: flex-start; }
+.lv-in { font-size: 20px; min-height: 52px; }
+@media (max-width: 640px) { .lv-faces { gap: 4px; } .lv-face { min-height: 64px; } .lv-face span { font-size: 28px; } .lv-face small { font-size: 10px; } }
