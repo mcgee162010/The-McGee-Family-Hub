@@ -859,6 +859,7 @@ button, .kcard, .shop-item, .mcard, .rail a, .person, .quick button, .seg button
 .dc-ord { font: 600 13px var(--sans); padding: 5px 10px; border-radius: 999px; }
 .dc-ord.ok { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
 .dc-ord.miss { background: color-mix(in srgb, var(--warn) 16%, transparent); color: #8A5F14; }
+.dc-ord:not(.ok):not(.miss) { background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink-3); }
 .dc-add { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 2px dashed var(--hair-2); border-radius: 14px; background: none; color: var(--ink-3); font: 600 16px var(--sans); cursor: pointer; min-height: 88px; }
 .dcard.empty { background: transparent; box-shadow: none; }
 .dcard.drop { box-shadow: 0 0 0 2.5px var(--forest); background: var(--sage-pale); }
@@ -1057,3 +1058,5 @@ a.btn { text-decoration: none; }
 .paste-box summary { cursor: pointer; font: 600 15px var(--sans); min-height: 32px; display: flex; align-items: center; list-style: none; }
 .paste-box summary::-webkit-details-marker { display: none; }
 .paste-in { margin-top: 10px; }
+.ts-sync { font-size: 12px; color: var(--ink-3); margin-top: 2px; }
+.ts-sync.stale { color: #B5523F; font-weight: 600; }

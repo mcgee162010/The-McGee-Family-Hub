@@ -163,6 +163,13 @@
     </section>`;
   };
 
+  /* When the Watch (iPhone Shortcut) last sent steps. Stale = nothing since yesterday, so a broken automation is obvious. */
+  const watchSync = (who) => {
+    const last = Store.all("steps", (r) => r.who === who && (r.src === "watch" || r.src === "shortcut")).reduce((mx, r) => Math.max(mx, r.at || 0), 0);
+    if (!last) return "";
+    const d = new Date(last), today = U.sameDay(d, U.today()), stale = U.daysBetween(d, U.today()) >= 2;
+    return `<div class="ts-sync ${stale ? "stale" : ""}">⌚ ${stale ? "No Watch sync since " + U.relDayIn(d) : "Synced " + (today ? U.fmtTime(d) : U.relDayIn(d) + " " + U.fmtTime(d))}</div>`;
+  };
   /* Today: each person's progress to their goal, big and simple */
   const todayPanel = (map, ppl) => {
     if (st.offset || st.period !== "week") return "";
@@ -170,7 +177,7 @@
     return `<section class="card today-steps"><div class="card-head"><div class="h2"><span class="ico">${I.walk}</span>Today</div><span class="small muted">Goal ${U.nf(L.stepGoal(ppl[0] ? ppl[0].id : "ben"))} steps each</span></div>
       <div class="ts-grid">${ppl.map((m) => { const n = (map[m.id] || {})[t] || 0, g = L.stepGoal(m.id), pct = Math.min(100, Math.round((n / g) * 100)), left = Math.max(0, g - n);
         return `<button class="ts" data-act="logSteps" data-who="${m.id}" style="--c:${U.esc(m.color)}">${ui.avatar(m, 40)}<div class="grow"><div class="ts-top"><b>${U.esc(m.name)}</b><span class="num">${U.nf(n)}</span></div>
-          <div class="ts-bar"><i style="width:${pct}%"></i></div><div class="small ${left ? "muted" : "ts-done"}">${left ? `${U.nf(left)} to go` : "Goal hit! 🎉"}</div></div></button>`; }).join("")}</div></section>`;
+          <div class="ts-bar"><i style="width:${pct}%"></i></div><div class="small ${left ? "muted" : "ts-done"}">${left ? `${U.nf(left)} to go` : "Goal hit! 🎉"}</div>${watchSync(m.id)}</div></button>`; }).join("")}</div></section>`;
   };
 
   const kpi = (e, l, v, sub) => `<div class="card kpi"><div class="kpi-e" aria-hidden="true">${e}</div><div class="eyebrow">${l}</div><div class="kpi-v num">${v}</div><div class="small muted">${sub}</div></div>`;
