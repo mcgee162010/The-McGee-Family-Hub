@@ -11,8 +11,9 @@
 //   HUB_FAMILY_ID  optional; if missing and there is exactly one family, that family is used
 //
 // Safety: a key can only write that one person's steps; dates must be within the last 14 days
-// (Phoenix time) and not in the future; a day's count only ever goes UP, so an early or partial
-// Health read can never wipe out a good number.
+// (Phoenix time) and not in the future; zero-step days are ignored. The latest sync REPLACES a
+// day's count, so a correction (e.g. after fixing double-counting) always lands. A locked phone
+// returns no Health data rather than a low number, so it can't wipe out a good day.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const TZ = "America/Phoenix";
@@ -82,7 +83,7 @@ Deno.serve(async (req) => {
     .map((d) => ({ ...d, steps: Math.min(100000, d.steps) }));
   if (!days.length) return json({ ok: false, error: "No usable days in the request (check the date format)" }, 400);
 
-  // Keep the higher count for each day
+  // Write only the days whose count changed
   const ids = days.map((d) => `steps_${who}_${d.date}`);
   const { data: existing, error: readErr } = await sb.from("hub_records").select("id,data,deleted").eq("family_id", family).in("id", ids);
   if (readErr) return json({ ok: false, error: readErr.message }, 500);
@@ -90,7 +91,7 @@ Deno.serve(async (req) => {
 
   const now = Date.now();
   const rows = days
-    .filter((d) => d.steps > (have.get(`steps_${who}_${d.date}`) || 0))
+    .filter((d) => d.steps !== have.get(`steps_${who}_${d.date}`))
     .map((d, i) => ({
       family_id: family,
       id: `steps_${who}_${d.date}`,
