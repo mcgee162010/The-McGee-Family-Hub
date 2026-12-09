@@ -1026,3 +1026,31 @@ a.btn { text-decoration: none; }
 .rs-b { padding: 0 16px 14px; }
 .ratecard .card-head .r { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 .rv-rate { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+/* Chores week view */
+.cweek-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--gap); }
+.cweek-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cweek-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.cday { padding: 14px 12px; min-height: 220px; }
+.cday.today { box-shadow: 0 0 0 2px var(--forest), var(--sh-1); }
+.cday-h { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-bottom: 10px; margin-bottom: 8px; border-bottom: 1px solid var(--hair); }
+.cday-w { font: 700 12px var(--sans); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); }
+.cday-d { font: 700 22px var(--round); line-height: 1.1; }
+.cday-list { display: flex; flex-direction: column; gap: 6px; }
+.cday-empty { padding: 14px 4px; font-size: 13px; color: var(--ink-3); }
+.cw-item { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.cw-btn { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--c) 55%, var(--hair-2)); background: transparent; color: #fff; font: 700 18px var(--round); cursor: pointer; display: grid; place-items: center; transition: transform .15s var(--spring), background .2s; }
+.cw-btn:active { transform: scale(.9); }
+.cw-btn.on { background: var(--c); border-color: var(--c); }
+.cw-text { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: left; border: 0; background: none; padding: 4px 0; min-height: 44px; justify-content: center; cursor: pointer; color: inherit; font: inherit; }
+.cw-t { font: 600 13px/1.25 var(--sans); overflow-wrap: anywhere; }
+.cw-s { font-size: 11px; color: var(--ink-3); }
+.cw-item.done .cw-t { color: var(--ink-3); text-decoration: line-through; }
+@media (max-width: 1050px) { .cweek-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .cweek-grid { grid-template-columns: 1fr; } }
+
+/* Paste recipe box */
+.paste-box { margin-bottom: 14px; border-radius: 14px; background: color-mix(in srgb, var(--sage-pale) 45%, var(--card-solid)); border: 1px solid var(--hair); padding: 10px 14px; }
+.paste-box summary { cursor: pointer; font: 600 15px var(--sans); min-height: 32px; display: flex; align-items: center; list-style: none; }
+.paste-box summary::-webkit-details-marker { display: none; }
+.paste-in { margin-top: 10px; }

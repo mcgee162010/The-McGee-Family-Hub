@@ -479,7 +479,86 @@
   H.act("editRecipe", (el) => H.recipeForm(Store.get(el.dataset.id)));
   H.act("newRecipe", () => H.recipeForm({}));
 
-  /* Recipe form */
+  /* Recipe form + Paste-from-Claude importer */
+  const parseRecipeText = (raw) => {
+    const txt = (raw || "").trim();
+    if (!txt) return null;
+    const jsonMatch = txt.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    const maybeJson = jsonMatch ? jsonMatch[1].trim() : txt;
+    if (maybeJson.startsWith("{")) {
+      try {
+        const j = JSON.parse(maybeJson);
+        return {
+          name: j.name || j.title || "", emoji: j.emoji || "", serves: +j.serves || +j.servings || 3,
+          prep: +j.prep || 0, cook: +j.cook || 0,
+          diets: Array.isArray(j.diets) ? j.diets : Array.isArray(j.diet) ? j.diet : [],
+          tags: Array.isArray(j.tags) ? j.tags : [],
+          ingredients: (j.ingredients || []).map((g) => Array.isArray(g) ? { q: g[0], unit: g[1] || "", item: g[2] || "", aisle: g[3] || "other" } : { q: g.q ?? g.qty ?? null, unit: g.unit || "", item: g.item || "", aisle: g.aisle || "other" }),
+          steps: Array.isArray(j.steps) ? j.steps.join("\n") : (j.steps || j.instructions || ""),
+          notes: j.notes || "",
+        };
+      } catch {}
+    }
+    const FRAC = { "½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": 0.125, "⅜": 0.375, "⅝": 0.625, "⅞": 0.875 };
+    const UNITS = { tbsp: "tbsp", tablespoon: "tbsp", tablespoons: "tbsp", tbs: "tbsp", tsp: "tsp", teaspoon: "tsp", teaspoons: "tsp", cup: "cups", cups: "cups", c: "cups", lb: "lb", lbs: "lb", pound: "lb", pounds: "lb", oz: "oz", ounce: "oz", ounces: "oz", g: "g", kg: "kg", ml: "ml", l: "l", can: "cans", cans: "cans", pack: "packs", packs: "packs", package: "packs", packages: "packs", pkg: "packs", clove: "cloves", cloves: "cloves", bunch: "bunches", bunches: "bunches", slice: "slices", slices: "slices", head: "heads", heads: "heads", pinch: "pinch", dash: "dash", sprig: "sprigs", sprigs: "sprigs", stalk: "stalks", stalks: "stalks" };
+    const guessAisle = (s) => {
+      const t = s.toLowerCase();
+      if (/\b(chicken|beef|steak|pork|sausage|bacon|turkey|salmon|shrimp|fish|tuna|ground|lamb|ham|meatball)\b/.test(t)) return "meat";
+      if (/\b(milk|butter|cheese|cheddar|mozzarella|parmesan|cream|yogurt|egg|eggs|sour cream|ricotta|feta|ghee)\b/.test(t)) return "dairy";
+      if (/\b(frozen|ice cream|edamame)\b/.test(t)) return "frozen";
+      if (/\b(bread|bun|buns|tortilla|tortillas|bagel|roll|rolls|pita|croissant|brioche)\b/.test(t)) return "bakery";
+      if (/\b(onion|garlic|tomato|tomatoes|potato|potatoes|carrot|celery|broccoli|spinach|kale|lettuce|pepper|peppers|jalapeno|avocado|lemon|lime|apple|banana|berry|berries|mushroom|zucchini|squash|cucumber|cilantro|parsley|basil|ginger|scallion|green onion|asparagus|cabbage|cauliflower|chard)\b/.test(t)) return "produce";
+      if (/\b(chip|chips|cracker|crackers|pretzel|popcorn|nuts|almond|pecan|walnut)\b/.test(t)) return "snacks";
+      if (/\b(coffee|tea|juice|soda|water|sparkling|wine|beer)\b/.test(t)) return "beverages";
+      return "pantry";
+    };
+    const parseQty = (s) => {
+      let t = s.trim();
+      for (const [k, v] of Object.entries(FRAC)) t = t.replace(new RegExp(k, "g"), " " + v);
+      t = t.trim();
+      const mix = t.match(/^(\d+)\s+(\d+)\/(\d+)$/); if (mix) return +mix[1] + (+mix[2] / +mix[3]);
+      const frac = t.match(/^(\d+)\/(\d+)$/); if (frac) return +frac[1] / +frac[2];
+      const dec = t.match(/^(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)$/); if (dec) return +dec[1] + +dec[2];
+      const n = parseFloat(t); return isNaN(n) ? null : n;
+    };
+    const parseIng = (line) => {
+      const s = line.replace(/^(?:[-*•·]\s*|\d+[.)]\s+)/, "").replace(/\*\*/g, "").trim();
+      if (!s) return null;
+      const m = s.match(/^((?:\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?|[½¼¾⅓⅔⅛⅜⅝⅞])(?:\s*[-–to]+\s*(?:\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?|[½¼¾⅓⅔⅛⅜⅝⅞]))?)\s*(.*)$/);
+      let q = null, rest = s;
+      if (m && m[1]) { q = parseQty(m[1].split(/[-–]|to/i)[0]); rest = m[2].trim(); }
+      const wm = rest.match(/^([a-zA-Z]+)\.?\s+(.*)$/);
+      let unit = "", item = rest;
+      if (wm && UNITS[wm[1].toLowerCase()]) { unit = UNITS[wm[1].toLowerCase()]; item = wm[2].replace(/^of\s+/i, "").trim(); }
+      return { q: q !== null ? Math.round(q * 1000) / 1000 : null, unit, item, aisle: guessAisle(item) };
+    };
+    const lines = txt.split(/\r?\n/).map((l) => l.trim());
+    let name = "", emoji = "", serves = 3, prep = 0, cook = 0, sec = "head";
+    const ings = [], steps = [], notes = [];
+    for (const rawLine of lines) {
+      if (!rawLine) continue;
+      const clean = rawLine.replace(/^#+\s*/, "").replace(/\*\*/g, "").trim();
+      if (/^(ingredients|what you('ll)? need)\s*:?$/i.test(clean)) { sec = "ing"; continue; }
+      if (/^(instructions|directions|steps|method|preparation)\s*:?$/i.test(clean)) { sec = "step"; continue; }
+      if (/^(notes|tips|chef'?s? notes?)\s*:?$/i.test(clean)) { sec = "note"; continue; }
+      const sv = clean.match(/^(?:serves|servings|yield)\s*:?\s*(\d+)/i); if (sv && sec === "head") { serves = +sv[1]; continue; }
+      const pr = clean.match(/^prep(?:\s*time)?\s*:?\s*(\d+)/i); if (pr && sec === "head") { prep = +pr[1]; continue; }
+      const ck = clean.match(/^cook(?:\s*time)?\s*:?\s*(\d+)/i); if (ck && sec === "head") { cook = +ck[1]; continue; }
+      if (sec === "head" && !name) {
+        const em = clean.match(/^(\p{Extended_Pictographic})\s+(.*)$/u);
+        if (em) { emoji = em[1]; name = em[2]; } else name = clean;
+        continue;
+      }
+      if (sec === "ing") { const g = parseIng(rawLine); if (g && g.item) ings.push(g); }
+      else if (sec === "step") { steps.push(rawLine.replace(/^[-*•]\s*/, "").replace(/^\d+[.)]\s*/, "").replace(/\*\*/g, "").trim()); }
+      else if (sec === "note") { notes.push(clean.replace(/^[-*•]\s*/, "")); }
+    }
+    const low = txt.toLowerCase();
+    const diets = [["low-carb", /\blow[- ]?carb\b|\bketo\b/], ["gluten-free", /\bgluten[- ]?free\b/], ["dairy-free", /\bdairy[- ]?free\b/], ["vegetarian", /\bvegetarian\b/], ["high-protein", /\bhigh[- ]?protein\b/], ["kid-friendly", /\bkid[- ]?friendly\b/]].filter(([, re]) => re.test(low)).map(([k]) => k);
+    const tags = ["breakfast", "lunch", "dinner", "side", "snack", "instant-pot", "quick"].filter((t) => new RegExp(`\\b${t.replace("-", "[- ]?")}\\b`).test(low));
+    return { name, emoji, serves, prep, cook, diets, tags, ingredients: ings, steps: steps.join("\n"), notes: notes.join("\n") };
+  };
+
   const EMO = ["🍳", "🥞", "🧁", "🥣", "🫐", "🥤", "🥗", "🥪", "🌮", "🍔", "🍝", "🍲", "🐟", "🍗", "🥩", "🍋", "🫑", "🍕", "🍎", "🥚", "🥡", "🍪"];
   H.recipeForm = (r = {}, planAfter) => {
     const isNew = !r.id;
@@ -489,6 +568,7 @@
     ui.sheet({
       title: isNew ? "New recipe" : "Edit recipe", eyebrow: r.demo ? "Sample recipe" : "", wide: true,
       body: `<form id="recf">
+        ${isNew ? `<details class="paste-box"><summary>📋 Paste a recipe from Claude or a website</summary><div class="paste-in"><textarea class="input" id="rpaste" rows="5" placeholder="Paste recipe text (Title, Ingredients, Instructions) or JSON here…"></textarea><div style="display:flex;justify-content:flex-end;margin-top:8px"><button type="button" class="btn sm primary" id="fillFromPaste">Fill form</button></div></div></details>` : ""}
         <div class="recipe-ph" id="rph" style="height:150px;${r.g ? `--g:${r.g}` : ""}">${photo(r, true)}<label class="btn sm" style="position:absolute;right:12px;bottom:12px">${I.upload} Photo<input type="file" accept="image/*" hidden id="rphoto"></label></div>
         <input type="hidden" name="photo" value="${U.esc(r.photo || "")}">
         <div class="field"><label>Meal name</label><input class="input" name="name" required value="${U.esc(r.name || "")}" placeholder="Grandma’s chili"></div>
@@ -504,6 +584,30 @@
       foot: `${!isNew ? `<button class="btn danger" data-del>${I.trash} Delete</button>` : ""}<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>${isNew ? "Save recipe" : "Save"}</button></div>`,
       onMount: (el, s) => {
         const f = el.querySelector("#recf"), ings = el.querySelector("#ings");
+        const fillBtn = el.querySelector("#fillFromPaste");
+        if (fillBtn) fillBtn.onclick = () => {
+          const p = parseRecipeText(el.querySelector("#rpaste").value);
+          if (!p || (!p.name && !p.ingredients.length && !p.steps)) { ui.toast("Couldn’t find a recipe in that text"); return; }
+          if (p.name) f.name.value = p.name;
+          if (p.serves) f.serves.value = p.serves;
+          if (p.prep) f.prep.value = p.prep;
+          if (p.cook) f.cook.value = p.cook;
+          if (p.steps) f.steps.value = p.steps;
+          if (p.notes) f.notes.value = p.notes;
+          const setMulti = (key, vals) => {
+            const wrap = f.querySelector(`[data-pick="${key}"]`); if (!wrap || !vals.length) return;
+            wrap.querySelector("input").value = vals.join(",");
+            wrap.querySelectorAll("button").forEach((b) => b.classList.toggle("on", vals.includes(b.dataset.v)));
+          };
+          setMulti("diets", p.diets); setMulti("tags", p.tags);
+          if (p.emoji) {
+            const ep = f.querySelector('[data-pick="emoji"]');
+            if (ep) { const hit = ep.querySelector(`button[data-v="${p.emoji}"]`); if (hit) hit.click(); }
+          }
+          if (p.ingredients.length) ings.innerHTML = p.ingredients.map(row).join("");
+          el.querySelector(".paste-box").open = false;
+          ui.toast("Recipe filled — review and tap Save");
+        };
         el.querySelector("#addIng").onclick = () => { ings.insertAdjacentHTML("beforeend", row()); ings.lastElementChild.querySelector("[name=q]").focus(); };
         ings.addEventListener("click", (e) => { const b = e.target.closest("[data-rm]"); if (b) b.parentElement.remove(); });
         el.querySelector("#rphoto").onchange = async (e) => { const file = e.target.files[0]; if (!file) return; const src = await ui.readImage(file, 900); f.photo.value = src; el.querySelector("#rph").firstElementChild.outerHTML = `<img src="${src}" alt="">`; };

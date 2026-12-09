@@ -4,25 +4,25 @@
 (function () {
   "use strict";
   const H = window.H, U = H.U, Store = H.Store, L = H.L, ui = H.ui, I = H.icon;
-  const st = { tab: "today" };
+  const st = { tab: "all", monday: U.monday(U.today()) };
   const KID_CHEERS = ["Awesome job! 🌟", "You’re a superstar! ⭐", "Way to go, Levi! 🎉", "High five! ✋", "So proud of you! 💛", "Teamwork! 🙌"];
 
-  /* Toggle a chore for the current period. Records who + when. */
-  H.toggleChore = async (choreId, { by } = {}) => {
+  /* Toggle a chore for the current period (or a specific date). Records who + when. */
+  H.toggleChore = async (choreId, { by, date } = {}) => {
     const c = Store.get(choreId); if (!c) return;
     if (c.freq === "asneeded") return H.actions.logChore({ dataset: { id: c.id } });
-    const today = U.today(), existing = L.doneRec(c, today);
+    const d = date || U.today(), existing = L.doneRec(c, d);
     if (existing) { const snap = Store.del(existing.id); ui.toast(`Unchecked “${c.title}”`, { undo: () => Store.restore(snap) }); return; }
     let who = by || (c.who !== "family" ? c.who : null);
     if (!who) { const me = H.me(); who = me !== "family" ? me : await H.pickMe(); if (!who) return; }
-    const per = L.period(c, today) || "x" + Date.now();
+    const per = L.period(c, d) || "x" + Date.now();
     Store.put("done", { id: `done_${c.id}_${per}`, chore: c.id, period: per, by: who, at: Date.now(), stars: c.stars || (c.kid ? 1 : 0) });
-    const all = L.todayChores(today), left = all.filter((x) => !L.doneRec(x, today)).length;
-    if (c.kid) { const mine = L.choresFor(c.who).filter((x) => x.freq === "daily" && L.isDueOn(x, today)); if (mine.length && mine.every((x) => L.doneRec(x, today))) ui.celebrate("All done for today, Levi!", "🏆", `+${c.stars || 1} ⭐  You earned every star today.`); else { ui.confetti(30); ui.toast(KID_CHEERS[Math.floor(Math.random() * KID_CHEERS.length)]); } }
+    const all = L.todayChores(d), left = all.filter((x) => !L.doneRec(x, d)).length;
+    if (c.kid) { const mine = L.choresFor(c.who).filter((x) => x.freq === "daily" && L.isDueOn(x, d)); if (mine.length && mine.every((x) => L.doneRec(x, d))) ui.celebrate("All done for today, Levi!", "🏆", `+${c.stars || 1} ⭐  You earned every star today.`); else { ui.confetti(30); ui.toast(KID_CHEERS[Math.floor(Math.random() * KID_CHEERS.length)]); } }
     else if (!left && all.length) ui.celebrate("Every chore is done today!", "🎉", "Look what we accomplished together.");
     else ui.toast(`${(H.member(who) || {}).name || "Someone"} finished “${c.title}”`);
   };
-  H.act("toggleChore", (el, e) => { e.preventDefault(); H.toggleChore(el.dataset.id, { by: el.dataset.by }); });
+  H.act("toggleChore", (el, e) => { e.preventDefault(); H.toggleChore(el.dataset.id, { by: el.dataset.by, date: el.dataset.date ? U.parse(el.dataset.date) : undefined }); });
   /* As-needed chores: every tap is a new completion ("Last done by Ben today"); undo from the toast */
   H.act("logChore", async (el, e) => {
     e && e.stopPropagation && e.stopPropagation();
@@ -87,13 +87,14 @@
   const sameName = () => { const seen = {}; Store.all("chore", (c) => !c.paused).forEach((c) => { const k = c.title.trim().toLowerCase(); seen[k] = (seen[k] || 0) + 1; }); return Object.entries(seen).filter(([, n]) => n > 1).map(([k]) => k); };
 
   H.view("chores", (arg) => {
-    if (arg === "levi") st.tab = "levi"; else if (arg === "history") st.tab = "history"; else if (!arg) st.tab = st.tab === "levi" || st.tab === "history" ? st.tab : "all";
-    const today = U.today(), wk = L.weekStats(today);
+    if (arg === "levi") st.tab = "levi"; else if (arg === "history") st.tab = "history"; else if (arg === "week") st.tab = "week"; else if (!arg) st.tab = ["levi", "history", "week"].includes(st.tab) ? st.tab : "all";
+    const today = U.today(), wk = L.weekStats(st.tab === "week" ? st.monday : today);
     const head = `<div class="page-head"><div><div class="eyebrow">Chores</div><h1 class="display">Teamwork makes the dream work</h1></div>
         <div class="actions"><button class="btn primary big" data-act="newChore">${I.plus} New chore</button></div></div>
-      <div class="seg" style="margin-bottom:18px">${[["all", "All chores"], ["levi", "⭐ Levi’s board"], ["history", "History"]].map(([k, l]) => `<button class="${st.tab === k ? "on" : ""}" data-act="choreTab" data-t="${k}">${l}</button>`).join("")}</div>`;
+      <div class="seg" style="margin-bottom:18px">${[["all", "All chores"], ["week", "📅 Week view"], ["levi", "⭐ Levi’s board"], ["history", "History"]].map(([k, l]) => `<button class="${st.tab === k ? "on" : ""}" data-act="choreTab" data-t="${k}">${l}</button>`).join("")}</div>`;
     if (st.tab === "levi") return head + H.kidBoard();
     if (st.tab === "history") return head + historyTab();
+    if (st.tab === "week") return head + weekTab(today);
     const dupes = sameName();
     const people = H.members().filter((m) => !m.baby);
     return head + `
@@ -110,7 +111,55 @@
         </section>`; }).join("")}</div>`;
   });
   H.act("choreTab", (el) => { st.tab = el.dataset.t; H.go(st.tab === "all" ? "chores" : "chores/" + st.tab); H.render(); });
+  H.act("choreWeekNav", (el) => { const dir = +el.dataset.dir; st.monday = dir === 0 ? U.monday(U.today()) : U.addDays(st.monday, dir * 7); H.render(); });
   H.act("newChoreFreq", (el) => H.choreForm({ freq: el.dataset.f }));
+
+  const weekTab = (today) => {
+    const mon = st.monday, sun = U.addDays(mon, 6), all = Store.all("chore", (c) => !c.paused && c.freq !== "asneeded");
+    const fmt = (d) => d.toLocaleDateString([], { month: "short", day: "numeric" });
+    const days = Array.from({ length: 7 }, (_, i) => U.addDays(mon, i));
+    const dueOn = (d) => all.filter((c) => {
+      if (c.freq === "daily") return L.isDueOn(c, d);
+      if (c.freq === "weekly") return c.days && c.days.length && c.days.includes(d.getDay());
+      if (c.freq === "monthly") return L.isDueOn(c, d);
+      return false;
+    }).sort((a, b) => (!!L.doneRec(a, d)) - (!!L.doneRec(b, d)) || (a.order ?? 99) - (b.order ?? 99) || a.title.localeCompare(b.title));
+    const flex = all.filter((c) => L.anyDay(c)).sort((a, b) => (!!L.doneRec(a, mon)) - (!!L.doneRec(b, mon)) || (a.order ?? 99) - (b.order ?? 99) || a.title.localeCompare(b.title));
+    return `
+      <div class="cweek-bar">
+        <div class="cweek-nav">
+          <button class="btn icon" data-act="choreWeekNav" data-dir="-1" aria-label="Previous week">‹</button>
+          <button class="btn" data-act="choreWeekNav" data-dir="0">This week</button>
+          <button class="btn icon" data-act="choreWeekNav" data-dir="1" aria-label="Next week">›</button>
+          <span class="h2" style="margin:0 0 0 6px">${fmt(mon)} – ${fmt(sun)}</span>
+        </div>
+      </div>
+      <div class="cweek-grid">${days.map((d) => {
+        const isToday = U.sameDay(d, today), list = dueOn(d), doneN = list.filter((c) => L.doneRec(c, d)).length;
+        const iso = U.iso(d);
+        return `<section class="card cday ${isToday ? "today" : ""}">
+          <div class="cday-h">
+            <div><div class="cday-w">${d.toLocaleDateString([], { weekday: "short" })}</div><div class="cday-d">${d.getDate()}</div></div>
+            ${isToday ? `<span class="chip ok">Today</span>` : list.length ? `<span class="chip ${doneN === list.length ? "ok" : ""}">${doneN}/${list.length}</span>` : ""}
+          </div>
+          <div class="cday-list">${list.length ? list.map((c) => {
+            const done = L.doneRec(c, d), m = H.member(c.who), byM = done ? H.member(done.by) : null;
+            const color = (byM || m) ? (byM || m).color : "#3E5E4A";
+            return `<div class="cw-item ${done ? "done" : ""}" style="--c:${U.esc(color)}">
+              <button type="button" class="cw-btn ${done ? "on" : ""}" data-act="toggleChore" data-id="${c.id}" data-date="${iso}" aria-pressed="${!!done}" aria-label="${done ? "Undo" : "Mark done"}: ${U.esc(c.title)}">${done ? "✓" : ""}</button>
+              <button type="button" class="cw-text" data-act="editChore" data-id="${c.id}">
+                <span class="cw-t">${c.emoji ? c.emoji + " " : ""}${U.esc(c.title)}</span>
+                <span class="cw-s">${done ? `✓ ${U.esc(whoName(done.by))}` : (m && m.id !== "family" ? U.esc(m.name) : "Everyone")}</span>
+              </button>
+            </div>`;
+          }).join("") : `<div class="cday-empty">Nothing scheduled</div>`}</div>
+        </section>`;
+      }).join("")}</div>
+      ${flex.length ? `<section class="card csec" style="margin-top:var(--gap)">
+        <div class="csec-h"><span class="ce">📅</span><h2 class="h2">Flexible this week</h2><span class="chip ${flex.filter((c) => !L.doneRec(c, mon)).length ? "" : "ok"}">${flex.filter((c) => !L.doneRec(c, mon)).length ? `${flex.filter((c) => !L.doneRec(c, mon)).length} to do` : "All done ✓"}</span></div>
+        <div class="clist">${flex.map((c) => row(c, "weekly", mon)).join("")}</div>
+      </section>` : ""}`;
+  };
 
   const todayTab = (today) => {
     const list = L.todayChores(today), left = list.filter((c) => !L.doneRec(c, today)), done = list.filter((c) => L.doneRec(c, today));

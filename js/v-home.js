@@ -128,6 +128,7 @@
     return `
     ${H.banner()}
     <div class="home">
+      ${verseCard(today)}
       <section class="hero" aria-label="Family photos">
         <div class="slides"></div>
         <div class="hero-top">
@@ -147,7 +148,6 @@
       <section class="family" aria-label="Family members">
         ${members.map((m) => personCard(m, today, week)).join("")}
       </section>
-      ${verseCard(today)}
       ${H.dinnerRateCard ? H.dinnerRateCard() : ""}
 
       <section class="quick" aria-label="Quick add">
