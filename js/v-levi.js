@@ -17,7 +17,9 @@
     const [by, bm, bd] = m.birthday.split("-").map(Number), t = U.today();
     let next = new Date(t.getFullYear(), bm - 1, bd);
     if (next < t) next = new Date(t.getFullYear() + 1, bm - 1, bd);
-    return { date: next, age: next.getFullYear() - by, days: sleepsUntil(next) };
+    const last = new Date(next.getFullYear() - 1, bm - 1, bd);
+    const yearPct = Math.round((U.daysBetween(last, t) / U.daysBetween(last, next)) * 100);
+    return { date: next, age: next.getFullYear() - by, now: next.getFullYear() - by - 1, days: sleepsUntil(next), yearPct };
   };
 
   /* My week: "Home with us" or "Dad's week" + how many sleeps until it switches. No times, no legal words. */
@@ -36,11 +38,90 @@
 
   const birthday = () => {
     const b = nextBirthday(H.member(KID)); if (!b) return "";
-    return `<section class="lv-card lv-bday">
-      <div class="lv-big">🎂</div>
-      <div><div class="lv-h">${b.days === 0 ? `Happy birthday! You’re ${b.age}! 🎉` : `${b.days} ${b.days === 1 ? "sleep" : "sleeps"} until you turn ${b.age}!`}</div>
-      <div class="lv-s">${U.fmtDate(b.date, { weekday: "long", month: "long", day: "numeric" })}</div></div>
+    if (b.days === 0) return `<section class="lv-card lv-bday party"><div class="lv-age"><b>${b.age}</b><span>years old</span></div>
+      <div class="grow"><div class="lv-h">Happy birthday, Levi! 🎉</div><div class="lv-s">You’re ${b.age} today!</div></div></section>`;
+    return `<section class="lv-card lv-bday lv-tapme" data-act="levParty" role="button" tabindex="0">
+      <div class="lv-age"><b>${b.now}</b><span>years old</span></div>
+      <div class="grow"><div class="lv-lbl">🎂 Birthday countdown</div>
+        <div class="lv-h">${b.days} ${b.days === 1 ? "sleep" : "sleeps"} until you’re ${b.age}!</div>
+        <div class="lv-bar" role="img" aria-label="${b.yearPct}% of the way to your birthday"><i style="width:${b.yearPct}%"></i><span>🎂</span></div>
+        <div class="lv-s">${U.fmtDate(b.date, { weekday: "long", month: "long", day: "numeric" })}</div></div>
     </section>`;
+  };
+
+  /* Christmas countdown for Levi: Dec 1–26, big and festive */
+  const xmas = () => {
+    const t = U.today(); if (t.getMonth() !== 11 || t.getDate() > 26) return "";
+    const days = U.daysBetween(t, new Date(t.getFullYear(), 11, 25));
+    const head = days > 1 ? `${days} sleeps until Christmas!` : days === 1 ? "Christmas Eve! 1 more sleep!" : "Merry Christmas, Levi! 🎁";
+    const sub = days > 1 ? "Jesus’ birthday is almost here 🌟" : days === 1 ? "Time to put out cookies 🍪" : "Celebrating Jesus’ birthday 🌟";
+    return `<section class="lv-card lv-xmas lv-tapme" data-act="levParty" role="button" tabindex="0"><div class="lv-xnum">${days > 0 ? `<b>${days}</b><span>${days === 1 ? "sleep" : "sleeps"}</span>` : "🎄"}</div>
+      <div class="grow"><div class="lv-lbl">🎄 Christmas countdown</div><div class="lv-h">${head}</div><div class="lv-s">${sub}</div></div><span class="lv-snow" aria-hidden="true">❄️🎁⛄</span></section>`;
+  };
+
+  /* Encouragement: a kid-friendly Bible verse + a "be brave" thought, same all day, new each morning */
+  const KID_VERSES = [
+    ["Joshua 1:9", "Be strong and courageous. Do not be afraid; do not be discouraged, for the LORD your God will be with you wherever you go."],
+    ["Philippians 4:13", "I can do all this through him who gives me strength."],
+    ["Psalm 56:3", "When I am afraid, I put my trust in you."],
+    ["Ephesians 4:32", "Be kind and compassionate to one another, forgiving each other, just as in Christ God forgave you."],
+    ["Psalm 118:24", "The LORD has done it this very day; let us rejoice today and be glad."],
+    ["1 Timothy 4:12", "Don’t let anyone look down on you because you are young, but set an example for the believers in speech, in conduct, in love, in faith and in purity."],
+    ["Proverbs 3:5", "Trust in the LORD with all your heart and lean not on your own understanding."],
+    ["Matthew 5:14", "You are the light of the world. A town built on a hill cannot be hidden."],
+    ["Psalm 139:14", "I praise you because I am fearfully and wonderfully made."],
+    ["Colossians 3:23", "Whatever you do, work at it with all your heart, as working for the Lord."],
+    ["Deuteronomy 31:6", "Be strong and courageous. Do not be afraid or terrified… for the LORD your God goes with you; he will never leave you nor forsake you."],
+    ["Psalm 23:1", "The LORD is my shepherd, I lack nothing."],
+    ["John 15:12", "My command is this: Love each other as I have loved you."],
+    ["Isaiah 41:10", "So do not fear, for I am with you; do not be dismayed, for I am your God."],
+  ];
+  const KID_THOUGHTS = [
+    ["🦁", "Brave isn’t not being scared. It’s trying anyway."],
+    ["🌱", "Mistakes help your brain grow."],
+    ["⭐", "Little steps every day add up to big things."],
+    ["🤝", "Be the friend you’d want to have."],
+    ["🚀", "You can’t do it… yet. Keep going!"],
+    ["💛", "Kind words are like sunshine."],
+    ["🏆", "Do your best, then be proud of it."],
+    ["🐢", "Slow is okay. Quitting is not."],
+    ["🎨", "There’s only one you. That’s your superpower."],
+    ["🙏", "Say thank you for three things today."],
+  ];
+  const dayIdx = (n) => { const t = U.today(); return (Math.floor(Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 864e5) % n + n) % n; };
+  const JOKES = [
+    ["Why did the cookie go to the doctor?", "It felt crummy! 🍪"],
+    ["What do you call a sleeping dinosaur?", "A dino-snore! 🦕"],
+    ["Why can’t a bicycle stand up by itself?", "It’s two-tired! 🚲"],
+    ["What do elves learn in school?", "The elf-abet! 🧝"],
+    ["What do you call a dog magician?", "A labracadabrador! 🐶"],
+    ["Why did the math book look sad?", "It had too many problems! 📘"],
+    ["What did one plate say to the other?", "Dinner’s on me! 🍽️"],
+    ["What do snowmen eat for breakfast?", "Frosted flakes! ⛄"],
+    ["Why are fish so smart?", "They live in schools! 🐟"],
+    ["What do you call a bear with no teeth?", "A gummy bear! 🐻"],
+  ];
+  const FACTS = [
+    ["🐙", "An octopus has three hearts!"],
+    ["🦩", "A group of flamingos is called a flamboyance."],
+    ["🦋", "Butterflies taste with their feet."],
+    ["🍌", "Bananas are berries, but strawberries aren’t!"],
+    ["🐦", "Hummingbirds can fly backwards."],
+    ["🦦", "Sea otters hold hands while they sleep so they don’t float apart."],
+    ["❤️", "Your heart beats about 100,000 times every day."],
+    ["🗼", "The Eiffel Tower gets a little taller in summer when the metal warms up."],
+    ["🐨", "Koalas sleep about 20 hours a day."],
+    ["🐋", "A blue whale’s heart is about as big as a golf cart."],
+  ];
+  const funRow = () => {
+    const [q, a] = JOKES[dayIdx(JOKES.length)], [fe, fact] = FACTS[dayIdx(FACTS.length)];
+    return `<button type="button" class="lv-card lv-joke" data-act="levJoke" aria-label="Joke of the day. Tap to see the answer."><div class="lv-big">😂</div><div class="grow"><div class="lv-lbl">Joke of the day</div><div class="lv-quote">${U.esc(q)}</div><div class="lv-punch">${U.esc(a)}</div><div class="lv-tap">Tap for the answer!</div></div></button>
+      <section class="lv-card lv-fact"><div class="lv-big">${fe}</div><div class="grow"><div class="lv-lbl">Did you know?</div><div class="lv-quote">${U.esc(fact)}</div></div></section>`;
+  };
+  const encourage = () => {
+    const [ref, text] = KID_VERSES[dayIdx(KID_VERSES.length)], [e, thought] = KID_THOUGHTS[dayIdx(KID_THOUGHTS.length)];
+    return `<section class="lv-card lv-verse"><div class="lv-big">📖</div><div class="grow"><div class="lv-lbl">God’s word for today</div><div class="lv-quote">“${U.esc(text)}”</div><div class="lv-s">${U.esc(ref)}</div></div></section>
+      <section class="lv-card lv-thought"><div class="lv-big">${e}</div><div class="grow"><div class="lv-lbl">Today’s big thought</div><div class="lv-quote">${U.esc(thought)}</div></div></section>`;
   };
 
   const tonight = () => {
@@ -75,12 +156,24 @@
 
   H.view("levi", () => {
     const m = H.member(KID); if (!m) return `<div class="empty">Levi isn’t set up on this device yet.</div>`;
+    const snow = U.today().getMonth() === 11 ? `<div class="lv-snowfall" aria-hidden="true">${Array.from({ length: 16 }, (_, i) => `<i style="--x:${(i * 6.3 + 2) % 100}%;--d:${7 + (i % 5) * 1.6}s;--w:${-(i % 7) * 1.3}s;--s:${12 + (i % 4) * 5}px">${i % 4 ? "❄" : "✦"}</i>`).join("")}</div>` : "";
+    const stars = L.stars(KID).balance;
+    const hr = new Date().getHours(), hello = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
     return `<div class="levi-tab">
+      ${snow}
+      <div class="lv-hello">${ui.avatar(m, 72)}<div><div class="lv-hi">${hello}, ${U.esc(m.name)}! <span class="lv-wave" aria-hidden="true">👋</span></div><div class="lv-s">${U.fmtDate(U.today(), { weekday: "long", month: "long", day: "numeric" })}</div></div>
+        <button type="button" class="lv-stars" data-act="levParty" aria-label="${stars} stars">⭐ <b class="num">${stars}</b></button></div>
+      ${xmas()}
       <div class="lv-top">${myWeek()}${birthday()}</div>
+      <div class="lv-top">${encourage()}</div>
+      <div class="lv-top">${funRow()}</div>
       ${H.kidBoard ? H.kidBoard(KID) : ""}
       <div class="lv-row">${tonight()}${lunch()}${steps()}</div>
     </div>`;
   });
+
+  H.act("levJoke", (el) => { el.classList.toggle("open"); if (el.classList.contains("open")) ui.confetti && ui.confetti(24); });
+  H.act("levParty", (el) => { ui.confetti && ui.confetti(40); el.classList.remove("wiggle"); void el.offsetWidth; el.classList.add("wiggle"); });
 
   /* Lunch picker: big tiles, school-lunch recipes only, no editing */
   H.act("levLunch", (el) => {

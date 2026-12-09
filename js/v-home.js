@@ -111,6 +111,14 @@
   H.act("homeMore", () => { Store.local("homeMore", !Store.local("homeMore")); H.render(); });
   H.act("wxRetry", () => { Store.local("weather", null); H.render(); });
 
+  /* ---------- Christmas countdown (Dec 1 – 25; shows on the photo) ---------- */
+  const xmasPill = (today) => {
+    if (today.getMonth() !== 11 || today.getDate() > 26) return "";
+    const days = U.daysBetween(today, new Date(today.getFullYear(), 11, 25));
+    const txt = days === 0 ? "Merry Christmas! 🎄" : days < 0 ? "Merry Christmas! 🎁" : days === 1 ? "Christmas Eve! 1 sleep until Christmas" : `${days} days until Christmas`;
+    return `<div class="xmas-pill" role="status"><span class="xmas-tree" aria-hidden="true">🎄</span>${days > 1 ? `<b class="num">${days}</b><span>days until Christmas</span>` : `<span>${txt}</span>`}</div>`;
+  };
+
   /* ---------- "Now": the at-a-glance strip for the wall ---------- */
   const nowStrip = (today, evs, sideNow, next, meals, chores, doneCount) => {
     const now = new Date(), hm = U.pad(now.getHours()) + ":" + U.pad(now.getMinutes());
@@ -157,6 +165,7 @@
           <div class="date">${U.fmtDate(today, { weekday: "long", month: "long", day: "numeric" })}</div>
           <div class="greet">${L.greeting()}, McGees</div>
           <div class="say">${U.esc(msg)}</div>
+          ${xmasPill(today)}
         </div>
       </section>
       ${H.weatherCard()}

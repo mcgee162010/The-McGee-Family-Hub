@@ -1301,3 +1301,64 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 .kid .kid-add { background: #fff; color: #7A5A22; border: 1px solid #EBD6A6; font-weight: 700; min-height: 44px; }
 .kid .empty { color: #7A5A22; }
 @media (max-width: 900px) { .lv-top, .lv-row { grid-template-columns: 1fr; } }
+
+/* ---------- Levi's tab: fun page ---------- */
+.lv-hello { display: flex; align-items: center; gap: 16px; padding: 18px 22px; border-radius: var(--r-xl); background: linear-gradient(120deg, #FFE7A8, #FFC9A8 55%, #C9E7C3); color: #3F2E14; box-shadow: var(--shadow-1); overflow: hidden; position: relative; }
+.lv-wave { font-size: 48px; display: inline-block; transform-origin: 70% 70%; animation: lvwave 2.4s ease-in-out infinite; }
+@keyframes lvwave { 0%, 60%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(16deg); } 20%, 40% { transform: rotate(-8deg); } }
+.lv-hi { font: 800 34px/1.1 var(--round); color: #3F2E14; }
+.lv-confetti { margin-left: auto; font-size: 30px; letter-spacing: 6px; opacity: .9; }
+.lv-age { flex: none; width: 96px; height: 96px; border-radius: 28px; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 5px 0 #D9C3EA; color: #5B3F86; }
+.lv-age b { font: 900 46px/1 var(--round); }
+.lv-age span { font: 800 12px var(--round); text-transform: uppercase; letter-spacing: .06em; opacity: .8; }
+.lv-bar { position: relative; height: 14px; border-radius: 99px; background: rgba(255,255,255,.75); margin: 10px 30px 6px 0; }
+.lv-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #C79BE6, #9B6FD0); }
+.lv-bar span { position: absolute; right: -30px; top: 50%; transform: translateY(-50%); font-size: 22px; }
+.lv-bday.party { background: linear-gradient(120deg, #FFD6E8, #E3D3EE, #FFE7A8); }
+.lv-verse { background: linear-gradient(160deg, #FFF8E6, #F6E9C8); }
+.lv-thought { background: linear-gradient(160deg, #E6F4E2, #D2EBCB); }
+.lv-quote { font: 700 20px/1.35 var(--round); color: #3F2E14; margin: 4px 0; }
+@media (prefers-reduced-motion: reduce) { .lv-wave { animation: none; } }
+@media (max-width: 640px) { .lv-hi { font-size: 26px; } .lv-confetti { display: none; } .lv-age { width: 76px; height: 76px; } .lv-age b { font-size: 36px; } }
+
+/* ---------- Home: Christmas countdown on the photo ---------- */
+.xmas-pill { display: inline-flex; align-items: center; gap: 10px; margin-top: 14px; padding: 8px 16px 8px 10px; border-radius: 99px; background: rgba(20, 60, 36, .55); -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); box-shadow: 0 0 0 1px rgba(255,255,255,.18); font: 600 16px var(--sans); color: #fff; }
+.xmas-pill b { font: 800 26px/1 var(--round); }
+.xmas-tree { font-size: 26px; }
+.lv-xmas { background: linear-gradient(120deg, #D9EEDB, #F6D7D2 60%, #FFF1CF); }
+.lv-xnum { flex: none; width: 96px; height: 96px; border-radius: 28px; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 5px 0 #E7B9B1; color: #A4382C; font-size: 44px; }
+.lv-xnum b { font: 900 46px/1 var(--round); }
+.lv-xnum span { font: 800 12px var(--round); text-transform: uppercase; letter-spacing: .06em; color: #2F6B45; }
+.lv-snow { margin-left: auto; font-size: 30px; letter-spacing: 6px; }
+@media (max-width: 640px) { .lv-snow { display: none; } .lv-xnum { width: 76px; height: 76px; } .lv-xnum b { font-size: 36px; } }
+
+/* ---------- Levi's tab: all fun ---------- */
+.view[data-view="levi"] { position: relative; }
+.levi-tab { position: relative; padding: 18px; border-radius: 32px; background: linear-gradient(180deg, #BFE3F7 0%, #DDF0FA 30%, #FFF4D6 75%, #FFE9C7 100%); box-shadow: inset 0 0 0 1px rgba(255,255,255,.5); overflow: hidden; }
+.levi-tab > * { position: relative; z-index: 1; }
+.levi-tab .kid-head { display: none; }
+.lv-hello .av { box-shadow: 0 0 0 4px #fff, 0 6px 16px rgba(0,0,0,.15); }
+.lv-hi .lv-wave { font-size: .9em; }
+.lv-stars { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; min-height: 60px; padding: 0 22px; border-radius: 99px; border: 0; background: #fff; color: #B07A12; font: 900 30px var(--round); box-shadow: 0 5px 0 #F2C14E; cursor: pointer; }
+.lv-stars:active { transform: translateY(3px); box-shadow: 0 2px 0 #F2C14E; }
+.lv-card { border: 0; text-align: left; font: inherit; animation: lvpop .55s var(--spring) backwards; }
+.levi-tab > *:nth-child(2) .lv-card, .levi-tab > .lv-card:nth-child(2) { animation-delay: .05s; }
+.levi-tab > *:nth-child(3) .lv-card, .levi-tab > *:nth-child(3).lv-card { animation-delay: .1s; }
+.levi-tab > *:nth-child(4) .lv-card { animation-delay: .15s; }
+.levi-tab > *:nth-child(5) .lv-card { animation-delay: .2s; }
+@keyframes lvpop { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+.lv-tapme { cursor: pointer; } .lv-tapme:active { transform: scale(.98); }
+.wiggle { animation: lvwig .6s ease; }
+@keyframes lvwig { 20% { transform: rotate(-1.5deg) scale(1.02); } 40% { transform: rotate(1.5deg) scale(1.02); } 60% { transform: rotate(-1deg); } 80% { transform: rotate(.5deg); } }
+.lv-joke { background: linear-gradient(160deg, #FFE3EE, #FFD0E0); cursor: pointer; }
+.lv-fact { background: linear-gradient(160deg, #DCF1FF, #C7E6FA); }
+.lv-punch { display: none; font: 900 24px/1.25 var(--round); color: #B0306A; margin-top: 6px; }
+.lv-tap { font: 800 14px var(--round); color: #B0306A; margin-top: 6px; opacity: .8; }
+.lv-joke.open .lv-punch { display: block; animation: lvpop .4s var(--spring); }
+.lv-joke.open .lv-tap { display: none; }
+.lv-snowfall { position: absolute !important; inset: 0; z-index: 0 !important; pointer-events: none; overflow: hidden; }
+.lv-snowfall i { position: absolute; top: -30px; left: var(--x); font-style: normal; font-size: var(--s); color: #fff; text-shadow: 0 0 6px rgba(120,170,210,.6); opacity: .9; animation: lvsnow var(--d) linear infinite; animation-delay: var(--w); }
+@keyframes lvsnow { to { transform: translateY(120vh) rotate(200deg); } }
+.levi-tab .kid { box-shadow: 0 8px 24px rgba(120, 90, 30, .12); }
+@media (prefers-reduced-motion: reduce) { .lv-card, .lv-snowfall i, .wiggle { animation: none !important; } .lv-snowfall { display: none; } }
+@media (max-width: 640px) { .levi-tab { padding: 10px; border-radius: 22px; } .lv-stars { min-height: 52px; font-size: 24px; padding: 0 16px; } .lv-hello .av { --s: 52px !important; } }
