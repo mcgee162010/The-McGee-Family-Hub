@@ -4,6 +4,8 @@
 //   POST /functions/v1/steps-ingest
 //   Header:  x-steps-key: <that person's private key>
 //   Body:    2026-12-08~10239|2026-12-09~2408      (same text the old #stepsdays link used)
+//            A date may appear more than once (e.g. Watch list + iPhone list); the HIGHER count wins.
+//            That makes the Watch primary and the iPhone a backup without ever adding them together.
 //            or JSON: { "days": [{ "date": "2026-12-09", "steps": 2408 }] }
 //
 // Secrets (set once; never in the public repo):
@@ -78,9 +80,12 @@ Deno.serve(async (req) => {
   }
 
   const today = todayIso();
-  const days = readDays(await req.text())
-    .filter((d) => d.date && d.steps > 0 && d.date <= today && daysBetween(d.date, today) <= MAX_DAYS_BACK)
-    .map((d) => ({ ...d, steps: Math.min(100000, d.steps) }));
+  const best = new Map<string, number>(); // one count per day: the highest source (never summed)
+  for (const d of readDays(await req.text())) {
+    if (!d.date || d.steps <= 0 || d.date > today || daysBetween(d.date, today) > MAX_DAYS_BACK) continue;
+    best.set(d.date, Math.max(best.get(d.date) || 0, Math.min(100000, d.steps)));
+  }
+  const days = [...best].sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, steps]) => ({ date, steps }));
   if (!days.length) return json({ ok: false, error: "No usable days in the request (check the date format)" }, 400);
 
   // Write only the days whose count changed
