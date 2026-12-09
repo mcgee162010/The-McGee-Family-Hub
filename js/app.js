@@ -14,6 +14,8 @@
     <path d="M32 42.5s-6-3.6-6-7.6a3.3 3.3 0 0 1 6-1.9 3.3 3.3 0 0 1 6 1.9c0 4-6 7.6-6 7.6z" fill="#D9B977"/>
     <path d="M44 20v-5h3.6v8" fill="none" stroke="#F4EEE3" stroke-width="2.6" stroke-linejoin="round"/>
   </svg>`;
+  /* Installed version = the ?v= on this script's own URL (set at load, before any screen renders) */
+  H.version = ((document.currentScript && document.currentScript.src) || "").match(/[?&]v=(\d+)/)?.[1] || "?";
   H.wordmark = () => {
     const s = Store.settings();
     return `<div class="wordmark" style="display:flex;align-items:center;gap:14px">${H.mark(48)}
@@ -106,6 +108,22 @@
     document.addEventListener("click", (e) => { if (e.target.closest(".scrim") || e.target.closest(".shop")) return; if (H.pending) { H.pending = false; rerender(); } }, true);
     /* Updates: a new version installs in the background; a banner offers "Refresh". Checks on open,
        every 30 minutes, and whenever the hub comes back to the screen. */
+    /* Settings → "Check for update": asks the server now; shows the banner, or says it's up to date */
+    H.checkForUpdate = async () => {
+      if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) { ui.toast("Updates check only on the live site"); return; }
+      try {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (!reg) { ui.toast("Reloading to get the latest version…"); setTimeout(() => location.reload(), 600); return; }
+        if (reg.waiting) { H.offerUpdate && H.offerUpdate(reg.waiting); return; }
+        await reg.update();
+        const nw = reg.installing || reg.waiting;
+        if (nw) {
+          ui.toast("Downloading the new version…");
+          if (nw.state === "installed") H.offerUpdate && H.offerUpdate(nw);
+          else nw.addEventListener("statechange", () => { if (nw.state === "installed") H.offerUpdate && H.offerUpdate(nw); });
+        } else ui.toast(`You’re up to date (version ${H.version})`);
+      } catch (e) { ui.toast("Couldn’t reach the hub to check. Are you online?"); }
+    };
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       const offer = (w) => {
         if (!w || document.getElementById("upd")) return;
@@ -115,6 +133,7 @@
         b.querySelector("#updGo").onclick = () => { b.querySelector("#updGo").textContent = "Updating…"; w.postMessage("skipWaiting"); };
         b.querySelector("#updX").onclick = () => b.remove();
       };
+      H.offerUpdate = offer;
       let reloading = false;
       navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloading) { reloading = true; location.reload(); } });
       navigator.serviceWorker.register("sw.js").then((reg) => {

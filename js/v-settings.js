@@ -6,6 +6,7 @@
   const H = window.H, U = H.U, Store = H.Store, L = H.L, ui = H.ui, I = H.icon;
 
   /* ---------- Settings ---------- */
+  H.act("checkUpdate", () => H.checkForUpdate && H.checkForUpdate());
   H.act("wallPreview", () => { H.wallPreviewNight && H.wallPreviewNight(); });
   H.view("settings", () => {
     const s = Store.settings(), p = L.plan(), sync = H.Sync, me = H.me();
@@ -80,7 +81,9 @@
           <button class="btn soft" data-act="notify" style="margin-top:12px">${I.bell} Turn on reminders</button>
         </section>
       </div>
-      <p style="text-align:center;margin-top:28px" class="tiny faint">${H.wordmark().replace('display:flex', 'display:inline-flex')}<br>McGee Family Hub · Phase A</p>`;
+      <div class="set-foot">${H.wordmark().replace('display:flex', 'display:inline-flex')}
+        <div class="tiny faint">McGee Family Hub · Phase A · version ${U.esc(H.version || "?")}</div>
+        <button class="btn sm soft" data-act="checkUpdate">${I.sync ? I.sync.replace("<svg", '<svg width="18" height="18"') : "↻"} Check for update</button></div>`;
   });
   H.views.settings.after = (root) => {
     const f = root.querySelector("#sf");
