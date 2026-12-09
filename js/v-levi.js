@@ -268,12 +268,15 @@
     worried: { say: "Worries feel big sometimes. What’s on your mind?", chips: ["School", "Something new", "A friend", "Bad dream", "I don’t know"] },
     mad: { say: "Mad is a real feeling. What made you mad?", chips: ["Someone wasn’t fair", "I didn’t get a turn", "Something broke", "I don’t know"] },
   };
-  const todayMood = () => Store.all("mood", (x) => x.who === KID && U.iso(new Date(x.at)) === U.iso(U.today())).sort((a, b) => b.at - a.at)[0] || null;
+  const todayMoods = () => Store.all("mood", (x) => x.who === KID && U.iso(new Date(x.at)) === U.iso(U.today())).sort((a, b) => a.at - b.at);
   const moodCard = () => {
-    const m = todayMood(), mm = m && MOODS.find((x) => x[0] === m.mood);
+    const list = todayMoods(), n = list.length, last = list[n - 1], lm = last && MOODS.find((x) => x[0] === last.mood);
+    const tip = (x) => { const m = MOODS.find((y) => y[0] === x.mood); return m ? `${m[2]} at ${new Date(x.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""; };
     return `<section class="lv-card lv-mood"><div class="grow">
-      <div class="lv-lt"><div class="lv-lbl">💛 How are you feeling?</div>${mm ? `<span class="lv-s" style="margin:0">Last: ${mm[1]} ${mm[2]} · ${new Date(m.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>` : ""}</div>
-      <div class="lv-moods">${MOODS.map(([k, e, l, c]) => `<button type="button" class="lv-mood-b ${m && m.mood === k ? "on" : ""}" style="--mc:${c}" data-act="levMood" data-m="${k}"><span>${e}</span><small>${l}</small></button>`).join("")}</div>
+      <div class="lv-lt"><div class="lv-lbl">💛 How are you feeling?</div>
+        ${n ? `<span class="lv-mood-now" title="${tip(last)}">${lm ? lm[1] : "💛"}</span><span class="lv-count" aria-label="${n} check-ins today">${n}</span><span class="lv-s" style="margin:0">${n === 1 ? "check-in" : "check-ins"} today</span>` : ""}</div>
+      <div class="lv-moods">${MOODS.map(([k, e, l, c]) => `<button type="button" class="lv-mood-b" style="--mc:${c}" data-act="levMood" data-m="${k}"><span>${e}</span><small>${l}</small></button>`).join("")}</div>
+      ${n > 1 ? `<div class="lv-mood-trail" aria-label="Today’s feelings">${list.map((x) => { const m = MOODS.find((y) => y[0] === x.mood); return `<span title="${tip(x)}">${m ? m[1] : "💛"}</span>`; }).join("")}</div>` : ""}
       <div class="lv-s">You can tell us any time. All feelings are okay. 💛</div>
     </div></section>`;
   };
