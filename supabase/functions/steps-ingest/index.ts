@@ -81,7 +81,8 @@ Deno.serve(async (req) => {
 
   const today = todayIso();
   const best = new Map<string, number>(); // one count per day: the highest source (never summed)
-  for (const d of readDays(await req.text())) {
+  const raw = readDays(await req.text());
+  for (const d of raw) {
     if (!d.date || d.steps <= 0 || d.date > today || daysBetween(d.date, today) > MAX_DAYS_BACK) continue;
     best.set(d.date, Math.max(best.get(d.date) || 0, Math.min(100000, d.steps)));
   }
@@ -110,5 +111,6 @@ Deno.serve(async (req) => {
     const { error } = await sb.from("hub_records").upsert(rows, { onConflict: "family_id,id" });
     if (error) return json({ ok: false, error: error.message }, 500);
   }
-  return json({ ok: true, who, received: days.length, saved: rows.map((r) => ({ date: r.data.date, steps: r.data.n })), unchanged: days.length - rows.length });
+  // entries = raw date~steps pairs sent (Watch + iPhone lists ≈ 2× the days); received = distinct days
+  return json({ ok: true, who, entries: raw.length, received: days.length, saved: rows.map((r) => ({ date: r.data.date, steps: r.data.n })), unchanged: days.length - rows.length });
 });
