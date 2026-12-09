@@ -111,6 +111,18 @@
   H.act("homeMore", () => { Store.local("homeMore", !Store.local("homeMore")); H.render(); });
   H.act("wxRetry", () => { Store.local("weather", null); H.render(); });
 
+  /* ---------- Levi's feelings: shows on Home when he asks for a hug/talk or logs a tough feeling today ---------- */
+  const MOOD_E = { happy: "😄", excited: "🤩", calm: "😌", tired: "😴", sad: "😢", worried: "😟", mad: "😠", silly: "🤪" };
+  const leviMoodNote = (today) => {
+    const m = Store.all("mood", (x) => x.who === "levi" && U.iso(new Date(x.at)) === U.iso(today) && !x.seen).sort((a, b) => b.at - a.at)[0];
+    if (!m || !(m.hug || m.talk || ["sad", "worried", "mad"].includes(m.mood))) return "";
+    const asks = [m.hug ? "would like a hug 🤗" : "", m.talk ? "wants to talk 💬" : ""].filter(Boolean).join(" and ");
+    return `<section class="mood-note col-12" role="status"><span class="mn-e">${MOOD_E[m.mood] || "💛"}</span>
+      <div class="grow"><b>Levi is feeling ${U.esc(m.mood)}${asks ? " and " + asks : ""}</b><div class="small muted">${new Date(m.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${m.why ? " · " + U.esc(m.why) : ""}</div></div>
+      <button class="btn sm" data-act="moodSeen" data-id="${m.id}">Got it 💛</button></section>`;
+  };
+  H.act("moodSeen", (el) => { Store.patch(el.dataset.id, { seen: Date.now() }); });
+
   /* ---------- Christmas countdown (Dec 1 – 25; shows on the photo) ---------- */
   const xmasPill = (today) => {
     if (today.getMonth() !== 11 || today.getDate() > 26) return "";
@@ -169,6 +181,7 @@
         </div>
       </section>
       ${H.weatherCard()}
+      ${leviMoodNote(today)}
       ${nowStrip(today, evs, sideNow, next, meals, chores, doneCount)}
       ${H.musicMini ? H.musicMini() : ""}
       ${H.orderCheck ? H.orderCheck() : ""}

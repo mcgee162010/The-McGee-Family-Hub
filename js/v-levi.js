@@ -9,6 +9,10 @@
   "use strict";
   const H = window.H, U = H.U, Store = H.Store, L = H.L, ui = H.ui, I = H.icon;
   const KID = "levi";
+  let enter = true; addEventListener("hashchange", () => { if (/^#levi/.test(location.hash)) enter = true; });
+  let lastFx = 0;
+  const fx = (n = 30, msg) => { const now = Date.now(); if (now - lastFx < 1500) return; lastFx = now; ui.confetti && ui.confetti(n); if (msg) ui.toast(msg); };
+  const edit = { dinner: false, lunch: false };
 
   /* Sleeps until a date (kid-friendly countdown) */
   const sleepsUntil = (d) => Math.max(0, U.daysBetween(U.today(), d));
@@ -113,6 +117,32 @@
     ["🐨", "Koalas sleep about 20 hours a day."],
     ["🐋", "A blue whale’s heart is about as big as a golf cart."],
   ];
+  const WORDS = [
+    ["Brave", "🦁", "Doing something even when it feels scary.", "Levi was brave at the doctor."],
+    ["Curious", "🔍", "Wanting to learn or find out about things.", "The curious cat peeked in the box."],
+    ["Grateful", "🙏", "Feeling thankful for what you have.", "I’m grateful for my family."],
+    ["Enormous", "🐘", "Really, really big.", "The elephant was enormous!"],
+    ["Patient", "⏳", "Waiting calmly without getting upset.", "Be patient while the cookies bake."],
+    ["Gigantic", "🦕", "Huge! Even bigger than big.", "The dinosaur footprint was gigantic."],
+    ["Generous", "🎁", "Happy to share with others.", "Sharing your snack is generous."],
+    ["Fascinating", "🌌", "Super interesting.", "Space is fascinating!"],
+    ["Determined", "💪", "Not giving up, even when it’s hard.", "He was determined to ride his bike."],
+    ["Delicious", "😋", "Tastes really yummy.", "Taco Tuesday is delicious!"],
+    ["Courage", "🛡️", "The strength to do hard things.", "It takes courage to try something new."],
+    ["Explore", "🧭", "To look around and discover new places.", "Let’s explore the backyard!"],
+    ["Kindness", "💛", "Being friendly and caring to others.", "Kindness makes people smile."],
+    ["Peculiar", "🦄", "Strange or unusual.", "That’s a peculiar-looking rock."],
+    ["Swift", "🐆", "Very fast.", "The cheetah is swift."],
+    ["Joyful", "🎉", "Full of happiness.", "Christmas morning is joyful."],
+    ["Invent", "💡", "To make something new that nobody made before.", "Let’s invent a new game!"],
+    ["Honest", "🤝", "Telling the truth.", "Being honest builds trust."],
+    ["Tremendous", "🌋", "Very big or amazing.", "That was a tremendous jump!"],
+    ["Imagine", "🌈", "To make a picture in your mind.", "Imagine flying like a bird."],
+  ];
+  const wordCard = () => {
+    const [w, e, mean, ex] = WORDS[dayIdx(WORDS.length)];
+    return `<section class="lv-card lv-word"><div class="lv-big">${e}</div><div class="grow"><div class="lv-lbl">Word of the day</div><div class="lv-word-w">${w}</div><div class="lv-quote lv-q-s">${U.esc(mean)}</div><div class="lv-s">“${U.esc(ex)}”</div></div></section>`;
+  };
   const funRow = () => {
     const [q, a] = JOKES[dayIdx(JOKES.length)], [fe, fact] = FACTS[dayIdx(FACTS.length)];
     return `<button type="button" class="lv-card lv-joke" data-act="levJoke" aria-label="Joke of the day. Tap to see the answer."><div class="lv-big">😂</div><div class="grow"><div class="lv-lbl">Joke of the day</div><div class="lv-quote">${U.esc(q)}</div><div class="lv-punch">${U.esc(a)}</div><div class="lv-tap">Tap for the answer!</div></div></button>
@@ -170,12 +200,41 @@
     }
     return null;
   };
-  const faceRow = (kind, iso, score) => `<div class="lv-faces" role="radiogroup">${FACES.map(([n, e, l]) => `<button type="button" class="lv-face ${score === n ? "on" : ""}" data-act="levRate" data-k="${kind}" data-date="${iso}" data-n="${n}" role="radio" aria-checked="${score === n}" aria-label="${l}"><span>${e}</span><small>${l}</small></button>`).join("")}</div>`;
+  /* Big stars he taps for whole numbers, then − / + for tenths (4.9!). Stars fill partway. */
+  const fmt1 = (v) => (v ? (Number.isInteger(v) ? String(v) : v.toFixed(1)) : "–");
+  const faceRow = (kind, iso, score) => {
+    const v = +score || 0, face = v ? FACES[Math.min(4, Math.max(0, Math.round(v) - 1))] : null;
+    const starsHtml = (live) => [1, 2, 3, 4, 5].map((n) => { const f = Math.max(0, Math.min(1, v - (n - 1))); return `<span class="lv-star ${f >= 1 ? "on" : f > 0 ? "part" : ""} ${live ? "" : "static"}" style="--f:${Math.round(f * 100)}%">★</span>`; }).join("");
+    if (v && !edit[kind]) return `<div class="lv-stars-row lv-locked"><div class="lv-starbox" aria-label="You gave it ${fmt1(v)} stars">${starsHtml(false)}</div>
+      <span class="lv-score">${fmt1(v)}</span>${face ? `<span class="lv-face-say">${face[1]} ${face[2]}</span>` : ""}
+      <span class="lv-saved">✓ Saved!</span><button type="button" class="lv-change" data-act="levRateEdit" data-k="${kind}">Change</button></div>`;
+    return `<div class="lv-stars-row">
+      <div class="lv-starbox" role="radiogroup" aria-label="Rating">${[1, 2, 3, 4, 5].map((n) => { const f = Math.max(0, Math.min(1, v - (n - 1))); return `<button type="button" class="lv-star ${f >= 1 ? "on" : f > 0 ? "part" : ""}" style="--f:${Math.round(f * 100)}%" data-act="levRate" data-k="${kind}" data-date="${iso}" data-n="${n}" role="radio" aria-checked="${n === Math.ceil(v)}" aria-label="${n} star${n > 1 ? "s" : ""}">★</button>`; }).join("")}</div>
+      <div class="lv-fine"><button type="button" class="lv-nudge" data-act="levNudge" data-k="${kind}" data-date="${iso}" data-d="-1" ${v > 0.1 ? "" : "disabled"} aria-label="A little less">−</button>
+        <span class="lv-score">${fmt1(v)}</span>
+        <button type="button" class="lv-nudge" data-act="levNudge" data-k="${kind}" data-date="${iso}" data-d="1" ${v && v < 5 ? "" : "disabled"} aria-label="A little more">+</button></div>
+      ${face ? `<span class="lv-face-say" aria-hidden="true">${face[1]} ${face[2]}</span>` : ""}
+      ${v ? `<button type="button" class="lv-btn lv-done" data-act="levRateDone" data-k="${kind}">Done ✓</button>` : ""}
+    </div>`;
+  };
+  const curScore = (kind, iso) => (kind === "dinner" ? +(((Store.get("rate_" + iso) || {}).scores || {})[KID] || 0) : +((Store.get("lrate_" + iso) || {}).score || 0));
+  const saveScore = (kind, iso, n) => {
+    n = n > 0 ? Math.round(Math.min(5, n) * 10) / 10 : 0;
+    if (kind === "dinner") {
+      const p = L.planFor(iso).find((x) => x.slot === "dinner" && !x.leftover); if (!p) return null;
+      const cur = Store.get("rate_" + iso) || { id: "rate_" + iso, date: iso, scores: {} };
+      Store.put("rating", Object.assign({}, cur, { date: iso, plan: p.id, recipe: p.recipe, scores: Object.assign({}, cur.scores, { [KID]: n }) }));
+    } else {
+      const p = L.planFor(iso).find((x) => x.slot === "school"); if (!p) return null;
+      Store.put("lunchrating", { id: "lrate_" + iso, date: iso, plan: p.id, recipe: p.recipe, who: KID, score: n });
+    }
+    return n;
+  };
   const rateCards = () => {
     const d = lastDinner(), l = lastLunch(); if (!d && !l) return "";
     const when = (i, meal) => (i === 0 ? `today’s ${meal}` : i === 1 ? (meal === "dinner" ? "last night’s dinner" : "yesterday’s lunch") : `${U.dayName(U.addDays(U.today(), -i), "long")}’s ${meal}`);
     return `<div class="lv-top">
-      ${d ? `<section class="lv-card lv-rate"><div class="grow"><div class="lv-lbl">⭐ Rate ${when(d.i, "dinner")}</div><div class="lv-h">${d.r.emoji || "🍽️"} ${U.esc(d.r.name)}</div>${faceRow("dinner", d.iso, Math.round(d.score))}</div></section>` : ""}
+      ${d ? `<section class="lv-card lv-rate"><div class="grow"><div class="lv-lbl">⭐ Rate ${when(d.i, "dinner")}</div><div class="lv-h">${d.r.emoji || "🍽️"} ${U.esc(d.r.name)}</div>${faceRow("dinner", d.iso, d.score)}</div></section>` : ""}
       ${l ? `<section class="lv-card lv-rate"><div class="grow"><div class="lv-lbl">⭐ Rate ${when(l.i, "lunch")}</div><div class="lv-h">${l.r.emoji || "🎒"} ${U.esc(l.r.name)}</div>${faceRow("lunch", l.iso, l.score)}</div></section>` : ""}
     </div>`;
   };
@@ -194,38 +253,158 @@
       <button class="lv-btn lv-add" data-act="levWishAdd" data-list="${list}">+ Add</button></div></section>`;
   };
 
+  const MOODS = [
+    ["happy", "😄", "Happy", "#FFE7A8"], ["excited", "🤩", "Excited", "#FFD6A8"], ["calm", "😌", "Calm", "#D6EFD8"], ["tired", "😴", "Tired", "#E3DDF2"],
+    ["sad", "😢", "Sad", "#D6E6F7"], ["worried", "😟", "Worried", "#E8E0F5"], ["mad", "😠", "Mad", "#F7D6D2"], ["silly", "🤪", "Silly", "#FFDDEE"],
+  ];
+  const TOUGH = { sad: 1, worried: 1, mad: 1, tired: 1 };
+  const MOOD_HELP = {
+    happy: { say: "Yay! What made you happy today?", chips: ["Playing", "A friend", "Family time", "Something at school", "Just because"] },
+    excited: { say: "Woohoo! What are you excited about?", chips: ["Christmas", "Something fun later", "A friend", "My birthday", "Just excited!"] },
+    calm: { say: "Calm feels nice. What helps you feel calm?", chips: ["Reading", "Quiet time", "Being outside", "Hugs", "Music"] },
+    silly: { say: "Ha! Silly is the best. Want to tell a joke later?", chips: ["Yes!", "I’ll make a funny face", "Dance party"] },
+    tired: { say: "It’s okay to be tired. What would help?", chips: ["A rest", "A snack", "Quiet time", "A hug", "Going to bed early"] },
+    sad: { say: "It’s okay to feel sad. Want to tell us what happened?", chips: ["Something at school", "With a friend", "I miss someone", "I got hurt", "I don’t know"] },
+    worried: { say: "Worries feel big sometimes. What’s on your mind?", chips: ["School", "Something new", "A friend", "Bad dream", "I don’t know"] },
+    mad: { say: "Mad is a real feeling. What made you mad?", chips: ["Someone wasn’t fair", "I didn’t get a turn", "Something broke", "I don’t know"] },
+  };
+  const todayMood = () => Store.all("mood", (x) => x.who === KID && U.iso(new Date(x.at)) === U.iso(U.today())).sort((a, b) => b.at - a.at)[0] || null;
+  const moodCard = () => {
+    const m = todayMood(), mm = m && MOODS.find((x) => x[0] === m.mood);
+    return `<section class="lv-card lv-mood"><div class="grow">
+      <div class="lv-lt"><div class="lv-lbl">💛 How are you feeling?</div>${mm ? `<span class="lv-s" style="margin:0">Last: ${mm[1]} ${mm[2]} · ${new Date(m.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</span>` : ""}</div>
+      <div class="lv-moods">${MOODS.map(([k, e, l, c]) => `<button type="button" class="lv-mood-b ${m && m.mood === k ? "on" : ""}" style="--mc:${c}" data-act="levMood" data-m="${k}"><span>${e}</span><small>${l}</small></button>`).join("")}</div>
+      <div class="lv-s">You can tell us any time. All feelings are okay. 💛</div>
+    </div></section>`;
+  };
+  H.act("levMood", (el) => {
+    const k = el.dataset.m, mm = MOODS.find((x) => x[0] === k), help = MOOD_HELP[k], tough = !!TOUGH[k];
+    const rec = Store.put("mood", { who: KID, mood: k, at: Date.now() });
+    const s = ui.sheet({
+      title: `${mm[1]} You feel ${mm[2].toLowerCase()}`, eyebrow: "Thanks for telling us",
+      body: `<div class="lv-mood-sheet">
+        <p class="lv-mq">${help.say}</p>
+        <div class="lv-chips">${help.chips.map((c) => `<button type="button" class="lv-chip" data-why="${U.esc(c)}">${U.esc(c)}</button>`).join("")}</div>
+        ${tough ? `<div class="lv-help">
+          <button type="button" class="lv-help-b" data-breathe>🫧<b>Bubble breaths</b><small>Breathe with the bubble</small></button>
+          <button type="button" class="lv-help-b" data-hug>🤗<b>I’d like a hug</b><small>Mom or Dad will see it</small></button>
+          <button type="button" class="lv-help-b" data-talk>💬<b>I want to talk</b><small>Mom or Dad will see it</small></button>
+        </div>
+        <div class="lv-breathe" hidden><div class="lv-bubble"></div><div class="lv-breathe-t">Breathe in…</div></div>
+        <p class="lv-verse-s">“When I am afraid, I put my trust in you.” <span>Psalm 56:3</span></p>` : ""}
+      </div>`,
+      foot: `<div class="r"><button class="btn primary" data-close>Done</button></div>`,
+      onMount: (box) => {
+        box.querySelectorAll("[data-why]").forEach((b) => (b.onclick = () => { box.querySelectorAll("[data-why]").forEach((x) => x.classList.remove("on")); b.classList.add("on"); Store.patch(rec.id, { why: b.dataset.why }); }));
+        const ask = (what, b, msg) => { Store.patch(rec.id, { [what]: true }); b.classList.add("on"); b.querySelector("small").textContent = msg; };
+        const hug = box.querySelector("[data-hug]"); if (hug) hug.onclick = () => ask("hug", hug, "Sent! A hug is on the way 💛");
+        const talk = box.querySelector("[data-talk]"); if (talk) talk.onclick = () => ask("talk", talk, "Sent! We’ll come talk 💛");
+        const br = box.querySelector("[data-breathe]"); if (br) br.onclick = () => {
+          const area = box.querySelector(".lv-breathe"), t = area.querySelector(".lv-breathe-t"); area.hidden = false; area.classList.add("go");
+          let i = 0; const steps = ["Breathe in…", "Hold…", "Breathe out…"]; t.textContent = steps[0];
+          const id = setInterval(() => { if (!document.body.contains(area)) return clearInterval(id); i++; if (i >= 9) { clearInterval(id); t.textContent = "Great job! 💛"; area.classList.remove("go"); return; } t.textContent = steps[i % 3]; }, 3000);
+        };
+      },
+    });
+    if (!tough) fx(30);
+  });
+
+  /* ---------- Star Catch: a quick tapping game (30 seconds) ---------- */
+  const gameCard = () => {
+    const best = +(Store.local("starCatchBest") || 0);
+    return `<section class="lv-card lv-game"><div class="grow">
+      <div class="lv-lt"><div class="lv-lbl">🎮 Star Catch</div><span class="lv-s" style="margin:0">Best: <b>${best}</b></span></div>
+      <div class="lv-arena" id="arena"><div class="lv-arena-msg"><div class="lv-h">Tap the stars before they float away!</div><div class="lv-s">⭐ = 1 point · 🌟 = 3 points · 30 seconds</div><button type="button" class="lv-btn" data-act="levGame">▶ Play</button></div></div>
+    </div></section>`;
+  };
+  H.act("levGame", () => {
+    const arena = document.getElementById("arena"); if (!arena) return;
+    let score = 0, left = 30, alive = true;
+    arena.innerHTML = `<div class="lv-hud"><span>⭐ <b id="gs">0</b></span><span>⏱ <b id="gt">30</b></span></div>`;
+    const sEl = arena.querySelector("#gs"), tEl = arena.querySelector("#gt");
+    const spawn = () => {
+      if (!alive || !document.body.contains(arena)) return;
+      const gold = Math.random() < 0.15, b = document.createElement("button");
+      b.type = "button"; b.className = "lv-target" + (gold ? " gold" : ""); b.textContent = gold ? "🌟" : "⭐"; b.setAttribute("aria-label", gold ? "Gold star" : "Star");
+      b.style.left = 6 + Math.random() * 82 + "%"; b.style.setProperty("--dur", (gold ? 2.2 : 2.8) + Math.random() * 1.2 + "s");
+      b.onpointerdown = (e) => { e.preventDefault(); if (b.classList.contains("hit")) return; b.classList.add("hit"); score += gold ? 3 : 1; sEl.textContent = score; b.textContent = gold ? "+3" : "+1"; setTimeout(() => b.remove(), 350); };
+      b.addEventListener("animationend", () => b.remove());
+      arena.appendChild(b);
+    };
+    const sp = setInterval(spawn, 550), tk = setInterval(() => {
+      if (!document.body.contains(arena)) { alive = false; clearInterval(sp); clearInterval(tk); return; }
+      left--; tEl.textContent = left;
+      if (left <= 0) {
+        alive = false; clearInterval(sp); clearInterval(tk);
+        const best = +(Store.local("starCatchBest") || 0), rec = score > best; if (rec) Store.local("starCatchBest", score);
+        arena.querySelectorAll(".lv-target").forEach((x) => x.remove());
+        arena.insertAdjacentHTML("beforeend", `<div class="lv-arena-msg"><div class="lv-big">${rec ? "🏆" : "🎉"}</div><div class="lv-h">${score} points!${rec ? " New best!" : ""}</div><button type="button" class="lv-btn" data-act="levGame">▶ Play again</button></div>`);
+        if (rec) ui.confetti && ui.confetti(60);
+      }
+    }, 1000);
+    spawn();
+  });
+
+  const starWeek = () => {
+    const mon = U.monday(U.today()), today = U.iso(U.today());
+    const days = Array.from({ length: 7 }, (_, i) => U.addDays(mon, i));
+    const startMs = mon.getTime(), endMs = U.addDays(mon, 7).getTime();
+    const done = Store.all("done", (x) => x.by === KID && (x.stars || 0) > 0 && x.at >= startMs && x.at < endMs);
+    const perDay = days.map((d) => { const k = U.iso(d); const items = done.filter((x) => U.iso(new Date(x.at)) === k); return { d, k, n: items.reduce((a, x) => a + (x.stars || 0), 0), items }; });
+    const total = perDay.reduce((a, x) => a + x.n, 0), best = Math.max(1, ...perDay.map((x) => x.n));
+    const spent = Store.all("redeem", (x) => x.who === KID && x.at >= startMs && x.at < endMs);
+    return `<section class="lv-card lv-sweek"><div class="grow">
+      <div class="lv-lt"><div class="lv-lbl">⭐ My stars this week</div><span class="lv-count">${total}</span></div>
+      <div class="lv-bars">${perDay.map((x) => `<button type="button" class="lv-bday-col ${x.k === today ? "today" : ""} ${x.k > today ? "future" : ""}" data-act="levStarDay" data-date="${x.k}" ${x.n ? "" : "disabled"} aria-label="${U.dayName(x.d, "long")}: ${x.n} stars">
+        <span class="lv-bn">${x.n || ""}</span><span class="lv-bbar"><i style="height:${Math.round((x.n / best) * 100)}%"></i></span><span class="lv-bd">${U.dayName(x.d).slice(0, 2)}</span></button>`).join("")}</div>
+      <div class="lv-s">${total ? `You earned <b>${total}</b> ${total === 1 ? "star" : "stars"} this week${spent.length ? ` and used ${spent.reduce((a, x) => a + (x.cost || 0), 0)} on rewards` : ""}! Tap a day to see how.` : "Check off a chore to earn your first star this week!"}</div>
+    </div></section>`;
+  };
+  H.act("levStarDay", (el) => {
+    const k = el.dataset.date, d = U.parse(k), s0 = d.getTime(), e0 = U.addDays(d, 1).getTime();
+    const items = Store.all("done", (x) => x.by === KID && (x.stars || 0) > 0 && x.at >= s0 && x.at < e0).sort((a, b) => a.at - b.at);
+    ui.sheet({
+      title: `${U.dayName(d, "long")}’s stars ⭐`, eyebrow: U.fmtDate(d, { month: "long", day: "numeric" }),
+      body: `<div class="list">${items.map((x) => { const c = Store.get(x.chore) || {}; return `<div class="item"><span style="font-size:28px">${c.emoji || "⭐"}</span><div class="grow"><div class="title">${U.esc(c.title || "Chore")}</div><div class="small muted">${new Date(x.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div></div><b style="color:#B07A12">+${x.stars} ⭐</b></div>`; }).join("")}</div>`,
+    });
+  });
+
   H.view("levi", () => {
     const m = H.member(KID); if (!m) return `<div class="empty">Levi isn’t set up on this device yet.</div>`;
     const snow = U.today().getMonth() === 11 ? `<div class="lv-snowfall" aria-hidden="true">${Array.from({ length: 16 }, (_, i) => `<i style="--x:${(i * 6.3 + 2) % 100}%;--d:${7 + (i % 5) * 1.6}s;--w:${-(i % 7) * 1.3}s;--s:${12 + (i % 4) * 5}px">${i % 4 ? "❄" : "✦"}</i>`).join("")}</div>` : "";
     const stars = L.stars(KID).balance;
     const hr = new Date().getHours(), hello = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
-    return `<div class="levi-tab">
+    const cls = enter ? "enter" : ""; enter = false;
+    return `<div class="levi-tab ${cls}">
       ${snow}
       <div class="lv-hello">${ui.avatar(m, 72)}<div><div class="lv-hi">${hello}, ${U.esc(m.name)}! <span class="lv-wave" aria-hidden="true">👋</span></div><div class="lv-s">${U.fmtDate(U.today(), { weekday: "long", month: "long", day: "numeric" })}</div></div>
         <button type="button" class="lv-stars" data-act="levParty" aria-label="${stars} stars">⭐ <b class="num">${stars}</b></button></div>
       ${xmas()}
-      <div class="lv-top">${myWeek()}${birthday()}</div>
-      <div class="lv-top">${encourage()}</div>
-      <div class="lv-top">${funRow()}</div>
+      ${moodCard()}
+      <div class="lv-grid">${myWeek()}${birthday()}${encourage()}${funRow()}${wordCard()}</div>
       ${rateCards()}
+      ${gameCard()}
       ${H.kidBoard ? H.kidBoard(KID) : ""}
+      ${starWeek()}
       <div class="lv-row">${tonight()}${lunch()}${steps()}</div>
       <div class="lv-top">${listCard("xmas")}${listCard("wish")}</div>
     </div>`;
   });
 
   H.act("levRate", (el) => {
-    const iso = el.dataset.date, n = +el.dataset.n;
-    if (el.dataset.k === "dinner") {
-      const p = L.planFor(iso).find((x) => x.slot === "dinner" && !x.leftover); if (!p) return;
-      const cur = Store.get("rate_" + iso) || { id: "rate_" + iso, date: iso, scores: {} };
-      Store.put("rating", Object.assign({}, cur, { date: iso, plan: p.id, recipe: p.recipe, scores: Object.assign({}, cur.scores, { [KID]: n }) }));
-    } else {
-      const p = L.planFor(iso).find((x) => x.slot === "school"); if (!p) return;
-      Store.put("lunchrating", { id: "lrate_" + iso, date: iso, plan: p.id, recipe: p.recipe, who: KID, score: n });
-    }
-    if (n >= 4) ui.confetti && ui.confetti(30);
-    ui.toast(n >= 4 ? "Yum! Thanks, Levi! 😋" : n <= 2 ? "Got it. We’ll remember! 👍" : "Thanks for telling us!");
+    const { k, date } = el.dataset, n = +el.dataset.n;
+    edit[k] = true; saveScore(k, date, n);
+  });
+  H.act("levRateDone", (el) => {
+    const k = el.dataset.k; edit[k] = false;
+    const iso = (k === "dinner" ? lastDinner() : lastLunch() || {}).iso, v = iso ? curScore(k, iso) : 0;
+    fx(v >= 4 ? 40 : 0, v >= 4 ? "Yum! Thanks, Levi! 😋" : v && v <= 2 ? "Got it. We’ll remember! 👍" : "Thanks for telling us!");
+    H.render();
+  });
+  H.act("levRateEdit", (el) => { edit[el.dataset.k] = true; H.render(); });
+  H.act("levNudge", (el) => {
+    const { k, date } = el.dataset, old = curScore(k, date); if (!old) return;
+    saveScore(k, date, Math.max(0.1, old + 0.1 * +el.dataset.d));
   });
   H.act("levWishAdd", (el) => {
     const list = el.dataset.list;
@@ -245,16 +424,51 @@
     if (!(await ui.confirm(`Take “${w.title}” off your list?`, { ok: "Yes, remove it", danger: false }))) return;
     ui.softDelete ? ui.softDelete(w.id, "Removed") : Store.del(w.id);
   });
-  H.act("levJoke", (el) => { el.classList.toggle("open"); if (el.classList.contains("open")) ui.confetti && ui.confetti(24); });
-  H.act("levParty", (el) => { ui.confetti && ui.confetti(40); el.classList.remove("wiggle"); void el.offsetWidth; el.classList.add("wiggle"); });
+  /* Tap a card: it boings and its emoji bursts out from your finger */
+  let lastBurst = 0;
+  document.addEventListener("pointerdown", (e) => {
+    const card = e.target.closest(".levi-tab .lv-card"); if (!card) return;
+    if (e.target.closest("button:not(.lv-card), input, a, .lv-arena, .lv-starbox")) return;
+    const now = Date.now(); if (now - lastBurst < 350) return; lastBurst = now;
+    card.classList.remove("boing"); void card.offsetWidth; card.classList.add("boing");
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const src = (card.querySelector(".lv-big, .lv-age b, .lv-xnum b") || {}).textContent || "✨";
+    const pool = [src.trim().slice(0, 2), "✨", "⭐", src.trim().slice(0, 2)];
+    for (let i = 0; i < 9; i++) {
+      const p = document.createElement("span"); p.className = "lv-burst"; p.textContent = pool[i % pool.length];
+      const ang = (Math.PI * 2 * i) / 9 + Math.random() * 0.5, dist = 70 + Math.random() * 70;
+      p.style.left = e.clientX + "px"; p.style.top = e.clientY + "px";
+      p.style.setProperty("--dx", Math.cos(ang) * dist + "px"); p.style.setProperty("--dy", Math.sin(ang) * dist - 40 + "px");
+      document.body.appendChild(p); setTimeout(() => p.remove(), 900);
+    }
+  }, { passive: true });
+  H.act("levJoke", (el) => { el.classList.toggle("open"); if (el.classList.contains("open")) fx(24); });
+  H.act("levParty", (el) => { fx(40); el.classList.remove("wiggle"); void el.offsetWidth; el.classList.add("wiggle"); });
 
   /* Lunch picker: big tiles, school-lunch recipes only, no editing */
+  /* What's in the kitchen: everything checked off on this shopping week's grocery list (and last week's,
+     so Monday/Tuesday still count). Staples (salt, oil…) are assumed. A lunch shows only if every
+     ingredient is on hand. */
+  const norm = (x) => String(x || "").toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z ]+/g, " ").replace(/\b(fresh|large|small|sliced|shredded|whole|baby|mini|plain|deli|low|fat|organic)\b/g, " ").replace(/s\b/g, "").replace(/\s+/g, " ").trim();
+  const onHand = () => {
+    const cur = L.tripStart(U.today()), prev = U.addDays(cur, -7), have = new Set();
+    [prev, cur].forEach((mon) => { if (!H.groceryItems) return; H.groceryItems(mon).forEach((g) => { if (g.got) have.add(norm(g.name)); }); });
+    return have;
+  };
+  const canMake = (r, have) => (r.ingredients || []).every((g) => {
+    if (!g.item || g.q == null || g.q === "") return true; // staples
+    const n = norm(g.item); if (!n) return true;
+    for (const h of have) { if (h === n || h.includes(n) || n.includes(h)) return true; }
+    return false;
+  });
   H.act("levLunch", (el) => {
-    const iso = el.dataset.date;
-    const opts = Store.all("recipe", (r) => (r.tags || []).includes("school-lunch")).sort((a, b) => a.name.localeCompare(b.name));
+    const iso = el.dataset.date, have = onHand();
+    const lunches = Store.all("recipe", (r) => (r.tags || []).includes("school-lunch") && (r.tags || []).includes("lunch"));
+    const opts = lunches.filter((r) => canMake(r, have)).sort((a, b) => a.name.localeCompare(b.name));
     const s = ui.sheet({
       title: "What do you want for lunch?", eyebrow: U.fmtDate(U.parse(iso), { weekday: "long" }), wide: true,
-      body: `<div class="lv-pick">${opts.map((r) => `<button class="lv-opt" data-r="${r.id}"><span>${r.emoji || "🎒"}</span><b>${U.esc(r.name)}</b></button>`).join("") || `<div class="empty">Ask Mom or Dad to add some lunch ideas.</div>`}</div>`,
+      body: `<div class="lv-pick">${opts.map((r) => { const lr = Store.all("lunchrating", (x) => x.recipe === r.id && x.score > 0), avg = lr.length ? lr.reduce((a, x) => a + x.score, 0) / lr.length : 0; return `<button class="lv-opt" data-r="${r.id}"><span>${r.emoji || "🎒"}</span><b>${U.esc(r.name)}</b>${avg ? `<small class="lv-opt-r">★ ${avg.toFixed(1)}</small>` : ""}</button>`; }).join("") || `<div class="lv-none"><span>🛒</span><b>We need to go shopping!</b><div class="lv-s">None of your lunches have all their food in the kitchen right now. Ask Mom or Dad.</div></div>`}</div>
+        ${opts.length && opts.length < lunches.length ? `<p class="lv-s" style="margin:12px 0 0">Only lunches we have the food for are shown.</p>` : ""}`,
       onMount: (box) => box.querySelectorAll("[data-r]").forEach((b) => (b.onclick = () => {
         const cur = L.planFor(iso).find((x) => x.slot === "school");
         if (cur) Store.patch(cur.id, { recipe: b.dataset.r, cook: "family" }); else Store.put("plan", { date: iso, slot: "school", recipe: b.dataset.r, cook: "family" });
