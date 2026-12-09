@@ -1096,3 +1096,9 @@ a.btn { text-decoration: none; }
 .wk-bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--p) * 1%); border-radius: inherit; background: var(--good); }
 .wk-goal.met .wk-bar { background: rgba(255,255,255,.3); } .wk-goal.met .wk-bar::after { background: #fff; }
 @media (max-width: 640px) { .wd b { font-size: 12px; } .wd small { font-size: 10px; } .wd { padding: 4px 0; } .wk-goal { min-width: 84px; } }
+/* Theme nights (Taco Tuesday, Pizza Night) */
+.t-taco { --t: #D9822B; } .t-pizza { --t: #C8553D; }
+.theme-pill { --c: var(--t); font-weight: 700 !important; color: color-mix(in srgb, var(--t) 80%, var(--ink)); background: color-mix(in srgb, var(--t) 16%, transparent); border-radius: 6px; padding: 2px 6px; }
+.theme-chip { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 2px 8px; border-radius: 99px; font: 700 11px var(--sans); color: color-mix(in srgb, var(--t) 80%, var(--ink)); background: color-mix(in srgb, var(--t) 16%, transparent); white-space: nowrap; }
+.month .ev-pill.theme-pill.t-taco, .theme-pill.t-taco { --c: #D9822B; }
+.month .ev-pill.theme-pill.t-pizza, .theme-pill.t-pizza { --c: #C8553D; }

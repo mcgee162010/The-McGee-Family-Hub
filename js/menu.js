@@ -183,4 +183,22 @@
     Store.all("done", (d) => !d.by || d.by === "family").forEach((d) => { const c = Store.get(d.chore); if (c && c.who && c.who !== "family") Store.patch(d.id, { by: c.who }); });
     Store.meta.packs = Object.assign({}, Store.meta.packs, { "fix-done-by": Date.now() }); Store.save();
   };
+
+  /* Theme nights from next shopping week on (Dec 16+): Taco Tuesday and Friday Pizza Night.
+     This week (Dec 9–15) is already ordered, so it stays as bought; Fri Dec 11 is pizza already.
+     Only touches dinners that are still the original menu pick, in weeks not ordered yet; holidays win. */
+  const base9 = H.applyMenuPacks;
+  H.applyMenuPacks = () => {
+    base9();
+    if ((Store.meta.packs || {})["theme-nights-1216"]) return;
+    const SWAP = { "2026-12-18": ["tacos", "pizza"], "2026-12-22": ["fajitas", "tacos"], "2026-12-29": ["salsaverde", "tacos"] };
+    Object.entries(SWAP).forEach(([iso, [from, to]]) => {
+      const p = Store.get(`plan_m_${iso}_dinner`);
+      if (!p || p.recipe !== "recipe_m_" + from || L.tripRec(L.trip(U.parse(iso)).start)) return;
+      const before = { ...p };
+      Store.patch(p.id, { recipe: "recipe_m_" + to });
+      L.syncLeftovers(before, Store.get(p.id));
+    });
+    Store.meta.packs = Object.assign({}, Store.meta.packs, { "theme-nights-1216": Date.now() }); Store.save();
+  };
 })();

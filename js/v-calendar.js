@@ -85,6 +85,7 @@
         ...dayHol.map((h) => `<div class="ev-pill" style="--c:${h.type === "birthday" ? "#A98BB8" : h.type === "anniversary" ? "#C07A68" : "#B9785A"}">${h.emoji} ${U.esc(h.name)}</div>`),
         ...(lv ? lv.labels.filter((x) => !dayHol.some((h) => x.name.startsWith(h.name))).slice(0, 1).map((x) => `<div class="ev-pill" style="--c:#C18A2E">${x.emoji} ${U.esc(x.name)}</div>`) : []),
         ...(sn && sn.kind === "none" && !(lv && lv.labels.length) ? [`<div class="ev-pill" style="--c:#D5A13A">🎒 No school</div>`] : []),
+        ...(() => { const th = L.themeFor(iso); return th ? [`<div class="ev-pill theme-pill t-${th.key}">${th.emoji} ${th.name}</div>`] : []; })(),
         ...dayEv.map((e) => `<div class="ev-pill" style="--c:${L.eventColor(e)}">${e.allDay || !e.start ? "" : `<b>${U.fmtHM(e.start).replace(":00", "").replace(" ", "").toLowerCase()}</b> `}${U.esc(e.title)}</div>`),
       ];
       const maxShow = 3;
@@ -112,6 +113,7 @@
       const items = [
         ...hol.filter((h) => h.date === iso).map((h) => `<div class="ev-pill" style="--c:#B9785A;font:600 11px var(--sans);padding:3px 6px;border-radius:6px;background:color-mix(in srgb,#B9785A 14%,transparent)">${h.emoji} ${U.esc(h.name)}</div>`),
         ...(sn ? [`<div class="tiny" style="color:#9A7420;font-weight:600">🎒 ${sn.label}</div>`] : []),
+        ...(() => { const th = L.themeFor(iso); return th ? [`<div class="theme-pill t-${th.key} tiny">${th.emoji} ${th.name}</div>`] : []; })(),
         ...(lv && st.showLevi ? lv.labels.slice(0, 1).map((x) => `<div class="tiny" style="color:#9A7420;font-weight:600">${x.emoji} ${U.esc(x.name)}</div>`) : []),
         ...evs.filter((e) => (e.allDay || !e.start) && iso >= e.occ && iso <= e.occEnd).map((e) => `<div class="blk" style="position:static;--c:${L.eventColor(e)}" data-act="editEvent" data-id="${e.id}" data-occ="${e.occ}">${U.esc(e.title)}</div>`),
       ];

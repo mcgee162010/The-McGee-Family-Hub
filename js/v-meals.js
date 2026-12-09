@@ -107,13 +107,13 @@
     const lastUsed = {}; Store.all("plan", (p) => p.slot === "dinner").forEach((p) => { if (!lastUsed[p.recipe] || p.date > lastUsed[p.recipe]) lastUsed[p.recipe] = p.date; });
     const pool = Store.all("recipe", (r) => (r.tags || []).includes("dinner") && (r.ingredients || []).length && !/dinner out/i.test(r.name));
     const used = new Set(days.map((d) => (L.planFor(U.iso(d)).find((p) => p.slot === "dinner") || {}).recipe).filter(Boolean));
-    const pizza = pool.find((r) => /pizza/i.test(r.name));
+    const themed = (d) => { const t = L.themeNight(d); return t && (pool.find((r) => r.id === t.prefer) || pool.find((r) => t.re.test(r.name))); };
     const eggs = Store.get("recipe_m_eggbites"), bfast = Store.all("recipe", (r) => (r.tags || []).includes("breakfast") && r.id !== "recipe_m_eggbites" && !(r.tags || []).includes("holiday"));
     let n = 0;
     empty.forEach((d, k) => {
       const iso = U.iso(d);
       const ranked = pool.filter((r) => !used.has(r.id)).sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || ((H.recipeRating ? H.recipeRating(b.id).avg : 0) >= 4) - ((H.recipeRating ? H.recipeRating(a.id).avg : 0) >= 4) || (lastUsed[a.id] || "0").localeCompare(lastUsed[b.id] || "0"));
-      const r = d.getDay() === 5 && pizza && !used.has(pizza.id) ? pizza : ranked[0] || pool[k % pool.length]; if (!r) return;
+      const th = themed(d), r = th && !used.has(th.id) ? th : ranked[0] || pool[k % pool.length]; if (!r) return;
       used.add(r.id); n++;
       Store.put("plan", { date: iso, slot: "dinner", recipe: r.id, cook: "family", auto: true });
       const nd = U.iso(U.addDays(d, 1));
@@ -160,7 +160,7 @@
       <section class="dinners">${days.map((d) => {
         const iso = U.iso(d), p = dn(iso), r = p && Store.get(p.recipe), isT = iso === tIso, shop = iso === L.trip(d).start;
         return `<article class="dcard ${isT ? "today" : ""} ${r ? "" : "empty"}" data-drop="${iso}|dinner">
-          <div class="dc-day"><span class="dc-dw">${isT ? "Today" : U.dayName(d, "long")}</span><span class="dc-dt">${U.fmtDate(d, { month: "short", day: "numeric" })}</span>${shop ? `<span class="dc-shop" title="Grocery day">🛒</span>` : ""}</div>
+          <div class="dc-day"><span class="dc-dw">${isT ? "Today" : U.dayName(d, "long")}</span><span class="dc-dt">${U.fmtDate(d, { month: "short", day: "numeric" })}</span>${(() => { const th = L.themeFor(iso); return th ? `<span class="theme-chip t-${th.key}">${th.emoji} ${th.name}</span>` : ""; })()}${shop ? `<span class="dc-shop" title="Grocery day">🛒</span>` : ""}</div>
           ${r ? `<button class="dc-main" data-act="openPlan" data-id="${p.id}" ${p.leftover ? "" : `draggable="true" data-drag="${p.id}"`}><span class="dc-e">${r.emoji || "🍽️"}</span><span class="dc-txt"><span class="dc-t">${p.leftover ? "Leftovers: " : ""}${U.esc(r.name)}</span><span class="dc-s">${(() => { const rr = H.recipeRating ? H.recipeRating(r.id) : { avg: 0 }; return [rr.avg ? `<b class="dc-star">★ ${rr.avg.toFixed(1)}</b>` : "", time(r) ? `${time(r)} min` : L.isOut(p) ? "No cooking" : "", p.cook && p.cook !== "family" ? U.esc((H.member(p.cook) || {}).name || "") : ""].filter(Boolean).join(" · "); })()}</span></span></button>
               <div class="dc-foot">${L.isOut(p) ? outTag(p) : ord(p, d)}${iso <= tIso && !L.isOut(p) ? `<button class="btn sm ghost" data-act="ateOut" data-date="${iso}" data-id="${p.id}">🍽️ Ate out</button>` : ""}<button class="btn sm ghost" data-act="swapPlan" data-id="${p.id}">${iso < tIso ? "Change" : L.tripRec(L.trip(d).start) ? "🔒 Change" : "Swap"}</button></div>`
             : `<button class="dc-add" data-act="planSlot" data-date="${iso}" data-slot="dinner">${I.plus}<span>Pick dinner</span></button>`}

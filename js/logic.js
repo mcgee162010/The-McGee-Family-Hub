@@ -432,6 +432,19 @@
       pct: dinners.length ? Math.round((out.length / dinners.length) * 100) : 0,
       wastedRecipes: skipped.map(L.skippedRecipe) };
   };
+  /* ---------- Theme nights: Taco Tuesday, Friday Pizza Night ----------
+     A theme shows (calendar, Meals) only when that night's planned dinner actually fits it,
+     so a week that's already been shopped for never claims a theme it can't cook. */
+  L.THEMES = [
+    { dow: 2, key: "taco", name: "Taco Tuesday", emoji: "🌮", re: /taco/i, prefer: "recipe_m_tacos" },
+    { dow: 5, key: "pizza", name: "Pizza Night", emoji: "🍕", re: /pizza/i, prefer: "recipe_m_pizza" },
+  ];
+  L.themeNight = (d) => L.THEMES.find((t) => t.dow === d.getDay()) || null;
+  L.themeFor = (iso) => {
+    const t = L.themeNight(U.parse(iso)); if (!t) return null;
+    const p = L.planFor(iso).find((x) => x.slot === "dinner" && !x.leftover), r = p && Store.get(p.recipe);
+    return r && t.re.test(r.name) ? t : null;
+  };
   L.planWeek = (monday) => { const out = {}; for (let i = 0; i < 7; i++) { const k = U.iso(U.addDays(monday, i)); out[k] = L.planFor(k); } return out; };
   const SING = { cups: "cup", heads: "head", pints: "pint", jars: "jar", crowns: "crown", bunches: "bunch", bags: "bag", scoops: "scoop", cans: "can", loaves: "loaf", packets: "packet", packs: "pack", boxes: "box", tubs: "tub", slices: "slice" };
   const PLUR = Object.fromEntries(Object.entries(SING).map(([p, s]) => [s, p]));
