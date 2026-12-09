@@ -160,7 +160,7 @@
         ${sideNow ? `<div class="levi-card card" style="padding:14px;margin-bottom:12px;box-shadow:none">
             <div class="big">${L.sideEmoji(sideNow)}</div>
             <div><div class="h3">${sideNow === "home" ? "Levi is home with us" : "Levi is at Dad’s this week"}</div>
-            ${next ? `<div class="small muted" style="margin-top:3px">${next.to === "home" ? "Comes home" : "Goes to Dad’s"} ${U.relDay(next.at).toLowerCase()} at ${U.fmtTime(next.at)}${next.rule ? ` · ${next.rule.emoji} ${U.esc(next.rule.name)}` : ""}</div>` : ""}</div></div>` : ""}
+            ${next ? `<div class="small muted" style="margin-top:3px">${next.to === "home" ? "Comes home" : "Goes to Dad’s"} ${U.relDayIn(next.at)} at ${U.fmtTime(next.at)}${next.rule ? ` · ${next.rule.emoji} ${U.esc(next.rule.name)}` : ""}</div>` : ""}</div></div>` : ""}
         ${hol.map((h) => `<div class="ev" style="--c:var(--clay)"><div class="t">${h.emoji}</div><div class="ln"></div><div class="title">${U.esc(h.name)}</div></div>`).join("")}
         ${sn ? `<div class="ev" style="--c:var(--levi)"><div class="t">🎒</div><div class="ln"></div><div class="title">${sn.label}</div></div>` : ""}
         ${evs.length ? evs.map((e) => `<div class="ev tap" style="--c:${L.eventColor(e)};cursor:pointer" data-act="editEvent" data-id="${e.id}" data-occ="${e.occ}"><div class="t">${e.allDay || !e.start ? "All day" : U.fmtHM(e.start)}</div><div class="ln"></div><div><div class="title">${e.emoji || ""} ${U.esc(e.title)} ${ui.demo(e)}</div><div class="av-stack" style="margin-top:4px">${(e.who || []).map((w) => ui.avatar(w, 30)).join("")}</div></div></div>`).join("")
@@ -188,7 +188,7 @@
         ${(() => { const an = Store.all("chore", (c) => !c.paused && c.freq === "asneeded"); if (!an.length) return "";
           return `<div class="eyebrow" style="margin:16px 0 6px">🔁 As needed</div><div class="an-chips">${an.map((c) => { const last = L.lastDone(c), today2 = last && U.sameDay(new Date(last.at), U.today());
             const dn = H.choreDueIn ? H.choreDueIn(c) : null, cad = H.choreCadence && c.every ? H.choreCadence(c.every) : "";
-            return `<button class="an-chip ${today2 ? "on" : dn !== null && dn <= 0 ? "due" : ""}" data-act="logChore" data-id="${c.id}" title="${last ? "Last done " + U.relDay(new Date(last.at)).toLowerCase() : "Not done yet"}">${today2 ? "✓ " : ""}${c.emoji || "🔁"} ${U.esc(c.title)}${cad ? `<span class="an-cad">${cad}${!today2 && dn !== null && dn <= 0 ? " · due" : ""}</span>` : ""}</button>`; }).join("")}</div>`; })()}
+            return `<button class="an-chip ${today2 ? "on" : dn !== null && dn <= 0 ? "due" : ""}" data-act="logChore" data-id="${c.id}" title="${last ? "Last done " + U.relDayIn(new Date(last.at)) : "Not done yet"}">${today2 ? "✓ " : ""}${c.emoji || "🔁"} ${U.esc(c.title)}${cad ? `<span class="an-cad">${cad}${!today2 && dn !== null && dn <= 0 ? " · due" : ""}</span>` : ""}</button>`; }).join("")}</div>`; })()}
       </section>
 
       <section class="card col-5 cheer">
@@ -310,11 +310,11 @@
           const g = Math.round(+goal.value || 0);
           if (g >= 1000 && g !== L.stepGoal(who)) Store.patch(who, { stepGoal: g });
           const raw = inp.value.trim(), id = `steps_${who}_${d}`;
-          if (raw === "" || +raw === 0) { const had = Store.get(id); if (had) Store.del(id); api.close(); ui.toast(had ? `Cleared ${U.relDay(U.parse(d)).toLowerCase()}` : "Nothing to clear"); return; }
+          if (raw === "" || +raw === 0) { const had = Store.get(id); if (had) Store.del(id); api.close(); ui.toast(had ? `Cleared ${U.relDayIn(U.parse(d))}` : "Nothing to clear"); return; }
           const r = H.saveSteps(who, d, Math.min(100000, Math.max(0, Math.round(+raw || 0))));
           api.close();
           if (r && r.hitGoal) ui.celebrate(`${r.name} hit ${U.nf(r.goal)} steps!`, "👟");
-          else ui.toast(r ? `Steps saved for ${U.relDay(U.parse(d)).toLowerCase()}` : "Saved");
+          else ui.toast(r ? `Steps saved for ${U.relDayIn(U.parse(d))}` : "Saved");
         };
       },
     });
@@ -359,7 +359,7 @@
     history.replaceState(null, "", location.pathname + location.search + "#home");
     if (!H.member(who) || who === "family") { ui.toast(`Unknown person “${who}” in the steps link`); return false; }
     const r = H.saveSteps(who, iso, n, "shortcut");
-    const when = iso === today ? "today" : U.relDay(U.parse(iso)).toLowerCase();
+    const when = iso === today ? "today" : U.relDayIn(U.parse(iso));
     if (r.hitGoal) ui.celebrate(`${r.name} hit ${U.nf(r.goal)} steps!`, "👟", `${U.nf(n)} steps saved for ${when}`);
     else ui.toast(`${r.name}: ${U.nf(n)} steps saved for ${when}`);
     /* The Shortcut opens Safari, which keeps its own copy of the hub. If it isn't signed in, the steps never reach the family. */

@@ -46,7 +46,7 @@
      Every row has one big button. Tabs only for Levi's board and History. */
   const SEC = [["today", "Today", "☀️"], ["weekly", "This week", "📅"], ["monthly", "This month", "🗓️"], ["asneeded", "As needed", "🔁"]];
   const whoName = (id) => (H.member(id) || {}).name || "";
-  const ago = (t) => { const d = new Date(t); return U.sameDay(d, U.today()) ? `today ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : U.relDay(d).toLowerCase(); };
+  const ago = (t) => { const d = new Date(t); return U.sameDay(d, U.today()) ? `today ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : U.relDayIn(d); };
   const CADL = { 2: "Every few days", 7: "Weekly", 14: "Every 2 weeks", 30: "Monthly", 90: "Every 3 months" };
   const cadLabel = (n) => (n ? CADL[n] || `Every ${n} days` : "Whenever");
   /* days until due (negative = late); null when there is no cadence */
@@ -61,8 +61,8 @@
     let sub = "";
     if (done) sub = `${kind === "asneeded" && c.every ? cadLabel(c.every) + " · " : ""}✓ ${U.esc(whoName(done.by))} · ${ago(done.at)}`;
     else if (kind === "asneeded") { const cad = cadLabel(c.every), d = dueIn(c); sub = [cad, last ? `Last: ${U.esc(whoName(last.by))} · ${ago(last.at)}` : "Not done yet", d !== null && d <= 0 ? `<b class="cdue">Due${d < 0 ? ` · ${-d}d late` : " now"}</b>` : d !== null && d <= 2 ? `due in ${d}d` : ""].filter(Boolean).join(" · "); }
-    else if (kind === "weekly") sub = L.anyDay(c) ? "Any day this week" : `Due ${U.relDay(L.dueDate(c, today)).toLowerCase()}`;
-    else if (kind === "monthly") { const due = L.dueDate(c, today); sub = due < today ? "Overdue" : `Due ${U.relDay(due).toLowerCase()}`; }
+    else if (kind === "weekly") sub = L.anyDay(c) ? "Any day this week" : `Due ${U.relDayIn(L.dueDate(c, today))}`;
+    else if (kind === "monthly") { const due = L.dueDate(c, today); sub = due < today ? "Overdue" : `Due ${U.relDayIn(due)}`; }
     else sub = c.days && c.days.length ? c.days.map((x) => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][x]).join(" · ") : "Every day";
     const color = (byM || m) ? (byM || m).color : "#3E5E4A";
     const btn = kind === "asneeded"
@@ -179,7 +179,7 @@
       const list = Store.all("chore", (c) => c.freq === f).sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
       return `<div class="card"><div class="card-head"><div class="h2">${label}</div><span class="chip">${list.length}</span></div><div class="list">${list.length ? list.map((c) => { const last = L.lastDone(c), m = H.member(c.who), due = L.dueDate(c); return `<div class="item tap" data-act="editChore" data-id="${c.id}">
         <span style="font-size:24px;width:32px;text-align:center">${c.emoji || "✅"}</span>
-        <div class="grow"><div class="title">${U.esc(c.title)} ${ui.demo(c)} ${c.paused ? '<span class="chip">Paused</span>' : ""}</div><div class="small muted">${due ? "Due " + U.relDay(due).toLowerCase() + " · " : ""}${last ? `Last done by ${U.esc((H.member(last.by) || {}).name || "")} ${U.relDay(new Date(last.at)).toLowerCase()}` : "Not done yet"}${c.stars ? ` · ${c.stars}⭐` : ""}</div></div>
+        <div class="grow"><div class="title">${U.esc(c.title)} ${ui.demo(c)} ${c.paused ? '<span class="chip">Paused</span>' : ""}</div><div class="small muted">${due ? "Due " + U.relDayIn(due) + " · " : ""}${last ? `Last done by ${U.esc((H.member(last.by) || {}).name || "")} ${U.relDayIn(new Date(last.at))}` : "Not done yet"}${c.stars ? ` · ${c.stars}⭐` : ""}</div></div>
         ${ui.avatar(m, 32)}${f === "asneeded" ? `<button class="btn sm soft" data-act="logChore" data-id="${c.id}">${last && U.sameDay(new Date(last.at), U.today()) ? "✓ Done today" : "Done"}</button>` : ""}</div>`; }).join("") : `<div class="empty">None yet.</div>`}</div></div>`;
     }).join("")}</div>`;
   };

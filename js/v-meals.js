@@ -23,7 +23,7 @@
     return { start: startIso, end: U.iso(U.addDays(U.parse(startIso), 6)), rec, empty, step, late: rec ? L.tripMeals(startIso).filter((p) => !L.inOrder(p)) : [] };
   };
   H.tripState = tripState;
-  const pickupText = (rec) => rec && rec.pickupDate ? `${U.relDay(U.parse(rec.pickupDate))}${rec.pickupTime ? " at " + tm(rec.pickupTime) : ""}` : "";
+  const pickupText = (rec) => rec && rec.pickupDate ? `${U.relDayIn(U.parse(rec.pickupDate))}${rec.pickupTime ? " at " + tm(rec.pickupTime) : ""}` : "";
 
   /* Compact status for Home and Meals: one line, one button */
   H.groceryBanner = ({ compact = false } = {}) => {
@@ -691,7 +691,7 @@
       <div class="small muted">${left ? `${U.plural(left, "item")} on the list` : "Everything’s checked off"}</div>`;
     else if (t.step === 3) body = `<div class="ns-h">Pick up${t.rec.pickupDate ? ` ${U.esc(pickupText(t.rec))}` : ""}</div><div class="small muted">${t.rec.pickupDate ? "It’s on the calendar, and Home will remind you that day." : "Add the pickup time so it shows on the calendar."}${t.late.length ? ` · ⚠️ Not in the order: ${t.late.map((p) => U.esc((Store.get(p.recipe) || {}).name || "")).join(", ")}` : ""}</div>
       <div class="st-b"><button class="btn primary big" data-act="gPicked" data-trip="${t.start}">${I.check} Picked up</button><button class="btn" data-act="gOrdered" data-trip="${t.start}">${t.rec.pickupDate ? "Change pickup" : "Add pickup time"}</button></div>`;
-    else body = `<div class="ns-h">Done! Groceries are home 🎉</div><div class="small muted">Picked up ${U.relDay(new Date(t.rec.pickedAt)).toLowerCase()}. Nice work.</div>
+    else body = `<div class="ns-h">Done! Groceries are home 🎉</div><div class="small muted">Picked up ${U.relDayIn(new Date(t.rec.pickedAt))}. Nice work.</div>
       <div class="st-b"><button class="btn primary big" data-act="wkNav" data-d="1">Plan next week ›</button><button class="btn ghost" data-act="gUnpick" data-trip="${t.start}">Not picked up yet</button></div>`;
     return `<section class="steps card"><ol class="step-pills">${pill(1, "Pick dinners", t.step > 1, t.step === 1)}${pill(2, "Order on Fry’s", t.step > 2, t.step === 2)}${pill(3, "Pick up", t.step > 3, t.step === 3)}</ol><div class="st-body">${body}</div></section>`;
   };

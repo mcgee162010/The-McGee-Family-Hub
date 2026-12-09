@@ -32,6 +32,8 @@
     const n = U.daysBetween(U.today(), d);
     return n === 0 ? "Today" : n === 1 ? "Tomorrow" : n === -1 ? "Yesterday" : n > 1 && n < 7 ? U.dayName(d, "long") : U.fmtDate(d);
   };
+  /* Mid-sentence form: "today", "tomorrow", "yesterday" lowercase; weekday names and dates keep their capitals */
+  U.relDayIn = (d) => { const s = U.relDay(d); return /^(Today|Tomorrow|Yesterday)$/.test(s) ? s.toLowerCase() : s; };
   const FR = { 0.25: "¼", 0.33: "⅓", 0.5: "½", 0.67: "⅔", 0.75: "¾" };
   U.frac = (q) => { if (q == null || q === "") return ""; const w = Math.floor(q), f = +(q - w).toFixed(2); return ((w || "") + (FR[f] || (f ? String(f).slice(1) : ""))) || "0"; };
   U.plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;

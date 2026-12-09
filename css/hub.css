@@ -352,9 +352,9 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
 .sched .ev .title { font-weight: 600; }
 
 .meal-today { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.meal-tile { border-radius: var(--r-md); overflow: hidden; background: var(--cream); position: relative; min-height: 150px; display: flex; flex-direction: column; justify-content: flex-end; text-align: left; border: 0; padding: 0; }
-.meal-tile .ph { position: absolute; inset: 0; display: grid; place-items: center; font-size: 54px; background: var(--g, linear-gradient(150deg, var(--wheat-pale), var(--clay-pale))); }
-.meal-tile .cap { position: relative; padding: 12px 14px; background: linear-gradient(transparent, rgba(255,253,249,.96) 40%); }
+.meal-tile { border-radius: var(--r-md); overflow: hidden; background: var(--cream); position: relative; min-height: 168px; display: flex; flex-direction: column; justify-content: flex-end; text-align: left; border: 0; padding: 0; }
+.meal-tile .ph { position: absolute; inset: 0; display: grid; place-items: start center; padding-top: 16px; font-size: 46px; background: var(--g, linear-gradient(150deg, var(--wheat-pale), var(--clay-pale))); }
+.meal-tile .cap { position: relative; padding: 12px 14px; color: var(--ink); background: linear-gradient(transparent, color-mix(in srgb, var(--card-solid) 96%, transparent) 40%); }
 .meal-tile .cap .eyebrow { font-size: 10px; }
 .meal-tile .cap .title { font: 600 15px/1.25 var(--sans); margin-top: 3px; }
 

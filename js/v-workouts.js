@@ -110,7 +110,7 @@
       return `<button type="button" class="wd ${w ? "on" : ""} ${d === today ? "today" : ""}" ${act} ${future ? "disabled" : ""} title="${U.fmtDate(dt)}${w ? " · View workout" : future ? "" : " · Log workout"}">${w ? icon(w) : U.dayName(dt, "narrow")}</button>`;
     }).join("");
     return `<div class="wk-row" style="--c:${U.esc(x.m.color)}">
-      <button class="wk-who" data-act="newWorkout" data-who="${x.m.id}">${ui.avatar(x.m, 44)}<div><b>${U.esc(x.m.name)}</b><div class="small muted">${x.last ? `Last: ${U.relDay(U.parse(x.last.date)).toLowerCase()}` : "No workouts yet"}${x.streak > 1 ? ` · 🔥 ${x.streak} wk` : ""}</div></div></button>
+      <button class="wk-who" data-act="newWorkout" data-who="${x.m.id}">${ui.avatar(x.m, 44)}<div><b>${U.esc(x.m.name)}</b><div class="small muted">${x.last ? `Last: ${U.relDayIn(U.parse(x.last.date))}` : "No workouts yet"}${x.streak > 1 ? ` · 🔥 ${x.streak} wk` : ""}</div></div></button>
       <div class="wk-dots">${dots}</div>
       <button class="wk-goal ${x.week >= g ? "met" : ""}" data-act="woGoal" data-who="${x.m.id}" aria-label="Weekly workout goal"><span class="num">${x.week}/${g}</span><span class="tiny">${x.week >= g ? "goal met ✓" : "this week"}</span></button></div>`;
   };
@@ -283,7 +283,7 @@
       const type = hkType(x.name);
       Store.put("workout", { id: prefix + i, who, date: iso, type, name: type === "other" ? x.name : "", hkName: x.name, minutes: x.minutes, cal: x.cal || undefined, source: "health", ex: [], cardio: type === "cardio" ? { mode: /run/i.test(x.name) ? "run" : "walk", min: x.minutes, dist: x.mi || "" } : undefined, feel: 0 });
     });
-    const nm = H.member(who).name, when = iso === U.iso(U.today()) ? "today" : U.relDay(U.parse(iso)).toLowerCase();
+    const nm = H.member(who).name, when = iso === U.iso(U.today()) ? "today" : U.relDayIn(U.parse(iso));
     ui.toast(items.length ? `${nm}: ${U.plural(items.length, "workout")} (${items.reduce((a, x) => a + x.minutes, 0)} min) saved for ${when} from Apple Health` : `${nm}: no workouts in Apple Health for ${when}`);
     return true;
   };
