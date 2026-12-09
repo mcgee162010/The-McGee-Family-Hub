@@ -110,6 +110,8 @@
     const kfmt = (n) => (n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(n));
     const rows = ppl.map((m) => {
       const g = L.stepGoal(m.id);
+      /* Nobody has logged or synced anything for this person this week: show "not set up", not a wall of red */
+      const idle = !weekDays.some((d) => ((map[m.id] || {})[d] || 0) > 0);
       let hits = 0, total = 0;
       const dots = weekDays.map((d) => {
         const dt = U.parse(d), n = (map[m.id] || {})[d] || 0, future = d > today, hit = !future && n >= g;
@@ -117,9 +119,9 @@
         if (hit) hits++;
         if (!future) total += n;
         const pct = Math.min(100, Math.round((n / g) * 100)), raw = Math.round((n / g) * 100);
-        const cls = future ? "" : hit ? "hit" : live ? "live" : "miss";
+        const cls = future ? "" : idle ? "idle" : hit ? "hit" : live ? "live" : "miss";
         /* Each past/today cell: % of the daily goal, steps underneath. Color still means hit / missed / in progress. */
-        const sym = future ? U.dayName(dt, "narrow") : `<b>${raw}%</b><small>${kfmt(n)}</small>`;
+        const sym = future ? U.dayName(dt, "narrow") : idle ? "–" : `<b>${raw}%</b><small>${kfmt(n)}</small>`;
         const state = future ? "upcoming" : hit ? "goal met" : live ? `in progress, ${pct}% of goal` : "goal missed";
         return `<button type="button" class="wd ${cls} ${d === today ? "today" : ""}" style="--p:${pct}" data-act="logSteps" data-who="${m.id}" data-date="${d}" ${future ? "disabled" : ""} title="${U.fmtDate(dt)}${future ? "" : ` · ${n ? U.nf(n) + " steps" : "No steps"}`}" aria-label="${U.esc(m.name)} ${U.fmtDate(dt)}: ${state}">${sym}</button>`;
       }).join("");
@@ -127,9 +129,9 @@
       /* Week totals: steps so far, and % of the whole week's goal (goal × 7) */
       const wkGoal = g * weekDays.length, wkPct = Math.round((total / wkGoal) * 100);
       return `<div class="wk-row" style="--c:${U.esc(m.color)}">
-        <button class="wk-who" data-act="logSteps" data-who="${m.id}">${ui.avatar(m, 44)}<div><b>${U.esc(m.name)}</b><div class="small muted"><b class="wk-tot num">${U.nf(total)}</b> steps · ${hits} of ${elapsed} ${elapsed === 1 ? "day" : "days"} at ${U.nf(g)}</div></div></button>
+        <button class="wk-who" data-act="logSteps" data-who="${m.id}">${ui.avatar(m, 44)}<div><b>${U.esc(m.name)}</b><div class="small muted">${idle ? "No steps yet this week · tap to log" : `<b class="wk-tot num">${U.nf(total)}</b> steps · ${hits} of ${elapsed} ${elapsed === 1 ? "day" : "days"} at ${U.nf(g)}`}</div></div></button>
         <div class="wk-dots">${dots}</div>
-        <div class="wk-goal ${total >= wkGoal ? "met" : ""}" style="cursor:default;--p:${Math.min(100, wkPct)}" title="${U.nf(total)} of ${U.nf(wkGoal)} steps this week"><span class="num">${wkPct}%</span><span class="tiny">of ${kfmt(wkGoal)} week</span><i class="wk-bar"></i></div></div>`;
+        <div class="wk-goal ${total >= wkGoal ? "met" : ""} ${idle ? "idle" : ""}" style="cursor:default;--p:${Math.min(100, wkPct)}" title="${U.nf(total)} of ${U.nf(wkGoal)} steps this week"><span class="num">${wkPct}%</span><span class="tiny">of ${kfmt(wkGoal)} week</span><i class="wk-bar"></i></div></div>`;
     }).join("");
     return `<section class="card" style="margin-bottom:var(--gap)">
       <div class="card-head"><div class="h2"><span class="ico">${I.cal}</span>${st.offset === 0 ? "This week" : "Week"} <span class="small muted" style="font-weight:500;margin-left:6px">${label("week", r)}</span></div><span class="small muted">% of daily goal · green = hit · red = missed · today fills as you go · tap any day to log</span></div>
@@ -175,7 +177,7 @@
     const last = Math.max(beat, Store.all("steps", (r) => r.who === who && (r.src === "watch" || r.src === "shortcut")).reduce((mx, r) => Math.max(mx, r.at || 0), 0));
     const info = `<span class="ts-sync-acts"><span class="ts-now" role="button" tabindex="0" data-act="watchSyncNow" data-who="${who}" aria-label="Sync now">↻ Sync</span><span class="ts-info" role="button" tabindex="0" data-act="syncInfo" data-who="${who}" aria-label="How Watch sync works">ⓘ</span></span>`;
     if (!last) return (H.member(who) || {}).kid ? "" : `<div class="ts-sync">⌚ Not syncing yet ${info}</div>`;
-    const d = new Date(last), today = U.sameDay(d, U.today()), stale = U.daysBetween(d, U.today()) >= 2;
+    const d = new Date(last), today = U.sameDay(d, U.today()), stale = U.daysBetween(d, U.today()) >= 2 && !!beat;
     return `<div class="ts-sync ${stale ? "stale" : ""}">⌚ ${stale ? "No Watch sync since " + U.relDayIn(d) : "Synced " + (today ? U.fmtTime(d) : U.relDayIn(d) + " " + U.fmtTime(d))} ${info}</div>`;
   };
   /* "Sync now": runs the person's iPhone Shortcut (web pages can't read Apple Health themselves).

@@ -37,6 +37,27 @@
     return `<div class="gbanner ${tone} ${compact ? "compact" : ""}"><span class="gb-i" aria-hidden="true">${icon}</span><div class="grow"><div class="gb-h">${head}</div><div class="small muted">${sub}</div></div><div class="gb-b">${btn}</div></div>`;
   };
 
+  /* Before you order: last week's bought-not-cooked meals, cleared in one tap each, plus the most-skipped meal.
+     Shown on Home + Meals while this week isn't ordered yet and last week has uncleared skips. */
+  const lastWeekSkips = () => {
+    const cur = L.trip().start, prev = U.iso(U.addDays(U.parse(cur), -7));
+    return L.tripMeals(prev).filter((p) => p.slot === "dinner" && L.skippedRecipe(p));
+  };
+  H.orderCheck = () => {
+    const t = tripState(L.trip().start), skips = lastWeekSkips();
+    if (t.rec || !skips.length || Store.local("orderCheckDone_" + t.start)) return "";
+    const m30 = L.outStats(U.iso(U.addDays(U.today(), -29)), U.iso(U.today()));
+    const top = Object.entries(m30.wastedRecipes.reduce((a, id) => ((a[id] = (a[id] || 0) + 1), a), {})).sort((a, b) => b[1] - a[1])[0];
+    const topR = top && top[1] >= 2 && Store.get(top[0]);
+    return `<section class="card ocheck" aria-label="Before you order">
+      <div class="card-head"><div class="h2"><span class="ico">🧾</span>Before you order</div><button class="btn sm ghost" data-act="orderCheckDone" data-trip="${t.start}">Done</button></div>
+      <p class="small muted" style="margin:-6px 0 10px">Last week ${skips.length === 1 ? "this was" : "these were"} bought but not cooked. Used the groceries anyway? Tap it.</p>
+      <div class="oc-list">${skips.map((p) => { const w = Store.get(L.skippedRecipe(p)); return `<button class="oc-item" data-act="groceriesUsed" data-id="${p.id}"><span>🛒 ${U.esc(w ? w.name : "A dinner")}</span><span class="small muted">${U.dayName(U.parse(p.date))} · tap if used</span></button>`; }).join("")}</div>
+      ${topR ? `<div class="oc-tip">🔁 <b>${U.esc(topR.name)}</b> was skipped ${U.plural(top[1], "time")} this month. Leave it off this week?</div>` : ""}
+    </section>`;
+  };
+  H.act("orderCheckDone", (el) => { Store.local("orderCheckDone_" + el.dataset.trip, true); H.render(); });
+
   /* Step 2 → 3: order placed (asks pickup day + time, adds it to the calendar) */
   const orderPlaced = (trip) => {
     const t = tripState(trip), today = U.iso(U.today()), rec = t.rec || {};
@@ -155,6 +176,7 @@
             ${tmr ? `<div class="tn-next">Tomorrow: <b>${U.esc(tmr.name)}</b>${meat.length ? ` · 🧊 If the ${U.esc(meat[0])} is frozen, move it to the fridge tonight.` : ""}</div>` : ""}</div>
           <span class="btn primary">Recipe</span></section>${new Date().getHours() >= 17 && H.rateBlock ? `<section class="card tonight-rate"><div class="h3" style="margin-bottom:6px">How was it? ⭐</div>${H.rateBlock(tIso)}</section>` : ""}` : ""}
       ${nextStep}
+      ${inWeek && H.orderCheck ? H.orderCheck() : ""}
       ${outKpis(start)}
       <div class="sec-h"><h2 class="h2">Dinners</h2><span class="small muted">Tap for the recipe · hold and drag to move a dinner</span></div>
       <section class="dinners">${days.map((d) => {

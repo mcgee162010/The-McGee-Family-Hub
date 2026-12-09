@@ -101,7 +101,27 @@
     // Re-render every minute on Home (clock, Levi status, grocery status)
     setInterval(() => { if (current && (current.name === "home") && !document.querySelector(".scrim")) H.render(); }, 60000);
     document.addEventListener("click", (e) => { if (e.target.closest(".scrim") || e.target.closest(".shop")) return; if (H.pending) { H.pending = false; rerender(); } }, true);
-    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+    /* Updates: a new version installs in the background; a banner offers "Refresh". Checks on open,
+       every 30 minutes, and whenever the hub comes back to the screen. */
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      const offer = (w) => {
+        if (!w || document.getElementById("upd")) return;
+        const b = document.createElement("div"); b.id = "upd"; b.className = "upd-banner"; b.setAttribute("role", "status");
+        b.innerHTML = `<span aria-hidden="true">✨</span><span class="grow">A new version of the hub is ready.</span><button class="btn sm primary" id="updGo">Refresh</button><button class="btn sm ghost icon" id="updX" aria-label="Later">${H.icon.close}</button>`;
+        document.body.appendChild(b);
+        b.querySelector("#updGo").onclick = () => { b.querySelector("#updGo").textContent = "Updating…"; w.postMessage("skipWaiting"); };
+        b.querySelector("#updX").onclick = () => b.remove();
+      };
+      let reloading = false;
+      navigator.serviceWorker.addEventListener("controllerchange", () => { if (!reloading) { reloading = true; location.reload(); } });
+      navigator.serviceWorker.register("sw.js").then((reg) => {
+        if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
+        reg.addEventListener("updatefound", () => { const nw = reg.installing; nw && nw.addEventListener("statechange", () => { if (nw.state === "installed" && navigator.serviceWorker.controller) offer(nw); }); });
+        const check = () => reg.update().catch(() => {});
+        setInterval(check, 30 * 60 * 1000);
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+      }).catch(() => {});
+    }
   };
   const applyMemberColors = () => { const r = document.documentElement.style; H.members().forEach((m) => r.setProperty("--" + m.id, m.color)); };
 

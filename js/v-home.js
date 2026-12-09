@@ -108,7 +108,23 @@
       el.innerHTML = `<div style="display:flex;align-items:center;gap:12px"><span style="font-size:28px">🌤️</span><div class="grow" style="flex:1"><div class="h3">Weather</div><div class="small muted">Can’t reach the forecast right now</div></div><button class="btn sm soft" data-act="wxRetry">Try again</button></div>`;
     }
   };
+  H.act("homeMore", () => { Store.local("homeMore", !Store.local("homeMore")); H.render(); });
   H.act("wxRetry", () => { Store.local("weather", null); H.render(); });
+
+  /* ---------- "Now": the at-a-glance strip for the wall ---------- */
+  const nowStrip = (today, evs, sideNow, next, meals, chores, doneCount) => {
+    const now = new Date(), hm = U.pad(now.getHours()) + ":" + U.pad(now.getMinutes());
+    const nextEv = evs.filter((e) => !e.allDay && e.start && (e.endTime || e.start) >= hm).sort((a, b) => a.start.localeCompare(b.start))[0];
+    const din = meals.find((m) => m.slot === "dinner"), dr = din && Store.get(din.recipe), th = L.themeFor && L.themeFor(U.iso(today));
+    const left = chores.length - doneCount;
+    const tile = (icon, label, main, sub, href, act) => `<${href ? `a href="${href}"` : `button type="button" ${act}`} class="now-t"><span class="now-i" aria-hidden="true">${icon}</span><span class="now-x"><span class="eyebrow">${label}</span><b>${main}</b>${sub ? `<span class="small muted">${sub}</span>` : ""}</span></${href ? "a" : "button"}>`;
+    return `<section class="now col-12" aria-label="Right now">
+      ${tile(nextEv ? nextEv.emoji || "🕒" : "☀️", "Next up", nextEv ? U.esc(nextEv.title) : "Nothing else today", nextEv ? (nextEv.start <= hm ? "Now" : U.fmtHM(nextEv.start)) : "", "#calendar/week")}
+      ${sideNow ? tile(L.sideEmoji(sideNow), "Levi", sideNow === "home" ? "Home with us" : "At Dad’s", next ? `${next.to === "home" ? "Comes home" : "Goes to Dad’s"} ${U.relDayIn(next.at)}` : "", "#calendar") : ""}
+      ${tile(th ? th.emoji : dr ? dr.emoji || "🍽️" : "🍽️", th ? th.name : "Tonight", dr ? U.esc((din.leftover ? "Leftovers: " : "") + dr.name) : "Not planned", dr ? "" : "Tap to pick dinner", dr ? "" : "#meals", dr ? `data-act="openPlan" data-id="${din.id}"` : "")}
+      ${tile(left ? "✅" : "🎉", "Chores", left ? `${left} left today` : chores.length ? "All done!" : "None today", chores.length ? `${doneCount} of ${chores.length} done` : "", "#chores")}
+    </section>`;
+  };
 
   /* ---------- Home view ---------- */
   H.view("home", () => {
@@ -144,6 +160,8 @@
         </div>
       </section>
       ${H.weatherCard()}
+      ${nowStrip(today, evs, sideNow, next, meals, chores, doneCount)}
+      ${H.orderCheck ? H.orderCheck() : ""}
 
       <section class="family" aria-label="Family members">
         ${members.map((m) => personCard(m, today, week)).join("")}
@@ -191,7 +209,8 @@
             return `<button class="an-chip ${today2 ? "on" : dn !== null && dn <= 0 ? "due" : ""}" data-act="logChore" data-id="${c.id}" title="${last ? "Last done " + U.relDayIn(new Date(last.at)) : "Not done yet"}">${today2 ? "✓ " : ""}${c.emoji || "🔁"} ${U.esc(c.title)}${cad ? `<span class="an-cad">${cad}${!today2 && dn !== null && dn <= 0 ? " · due" : ""}</span>` : ""}</button>`; }).join("")}</div>`; })()}
       </section>
 
-      <section class="card col-5 cheer">
+      <button type="button" class="more-toggle col-12" data-act="homeMore" aria-expanded="${!!Store.local("homeMore")}">${Store.local("homeMore") ? "▾ Less" : "▸ More: this week together, coming up, steps"}</button>
+      ${Store.local("homeMore") ? `<section class="card col-5 cheer">
         <div class="card-head"><div class="h2">This week together</div><span style="font-size:26px">${week.pct >= 80 ? "🏆" : week.pct >= 50 ? "🌱" : "💪"}</span></div>
         <div class="stat"><b class="num">${week.pct}%</b><span>of chores done</span></div>
         <div class="bar" style="margin:12px 0 16px"><i style="width:${week.pct}%"></i></div>
@@ -217,6 +236,7 @@
         <p class="tiny faint" style="margin:10px 0 0;text-align:center">Tap a ring to log, edit or add a past day.</p>
       </section>
 
+      ` : ""}
       <section class="col-12" style="text-align:center;padding:10px 0 4px">${H.wordmark().replace('display:flex', 'display:inline-flex')}</section>
     </div>`;
   });
