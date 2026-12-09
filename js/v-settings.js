@@ -6,6 +6,7 @@
   const H = window.H, U = H.U, Store = H.Store, L = H.L, ui = H.ui, I = H.icon;
 
   /* ---------- Settings ---------- */
+  H.act("wallPreview", () => { H.wallPreviewNight && H.wallPreviewNight(); });
   H.view("settings", () => {
     const s = Store.settings(), p = L.plan(), sync = H.Sync, me = H.me();
     const statusTxt = { local: ["#8F8577", "Saved on this device only"], connecting: ["#C18A2E", "Connecting…"], syncing: ["#C18A2E", "Syncing…"], live: ["#4F8A5B", "Synced across devices"], signedout: ["#C18A2E", "Signed out"], nofamily: ["#C18A2E", "Signed in. Create or join your family."], offline: ["#B5523F", "Offline. Changes will sync later."], error: ["#B5523F", "Sync error"] }[sync.status] || ["#8F8577", sync.status];
@@ -61,10 +62,20 @@
         </section>
 
         <section class="card"><div class="card-head"><div class="h2">On the iPad</div></div>
+          <div class="field"><span class="lbl">Wall display <span class="faint">(this device only)</span></span>
+            <div class="list">
+              <label class="item wall-opt"><span style="font-size:22px">🏠</span><div class="grow"><div class="title">Return to Home</div><div class="small muted">After 2 minutes with no taps, close anything open and go back to Home.</div></div><input type="checkbox" class="switch" data-wall="home" ${H.wallOn && H.wallOn("home") ? "checked" : ""}></label>
+              <label class="item wall-opt"><span style="font-size:22px">🌙</span><div class="grow"><div class="title">Night mode</div><div class="small muted">9 PM – 6 AM: a dim clock and tomorrow’s plan. Tap to wake for 2 minutes.</div></div><input type="checkbox" class="switch" data-wall="night" ${H.wallOn && H.wallOn("night") ? "checked" : ""}></label>
+            </div>
+            <button class="btn sm soft" data-act="wallPreview" style="margin-top:8px">🌙 Preview night mode</button>
+          </div>
+          <div class="h3" style="margin:14px 0 6px">Lock the iPad to the hub</div>
           <ol class="small" style="margin:0;padding-left:18px;line-height:1.8">
-            <li>Open the hub in Safari, tap <b>Share</b>, then <b>Add to Home Screen</b>.</li>
-            <li>Settings → Display &amp; Brightness → Auto-Lock → <b>Never</b> (while plugged in).</li>
-            <li>Optional: Settings → Accessibility → <b>Guided Access</b> keeps little hands inside the hub.</li>
+            <li>Open the hub from its <b>Home Screen icon</b> (not Safari).</li>
+            <li>Settings → Accessibility → <b>Guided Access</b> on, with a passcode; Display Auto-Lock → <b>Never</b>. Keep the iPad plugged in.</li>
+            <li>Settings → Accessibility → <b>Accessibility Shortcut</b> → only <b>Guided Access</b> checked.</li>
+            <li>In the hub, triple-click the <b>top button</b> (the physical lock button) → Options: Sleep/Wake <b>on</b>, Touch <b>on</b>, Keyboards <b>on</b> → <b>Start</b>.</li>
+            <li>After any restart or iPadOS update, triple-click and Start again. To leave: triple-click → passcode → End.</li>
           </ol>
           <button class="btn soft" data-act="notify" style="margin-top:12px">${I.bell} Turn on reminders</button>
         </section>
@@ -83,6 +94,7 @@
     };
     const me = root.querySelector('input[name="me"]');
     if (me) me.addEventListener("change", () => { Store.local("me", me.value || "family"); ui.toast(`This device: ${(H.member(me.value) || {}).name || "Everyone"}`); });
+    root.querySelectorAll("[data-wall]").forEach((cb) => cb.addEventListener("change", () => { H.wallSet && H.wallSet(cb.dataset.wall, cb.checked); ui.toast(`${cb.dataset.wall === "night" ? "Night mode" : "Return to Home"} ${cb.checked ? "on" : "off"} for this device`); }));
     const th = root.querySelector('input[name="theme"]');
     if (th) th.addEventListener("change", () => { document.documentElement.dataset.theme = th.value; Store.set({ theme: th.value }); });
   };
