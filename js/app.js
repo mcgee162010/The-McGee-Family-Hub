@@ -71,6 +71,11 @@
     H.seed();
     H.applyMenuPacks && H.applyMenuPacks();
     H.applyPrivatePatches && H.applyPrivatePatches();
+    /* One time: show parents as "Dad" and "Mom" everywhere (ids stay ben/brittney so history is untouched). */
+    if (!Store.meta.parentNames) {
+      [["ben", "Ben", "Dad"], ["brittney", "Brittney", "Mom"]].forEach(([id, from, to]) => { const m = Store.get(id); if (m && m.name === from) Store.patch(id, { name: to }); });
+      Store.meta.parentNames = Date.now(); Store.save();
+    }
     H.protectLevi && H.protectLevi();
     H.importFromLink && H.importFromLink();
     document.documentElement.dataset.theme = Store.settings().theme || "light";

@@ -23,7 +23,7 @@
     else ui.toast(`${(H.member(who) || {}).name || "Someone"} finished “${c.title}”`);
   };
   H.act("toggleChore", (el, e) => { e.preventDefault(); H.toggleChore(el.dataset.id, { by: el.dataset.by, date: el.dataset.date ? U.parse(el.dataset.date) : undefined }); });
-  /* As-needed chores: every tap is a new completion ("Last done by Ben today"); undo from the toast */
+  /* As-needed chores: every tap is a new completion ("Last done by Dad today"); undo from the toast */
   H.act("logChore", async (el, e) => {
     e && e.stopPropagation && e.stopPropagation();
     const c = Store.get(el.dataset.id); if (!c) return;

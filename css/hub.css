@@ -1475,3 +1475,15 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 .lv-mood-now { font-size: 26px; line-height: 1; }
 .lv-mood-trail { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; font-size: 22px; }
 .lv-mood-trail span { background: rgba(255,255,255,.7); border-radius: 99px; padding: 2px 6px; }
+
+/* ---------- Levi: my workouts ---------- */
+.lv-work { background: linear-gradient(160deg, #DDF3E4, #C6EAD2); align-items: flex-start; }
+.lv-moves { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 12px 0 8px; }
+.lv-move { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 84px; padding: 6px; border: 0; border-radius: 20px; background: rgba(255,255,255,.85); color: #24452F; font: inherit; cursor: pointer; box-shadow: 0 4px 0 rgba(36,69,47,.15); }
+.lv-move span { font-size: 34px; line-height: 1; } .lv-move small { font: 800 13px/1.15 var(--round); text-align: center; }
+.lv-move:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(36,69,47,.15); }
+.lv-work-today { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.lv-wk { min-height: 44px; padding: 0 14px; border: 0; border-radius: 99px; background: #2F7A45; color: #fff; font: 800 15px var(--round); cursor: pointer; }
+.lv-wk span { opacity: .7; margin-left: 4px; }
+.lv-wsheet .input { font-size: 18px; }
+@media (max-width: 900px) { .lv-moves { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

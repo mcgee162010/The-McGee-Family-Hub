@@ -70,7 +70,7 @@
     const put = (kind, data) => { const r = Object.assign({}, data, { kind }); r.createdAt = r.updatedAt = Date.now(); Store.recs[r.id] = r; Store.dirty.add(r.id); };
     // Members (real if private file present; generic otherwise)
     const members = P ? P.members : [
-      { id: "ben", name: "Ben", role: "Dad", color: "#4E7A93", emoji: "🧔", order: 1 }, { id: "brittney", name: "Brittney", role: "Mom", color: "#C07A68", emoji: "👩", order: 2 },
+      { id: "ben", name: "Dad", role: "Dad", color: "#4E7A93", emoji: "🧔", order: 1 }, { id: "brittney", name: "Mom", role: "Mom", color: "#C07A68", emoji: "👩", order: 2 },
       { id: "levi", name: "Levi", role: "Big brother", color: "#D5A13A", emoji: "🧒", order: 3, kid: true }, { id: "lila", name: "Lila Jo", role: "Baby sister", color: "#A98BB8", emoji: "👶", order: 4, baby: true },
     ];
     members.forEach((m) => put("member", m));
@@ -119,7 +119,7 @@
       Store.meta.linkImported = h; Store.save(); Store.emit();
       H.ui.toast(`Family calendar loaded (${n} items)`);
       return true;
-    } catch (e) { console.error(e); H.ui.toast("That family link couldn’t be read. Ask Ben for a fresh one."); return false; }
+    } catch (e) { console.error(e); H.ui.toast("That family link couldn’t be read. Ask Dad for a fresh one."); return false; }
   };
   /* Levi's calendar is protected: if it is ever missing, deleted or switched off on this device,
      it is restored from the private family file on the next load. */

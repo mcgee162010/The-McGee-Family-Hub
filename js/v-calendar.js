@@ -27,7 +27,7 @@
       ${!L.plan() ? (() => {
         const S = H.Sync || {}, live = S.status === "live", signedIn = !!S.user;
         const sub = !signedIn ? "Sign in under Settings → Sync &amp; sign-in and it downloads automatically."
-          : live ? "This device is synced, but the family database doesn’t have it yet. On Ben’s Mac, run <b>Share Levi’s Calendar</b>, then tap Check again."
+          : live ? "This device is synced, but the family database doesn’t have it yet. On Dad’s Mac, run <b>Share Levi’s Calendar</b>, then tap Check again."
           : "Connecting to the family database…";
         return `<div class="gbanner warn"><span class="gb-i">🏡</span><div class="grow"><div class="gb-h">Levi’s co-parenting schedule isn’t on this device yet</div><div class="small muted">${sub}</div></div>${signedIn ? `<div class="gb-b"><button class="btn sm" data-act="calRecheck">${I.sync} Check again</button></div>` : `<div class="gb-b"><a class="btn sm" href="#settings">Sign in</a></div>`}</div>`;
       })() : ""}
@@ -55,7 +55,7 @@
     el.disabled = true;
     try { await H.Sync.start(); } catch (e) {}
     H.render();
-    H.ui.toast(L.plan() ? "Levi’s calendar is here 🏡" : "Not in the family database yet. Run Share Levi’s Calendar on Ben’s Mac.");
+    H.ui.toast(L.plan() ? "Levi’s calendar is here 🏡" : "Not in the family database yet. Run Share Levi’s Calendar on Dad’s Mac.");
   });
   H.act("gotoMonth", (el) => { st.cursor = new Date(+el.dataset.y, +el.dataset.m, 1); st.mode = "month"; H.go("calendar/month"); });
 

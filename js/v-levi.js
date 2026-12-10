@@ -352,6 +352,50 @@
      so ticking Monday's chore on Wednesday still counts for Monday. */
   const doneDay = (x) => { const m = String(x.period || "").match(/^x?(\d{4}-\d{2}-\d{2})$/); return m ? m[1] : U.iso(new Date(x.at)); };
   H.leviDoneDay = doneDay;
+  /* ---------- My workouts: big tap-to-log buttons; saved in the family workout log (Fitness tab) ---------- */
+  const MOVES = [["Run", "🏃"], ["Bike", "🚲"], ["Football", "🏈"], ["Trampoline", "🤸"], ["Swim", "🏊"], ["Dance", "💃"], ["Push-ups & sit-ups", "💪"], ["Walk", "🚶"], ["Soccer", "⚽"], ["Basketball", "🏀"], ["Jump rope", "🪢"], ["Something else", "⭐"]];
+  const moveEmo = (n) => (MOVES.find((m) => m[0] === n) || [, "💪"])[1];
+  const myWorkouts = (from, to) => Store.all("workout", (w) => w.who === KID && w.date >= from && w.date <= to).sort((a, b) => (b.at || 0) - (a.at || 0));
+  const workoutCard = () => {
+    const today = U.iso(U.today()), mon = U.iso(U.monday(U.today())), week = myWorkouts(mon, U.iso(U.addDays(U.monday(U.today()), 6)));
+    const mins = week.reduce((a, w) => a + (+w.minutes || 0), 0), todays = week.filter((w) => w.date === today);
+    return `<section class="lv-card lv-work"><div class="grow">
+      <div class="lv-lt"><div class="lv-lbl">💪 My workouts</div><span class="lv-count">${week.length}</span><span class="lv-s" style="margin:0">this week · ${mins} min</span></div>
+      <div class="lv-moves">${MOVES.map(([n, e]) => `<button type="button" class="lv-move" data-act="levWork" data-n="${U.esc(n)}"><span>${e}</span><small>${U.esc(n)}</small></button>`).join("")}</div>
+      ${todays.length ? `<div class="lv-work-today">${todays.map((w) => `<button type="button" class="lv-wk" data-act="levWorkDel" data-id="${w.id}" aria-label="Remove ${U.esc(w.name)}">${moveEmo(w.name)} ${U.esc(w.name)} · ${w.minutes} min <span aria-hidden="true">×</span></button>`).join("")}</div>`
+        : `<div class="lv-s">Tap what you did to log it!</div>`}
+    </div></section>`;
+  };
+  H.act("levWork", (el) => {
+    const name = el.dataset.n; let min = 0, feel = 0;
+    const s = ui.sheet({
+      title: `${moveEmo(name)} ${name}`, eyebrow: "Great job moving!",
+      body: `<div class="lv-wsheet">
+        ${name === "Something else" ? `<input class="input" id="wn" maxlength="30" placeholder="What did you do?" style="margin-bottom:14px">` : ""}
+        <div class="lv-mq">How long?</div>
+        <div class="lv-chips" id="wm">${[5, 10, 15, 20, 30, 45, 60].map((m) => `<button type="button" class="lv-chip" data-m="${m}">${m} min</button>`).join("")}</div>
+        <div class="lv-mq" style="margin-top:18px">How did it feel?</div>
+        <div class="lv-chips" id="wf">${[[1, "😮‍💨 Hard"], [3, "🙂 Good"], [5, "🤩 Awesome"]].map(([v, l]) => `<button type="button" class="lv-chip" data-f="${v}">${l}</button>`).join("")}</div>
+      </div>`,
+      foot: `<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save disabled>Save 💪</button></div>`,
+      onMount: (box) => {
+        const save = box.querySelector("[data-save]");
+        box.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => { box.querySelectorAll("[data-m]").forEach((x) => x.classList.remove("on")); b.classList.add("on"); min = +b.dataset.m; save.disabled = false; }));
+        box.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { box.querySelectorAll("[data-f]").forEach((x) => x.classList.remove("on")); b.classList.add("on"); feel = +b.dataset.f; }));
+        save.onclick = () => {
+          if (!min || save.dataset.busy) return; save.dataset.busy = "1";
+          const typed = name === "Something else" ? (box.querySelector("#wn").value || "").trim() : "";
+          Store.put("workout", { who: KID, date: U.iso(U.today()), type: "other", name: typed || name, minutes: min, feel: feel || undefined, ex: [], at: Date.now(), source: "levi" });
+          s.close(); fx(40, `${min} minutes of ${(typed || name).toLowerCase()}! 💪`);
+        };
+      },
+    });
+  });
+  H.act("levWorkDel", (el) => {
+    const w = Store.get(el.dataset.id); if (!w) return;
+    Store.del(w.id); ui.toast("Removed", { undo: () => Store.put("workout", Object.assign({}, w, { deleted: false })) });
+  });
+
   const starWeek = () => {
     const mon = U.monday(U.today()), today = U.iso(U.today());
     const days = Array.from({ length: 7 }, (_, i) => U.addDays(mon, i));
@@ -390,6 +434,7 @@
       ${moodCard()}
       <div class="lv-grid">${myWeek()}${birthday()}${encourage()}${funRow()}${wordCard()}</div>
       ${rateCards()}
+      ${workoutCard()}
       ${gameCard()}
       ${H.kidBoard ? H.kidBoard(KID) : ""}
       ${starWeek()}
