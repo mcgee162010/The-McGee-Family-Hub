@@ -197,21 +197,22 @@
       if (error) throw error;
       Sync.family = fam;
       if (!fam) { Sync.setStatus("nofamily"); return; }
-      if (!Store.meta.syncedOnce) {
+      let filled = 0;
+      if (!Store.meta.syncedOnce || !Store.meta.pulledAt) {
         /* First sync on a device: never throw away anything the family typed. Only starter content this device
            generated on its own (samples, the auto-built menu) yields to the family's copy. Anything a person
            created or edited here (chores, events, goals, ratings…) is kept and uploaded. */
         const auto = (r) => r && (r.demo || r.auto || /^(recipe_m_|recipe_b_|plan_m_|prep_m_|gro_pantry_|trip_2026-12-02)/.test(r.id));
         [...Store.dirty].forEach((id) => { if (auto(Store.recs[id])) { delete Store.recs[id]; Store.dirty.delete(id); } });
         Store.save();
-        await Sync.pull(true);
+        const seen = await Sync.pull(true);
+        filled = fillGaps(seen);
         Store.meta.syncedOnce = Date.now(); Store.save(); Store.emit();
+      } else {
+        await Sync.pull(false);
       }
-      const seen = await Sync.pull(true);
-      const filled = fillGaps(seen);
       await Sync.push();
       Sync.subscribe();
-      Store.meta.syncedOnce = Store.meta.syncedOnce || Date.now(); Store.save();
       Sync.setStatus("live", filled ? `shared ${filled} items with the family` : "");
     } catch (e) { console.error(e); Sync.setStatus("error", e.message); }
   };

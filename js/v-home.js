@@ -6,7 +6,13 @@
   const H = window.H, U = H.U, Store = H.Store, L = H.L, ui = H.ui, I = H.icon;
 
   /* ---------- Hero slideshow (family photos) ---------- */
-  const Slides = (H.Slides = { list: [], i: 0, timer: null, playing: true, cloudAt: 0, cloud: null });
+  const CLOUD_TTL = 12 * 60 * 60 * 1000;
+  const cachedSlides = Store.local("cloudSlides");
+  const Slides = (H.Slides = {
+    list: [], i: 0, timer: null, playing: true,
+    cloudAt: (cachedSlides && cachedSlides.at) || 0,
+    cloud: (cachedSlides && Array.isArray(cachedSlides.photos) && cachedSlides.photos.length) ? cachedSlides.photos : null,
+  });
   const shuffle = (arr) => { for (let k = arr.length - 1; k > 0; k--) { const j = (Math.random() * (k + 1)) | 0; [arr[k], arr[j]] = [arr[j], arr[k]]; } return arr; };
   Slides.load = () => {
     const custom = Store.all("photo").map((p) => ({ src: p.src, album: p.album || "Family" }));
@@ -14,7 +20,7 @@
     Slides.list = shuffle(custom.concat(site));
   };
   Slides.fetchCloud = async () => {
-    if (Slides.fetching || (Slides.cloud && Date.now() - Slides.cloudAt < 60 * 60 * 1000)) return;
+    if (Slides.fetching || (Slides.cloud && Date.now() - Slides.cloudAt < CLOUD_TTL)) return;
     const sb = H.Sync && H.Sync.client;
     if (!sb || !H.Sync.user) return;            // signed out: keep the built-in photos
     Slides.fetching = true;
@@ -25,10 +31,11 @@
       if (!blob) return;
       const manifest = JSON.parse(await blob.text());
       if (!manifest.photos || !manifest.photos.length) return;
-      const { data: signed } = await bucket.createSignedUrls(manifest.photos, 6 * 3600);
+      const { data: signed } = await bucket.createSignedUrls(manifest.photos, 24 * 3600);
       const photos = (signed || []).filter((x) => x.signedUrl).map((x) => ({ src: x.signedUrl, album: manifest.album || "Family" }));
       if (!photos.length) return;
       Slides.cloud = photos;
+      Store.local("cloudSlides", { at: Slides.cloudAt, photos });
       Slides.load();
       const box = document.querySelector(".slides");
       if (box) Slides.mount(box.closest("main") || document);
@@ -64,12 +71,14 @@
         const r = (fg.naturalWidth / fg.naturalHeight) / (box.clientWidth / box.clientHeight || 1);
         fg.classList.toggle("fill", r > 0.82 && r < 1.25);
         L1.classList.add("on"); L0.classList.remove("on"); layer ^= 1;
-        const n = Slides.list[(Slides.i + 1) % Slides.list.length]; if (n) new Image().src = n.src;
+        const n = Slides.list[(Slides.i + 1) % Slides.list.length]; if (n) { const pre = new Image(); if (/supabase\.co\//.test(n.src)) pre.crossOrigin = "anonymous"; pre.src = n.src; }
       };
       fg.onerror = () => {
-        if (/\/storage\/v1\/object\/sign\//.test(s.src)) { Slides.cloudAt = 0; Slides.fetchCloud(); }  // album link expired: get fresh ones
+        if (/\/storage\/v1\/object\/sign\//.test(s.src)) { Slides.cloudAt = 0; Store.local("cloudSlides", null); Slides.fetchCloud(); }  // album link expired: get fresh ones
         Slides.list.splice(Slides.i, 1); if (Slides.list.length) show(0); else box.innerHTML = H.heroArt();
       };
+      if (/supabase\.co\//.test(s.src)) { bg.crossOrigin = "anonymous"; fg.crossOrigin = "anonymous"; }
+      else { bg.removeAttribute("crossorigin"); fg.removeAttribute("crossorigin"); }
       bg.src = s.src; fg.src = s.src; fg.alt = `${s.album} photo`;
       clearTimeout(Slides.timer);
       if (Slides.playing && !matchMedia("(prefers-reduced-motion: reduce)").matches) Slides.timer = setTimeout(() => document.contains(box) && show(1), 8000);

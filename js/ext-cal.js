@@ -8,7 +8,7 @@
 (function () {
   "use strict";
   const H = window.H, U = H.U, Store = H.Store, L = H.L;
-  const FN = "bb-calendar", COLOR = "#2E7D7A", KEY = "bbcal", EVERY = 10 * 60000;
+  const FN = "bb-calendar", COLOR = "#2E7D7A", KEY = "bbcal", EVERY = 30 * 60000;
   const Ext = (H.Ext = { status: "idle", error: "", events: [], at: 0 });
 
   /* ---------- iCal parsing ---------- */
@@ -100,7 +100,7 @@
   };
   /* Only warn when there's nothing to show or the last good copy is over 2 hours old */
   Ext.warn = () => Ext.status === "error" && (!Ext.events.length || Date.now() - Ext.at > 2 * 3600000);
-  document.addEventListener("hub:sync", (e) => { if (e.detail && e.detail.status === "live" && Date.now() - Ext.at > 60000) Ext.refresh(); });
+  document.addEventListener("hub:sync", (e) => { if (e.detail && e.detail.status === "live" && Date.now() - Ext.at > 5 * 60000) Ext.refresh(); });
   setInterval(() => { if (!document.hidden) Ext.refresh(); }, EVERY);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - Ext.at > EVERY) Ext.refresh(); });
 
