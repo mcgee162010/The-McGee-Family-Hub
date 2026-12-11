@@ -248,10 +248,35 @@
     if (list === "xmas" && !xmasSeason && !listItems("xmas").length) return "";
     const items = listItems(list);
     return `<section class="lv-card ${meta.cls}"><div class="grow">
-      <div class="lv-lt"><div class="lv-lbl">${meta.t}</div><span class="lv-count">${items.length}</span></div>
-      <div class="lv-wishes">${items.map((w) => `<div class="lv-wish"><span>${U.esc(w.emoji || "🎁")}</span><b>${U.esc(w.title)}</b><button class="lv-x" data-act="levWishDel" data-id="${w.id}" aria-label="Remove ${U.esc(w.title)}">×</button></div>`).join("") || `<div class="lv-s">${meta.empty}</div>`}</div>
-      <div class="lv-add-row"><button class="lv-btn lv-add" data-act="levWishAdd" data-list="${list}">+ Add</button><button class="lv-paste" data-act="levWishPaste" data-list="${list}">📋 Paste a list</button></div></div></section>`;
+      <div class="lv-lt"><div class="lv-lbl">${meta.t}</div><span class="lv-count">${items.length}</span>
+        <button type="button" class="lv-btn" style="margin-left:auto;min-height:40px;font-size:14px;padding:0 14px" data-act="levListOpen" data-list="${list}">${items.length ? "Open list →" : "+ Add"}</button>
+      </div>
+      ${items.length ? `<div class="lv-wishes">${items.slice(0, 3).map((w) => `<div class="lv-wish"><span>${U.esc(w.emoji || "🎁")}</span><b>${U.esc(w.title)}</b></div>`).join("")}${items.length > 3 ? `<button type="button" class="lv-paste" style="min-height:38px" data-act="levListOpen" data-list="${list}">+${items.length - 3} more…</button>` : ""}</div>`
+        : `<div class="lv-s">${meta.empty}</div>`}
+    </div></section>`;
   };
+  H.act("levListOpen", (el) => {
+    const list = el.dataset.list;
+    const isXmas = list === "xmas";
+    const s = ui.sheet({
+      title: isXmas ? "🎄 My Christmas List" : "⭐ My Wish List",
+      eyebrow: "Tap × to remove, or add something new", wide: true,
+      body: `<div id="lvListBody"></div>`,
+      foot: `<button type="button" class="btn" data-act="levWishPaste" data-list="${list}">📋 Paste a list</button><div class="r"><button type="button" class="btn" data-close>Done</button><button type="button" class="btn primary" data-act="levWishAdd" data-list="${list}">+ Add item</button></div>`,
+      onMount: (box) => {
+        const draw = () => {
+          const items = listItems(list);
+          box.querySelector("#lvListBody").innerHTML = items.length
+            ? `<div class="lv-wishes">${items.map((w) => `<div class="lv-wish"><span>${U.esc(w.emoji || "🎁")}</span><b>${U.esc(w.title)}</b><button class="lv-x" data-act="levWishDel" data-id="${w.id}" aria-label="Remove ${U.esc(w.title)}">×</button></div>`).join("")}</div>`
+            : `<div class="empty" style="padding:20px">${isXmas ? "What would you love for Christmas?" : "Something you’re saving stars or dreaming about?"}</div>`;
+        };
+        const off = Store.on(draw);
+        const origClose = s.close;
+        s.close = () => { off(); origClose(); };
+        draw();
+      },
+    });
+  });
 
   const MOODS = [
     ["happy", "😄", "Happy", "#FFE7A8"], ["excited", "🤩", "Excited", "#FFD6A8"], ["calm", "😌", "Calm", "#D6EFD8"], ["tired", "😴", "Tired", "#E3DDF2"],

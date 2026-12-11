@@ -1,5 +1,5 @@
 /* Offline shell for the Family Hub. Network-first for code, cache-first for photos. */
-const V = "mcgee-hub-v144";
+const V = "mcgee-hub-v145";
 const PHOTO_CACHE = "mcgee-hub-cloud-photos-v1";
 const SHELL = ["./", "index.html", "css/hub.css", "js/core.js", "js/logic.js", "js/data.js", "js/menu.js", "js/recipes-book.js", "js/ratings.js", "js/ext-cal.js", "js/app.js", "js/v-home.js", "js/v-calendar.js", "js/v-chores.js", "js/v-meals.js", "js/v-fitness.js", "js/v-workouts.js", "js/v-goals.js", "js/v-settings.js", "js/v-levi.js", "js/v-parents.js", "js/wall.js", "js/music.js", "icon.svg", "manifest.webmanifest", "data/slideshow.js"];
 /* New versions wait until the family taps "Refresh" (no surprise reloads mid-task). */
