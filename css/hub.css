@@ -1816,3 +1816,14 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
   .gfill-h, .gfill { width: 64px; }
   .gprog { width: 100%; }
 }
+
+/* ---------- v154: chore rows in narrow cards. Name gets the full width; "who did it" buttons drop to their own line ---------- */
+.clist { container-type: inline-size; }
+@container (max-width: 560px) {
+  .crow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 12px; row-gap: 6px; align-items: center; }
+  .crow > .cwho { grid-column: 2 / -1; justify-content: flex-start; flex-wrap: wrap; padding-bottom: 4px; }
+  .crow .cwho-b { min-height: 40px; }
+  .crow .ct { font-size: 16px; }
+  .crow .cs { font-size: 13px; }
+}
+.gmore { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
