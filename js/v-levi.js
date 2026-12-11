@@ -268,19 +268,45 @@
     worried: { say: "Worries feel big sometimes. What’s on your mind?", chips: ["School", "Something new", "A friend", "Bad dream", "I don’t know"] },
     mad: { say: "Mad is a real feeling. What made you mad?", chips: ["Someone wasn’t fair", "I didn’t get a turn", "Something broke", "I don’t know"] },
   };
+  const MOOD_COOLDOWN = 60 * 60 * 1000;
   const todayMoods = () => Store.all("mood", (x) => x.who === KID && U.iso(new Date(x.at)) === U.iso(U.today())).sort((a, b) => a.at - b.at);
+  const latestMood = () => Store.all("mood", (x) => x.who === KID).sort((a, b) => b.at - a.at)[0] || null;
+  const moodWaitMins = () => { const last = latestMood(); if (!last) return 0; const left = MOOD_COOLDOWN - (Date.now() - last.at); return left > 0 ? Math.ceil(left / 60000) : 0; };
   const moodCard = () => {
     const list = todayMoods(), n = list.length, last = list[n - 1], lm = last && MOODS.find((x) => x[0] === last.mood);
+    const wait = moodWaitMins();
     const tip = (x) => { const m = MOODS.find((y) => y[0] === x.mood); return m ? `${m[2]} at ${new Date(x.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""; };
     return `<section class="lv-card lv-mood"><div class="grow">
       <div class="lv-lt"><div class="lv-lbl">💛 How are you feeling?</div>
         ${n ? `<span class="lv-mood-now" title="${tip(last)}">${lm ? lm[1] : "💛"}</span><span class="lv-count" aria-label="${n} check-ins today">${n}</span><span class="lv-s" style="margin:0">${n === 1 ? "check-in" : "check-ins"} today</span>` : ""}</div>
-      <div class="lv-moods">${MOODS.map(([k, e, l, c]) => `<button type="button" class="lv-mood-b" style="--mc:${c}" data-act="levMood" data-m="${k}"><span>${e}</span><small>${l}</small></button>`).join("")}</div>
+      <div class="lv-moods">${MOODS.map(([k, e, l, c]) => `<button type="button" class="lv-mood-b ${wait ? "cool" : ""}" style="--mc:${c}${wait ? ";opacity:.55" : ""}" data-act="levMood" data-m="${k}"><span>${e}</span><small>${l}</small></button>`).join("")}</div>
       ${n > 1 ? `<div class="lv-mood-trail" aria-label="Today’s feelings">${list.map((x) => { const m = MOODS.find((y) => y[0] === x.mood); return `<span title="${tip(x)}">${m ? m[1] : "💛"}</span>`; }).join("")}</div>` : ""}
-      <div class="lv-s">You can tell us any time. All feelings are okay. 💛</div>
+      ${last ? `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px">
+        <button type="button" class="lv-paste" style="min-height:44px" data-act="levMoodNote" data-id="${last.id}">${last.note ? "✏️ Edit my note" : "✏️ Add a note to my feeling"}</button>
+        ${last.note ? `<span class="lv-s" style="margin:0">“${U.esc(last.note)}”</span>` : ""}
+      </div>` : ""}
+      <div class="lv-s">${wait ? `Thanks for checking in! You can log a new feeling in <b>${wait} min</b>. 💛` : "You can tell us once every hour. All feelings are okay. 💛"}</div>
     </div></section>`;
   };
+  H.act("levMoodNote", (el) => {
+    const rec = Store.get(el.dataset.id); if (!rec) return;
+    const mm = MOODS.find((x) => x[0] === rec.mood) || ["💛", "💛", "Feeling"];
+    const s = ui.sheet({
+      title: `${mm[1]} Add a note`, eyebrow: `About feeling ${mm[2].toLowerCase()}`,
+      body: `<form id="mnf"><textarea class="input lv-in" name="note" rows="3" maxlength="200" placeholder="Type or tap the mic 🎤 to tell Mom &amp; Dad more…">${U.esc(rec.note || "")}</textarea></form>`,
+      foot: `<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Save note 💛</button></div>`,
+      onMount: (box) => {
+        const f = box.querySelector("#mnf");
+        box.querySelector("[data-save]").onclick = () => {
+          Store.patch(rec.id, { note: f.note.value.trim() });
+          s.close(); fx(25, "Note saved for Mom & Dad! 💛");
+        };
+      },
+    });
+  });
   H.act("levMood", (el) => {
+    const wait = moodWaitMins();
+    if (wait) { ui.toast(`You just checked in! Next feeling check-in in ${wait} min 💛`); return; }
     const k = el.dataset.m, mm = MOODS.find((x) => x[0] === k), help = MOOD_HELP[k], tough = !!TOUGH[k];
     const rec = Store.put("mood", { who: KID, mood: k, at: Date.now() });
     const s = ui.sheet({
@@ -295,13 +321,15 @@
         </div>
         <div class="lv-breathe" hidden><div class="lv-bubble"></div><div class="lv-breathe-t">Breathe in…</div></div>
         <p class="lv-verse-s">“When I am afraid, I put my trust in you.” <span>Psalm 56:3</span></p>` : ""}
-        <div class="field" style="margin-top:14px"><label style="font:700 14px var(--round);color:#7A5A22">Want to tell Mom &amp; Dad anything else? (optional)</label><input class="input lv-in" id="moodNote" maxlength="140" placeholder="Type or use the mic 🎤…" autocomplete="off"></div>
+        <div class="field" style="margin-top:14px"><label style="font:700 14px var(--round);color:#7A5A22">Add a note to your feeling (optional)</label><textarea class="input lv-in" id="moodNote" rows="2" maxlength="200" placeholder="Type or use the mic 🎤…"></textarea></div>
       </div>`,
-      foot: `<div class="r"><button class="btn primary" data-close>Done</button></div>`,
+      foot: `<div class="r"><button class="btn primary" data-done-mood>Save &amp; Done</button></div>`,
       onMount: (box) => {
         box.querySelectorAll("[data-why]").forEach((b) => (b.onclick = () => { box.querySelectorAll("[data-why]").forEach((x) => x.classList.remove("on")); b.classList.add("on"); Store.patch(rec.id, { why: b.dataset.why }); }));
         const mn = box.querySelector("#moodNote");
-        if (mn) mn.addEventListener("change", () => { const v = mn.value.trim(); if (v) Store.patch(rec.id, { note: v }); });
+        const saveNote = () => { const v = mn ? mn.value.trim() : ""; if (v) Store.patch(rec.id, { note: v }); };
+        if (mn) mn.addEventListener("change", saveNote);
+        box.querySelector("[data-done-mood]").onclick = () => { saveNote(); s.close(); H.render(); };
         const ask = (what, b, msg) => { Store.patch(rec.id, { [what]: true }); b.classList.add("on"); b.querySelector("small").textContent = msg; };
         const hug = box.querySelector("[data-hug]"); if (hug) hug.onclick = () => ask("hug", hug, "Sent! A hug is on the way 💛");
         const talk = box.querySelector("[data-talk]"); if (talk) talk.onclick = () => ask("talk", talk, "Sent! We’ll come talk 💛");
