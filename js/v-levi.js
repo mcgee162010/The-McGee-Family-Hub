@@ -879,14 +879,14 @@
       ${notesCard()}
       ${questionsCard()}
       ${moodCard()}
-      ${goalsCard()}
-      <div class="lv-grid">${myWeek()}${birthday()}${encourage()}${funRow()}${wordCard()}${wyrCard()}</div>
-      ${rateCards()}
-      ${workoutCard()}
-      ${gameCard()}
       ${H.kidBoard ? H.kidBoard(KID) : ""}
+      ${goalsCard()}
       ${starWeek()}
       <div class="lv-row">${tonight()}${lunch()}${steps()}</div>
+      ${rateCards()}
+      ${workoutCard()}
+      <div class="lv-grid">${myWeek()}${birthday()}${encourage()}${funRow()}${wordCard()}${wyrCard()}</div>
+      ${gameCard()}
       <div class="lv-top">${listCard("xmas")}${listCard("wish")}</div>
     </div>`;
   });
