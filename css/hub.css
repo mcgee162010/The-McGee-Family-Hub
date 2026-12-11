@@ -1535,6 +1535,7 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 .lv-lt-t { font: 800 18px/1.2 var(--round); color: #3F2E14; }
 .lv-lgo { flex: none; font: 800 14px var(--round); color: #C2536A; margin-left: auto; }
 .lv-letter-body { font: 600 19px/1.55 var(--round); color: var(--ink); background: var(--bg-2); border-radius: 18px; padding: 18px; }
+.lv-sent-row { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,.65); font: 700 14px var(--round); color: #5A3E12; }
 
 .lv-qcard { background: linear-gradient(155deg, #E2F1FA, #EAF6EA); align-items: flex-start; }
 .lv-qitem { background: rgba(255,255,255,.82); border-radius: 18px; padding: 14px 16px; margin-top: 10px; }

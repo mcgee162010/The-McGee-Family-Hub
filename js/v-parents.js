@@ -153,11 +153,26 @@
   ];
   const notesSection = () => {
     const notes = Store.all("parentnote", (x) => x.who === KID).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.at - a.at).slice(0, 12);
+    const fromLevi = Store.all("levinote", (x) => x.who === KID).sort((a, b) => b.at - a.at).slice(0, 10);
     return `<section class="card">
       <div class="card-head">
-        <div><div class="eyebrow">Encourage &amp; Connect</div><div class="h2">💌 Notes &amp; Letters to Levi</div></div>
+        <div><div class="eyebrow">Encourage &amp; Connect</div><div class="h2">💌 Notes &amp; Letters</div></div>
         <button class="btn sm primary" data-act="newParentNote">${I.plus} Write note</button>
       </div>
+      ${fromLevi.length ? `<div style="margin-bottom:14px"><div class="h3" style="margin:0 0 8px">✉️ Letters from Levi</div>
+        <div class="list">${fromLevi.map((l) => {
+          const toLabel = l.to === "ben" ? "Dad" : l.to === "brittney" ? "Mom" : "Mom & Dad";
+          return `<div class="item">
+            <span style="font-size:28px">${l.emoji || "💛"}</span>
+            <div class="grow">
+              <div class="title">To ${toLabel}</div>
+              <div class="small" style="margin:2px 0">“${U.esc(l.body || "")}”</div>
+              <div class="small muted">${U.relDay(new Date(l.at))} at ${new Date(l.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</div>
+            </div>
+            ${l.seenAt ? `<span class="chip ok">Read ✓</span>` : `<button class="btn sm primary" data-act="parentLeviNoteSeen" data-id="${l.id}">Mark read ✓</button>`}
+          </div>`;
+        }).join("")}</div></div>` : ""}
+      <div class="h3" style="margin:0 0 8px">💌 Notes &amp; Letters to Levi</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
         ${NOTE_TEMPLATES.map(([e, t], i) => `<button type="button" class="btn sm ghost" data-act="quickParentNote" data-i="${i}">${e} ${U.esc(t)}</button>`).join("")}
       </div>
@@ -201,6 +216,7 @@
     });
   };
   H.act("newParentNote", () => noteForm({}));
+  H.act("parentLeviNoteSeen", (el) => { Store.patch(el.dataset.id, { seenAt: Date.now() }); ui.toast("Marked as read 💛"); });
   H.act("editParentNote", (el) => noteForm(Store.get(el.dataset.id)));
   H.act("quickParentNote", (el) => { const [emoji, title, body] = NOTE_TEMPLATES[+el.dataset.i] || NOTE_TEMPLATES[0]; noteForm({ emoji, title, body }); });
 
@@ -307,7 +323,7 @@
         <span class="small muted">Tap any day to mark or unmark</span>
       </div>
       <div class="list">${goals.map((g) => {
-        const multi = (g.who || []).length > 1;
+        const multi = (g.who || []).includes("family") || (g.who || []).length > 1;
         const checks = multi ? ((g.checksBy && g.checksBy[KID]) || []) : (g.checks || []);
         return `<div class="item" style="flex-direction:column;align-items:stretch;gap:8px">
           <div class="title">${g.emoji || "🎯"} ${U.esc(g.title)}</div>
@@ -323,7 +339,7 @@
   };
   H.act("parentGoalDay", (el) => {
     const g = Store.get(el.dataset.id); if (!g) return;
-    const k = el.dataset.d, multi = (g.who || []).length > 1;
+    const k = el.dataset.d, multi = (g.who || []).includes("family") || (g.who || []).length > 1;
     const list = (multi ? ((g.checksBy && g.checksBy[KID]) || []) : (g.checks || [])).slice();
     const idx = list.indexOf(k);
     if (idx >= 0) list.splice(idx, 1); else list.push(k);

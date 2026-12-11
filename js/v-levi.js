@@ -499,20 +499,58 @@
   const notesCard = () => {
     const cut = Date.now() - 10 * 864e5;
     const notes = Store.all("parentnote", (x) => x.who === KID && (x.pinned || !x.seenAt || x.at >= cut)).sort((a, b) => (!a.seenAt ? 1 : 0) - (!b.seenAt ? 1 : 0) || (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.at - a.at).slice(0, 4);
-    if (!notes.length) return "";
+    const sent = Store.all("levinote", (x) => x.who === KID && x.at >= cut).sort((a, b) => b.at - a.at).slice(0, 3);
     const unread = notes.filter((n) => !n.seenAt).length;
     return `<section class="lv-card lv-letters"><div class="grow">
-      <div class="lv-lt"><div class="lv-lbl">💌 Notes &amp; Letters from Mom &amp; Dad</div>${unread ? `<span class="lv-new-pill">${unread} new!</span>` : ""}</div>
-      <div class="lv-letter-list">${notes.map((n) => {
+      <div class="lv-lt"><div class="lv-lbl">💌 Letters with Mom &amp; Dad</div>${unread ? `<span class="lv-new-pill">${unread} new!</span>` : ""}
+        <button type="button" class="lv-btn" style="margin-left:auto;min-height:40px;font-size:15px;padding:0 14px" data-act="levWriteLetter">✉️ Write a letter</button></div>
+      ${notes.length ? `<div class="lv-letter-list">${notes.map((n) => {
         const by = H.member(n.by);
         return `<button type="button" class="lv-letter ${n.seenAt ? "" : "unread"}" data-act="levOpenNote" data-id="${n.id}">
           <span class="lv-le">${n.emoji || "💌"}</span>
           <div class="grow"><div class="lv-lt-t">${U.esc(n.title || "A note for you")}</div><div class="lv-s" style="margin:2px 0 0">From ${U.esc((by && by.name) || "Mom & Dad")} · ${n.seenAt ? "Tap to read again" : "Tap to open! ✨"}</div></div>
           <span class="lv-lgo">${n.seenAt ? "💛" : "Open →"}</span>
         </button>`;
-      }).join("")}</div>
+      }).join("")}</div>` : `<div class="lv-s" style="margin-top:6px">Write a letter to Mom, Dad, or both anytime! 💛</div>`}
+      ${sent.length ? `<div class="lv-sent-list" style="margin-top:10px;display:flex;flex-direction:column;gap:6px">${sent.map((l) => {
+        const toLabel = l.to === "ben" ? "Dad" : l.to === "brittney" ? "Mom" : "Mom & Dad";
+        return `<div class="lv-sent-row"><span>${l.emoji || "✉️"}</span><span class="grow"><b>To ${toLabel}:</b> “${U.esc((l.body || "").slice(0, 70))}${(l.body || "").length > 70 ? "…" : ""}”</span><span class="small">${l.seenAt ? "Read ✓" : "Sent 💌"}</span></div>`;
+      }).join("")}</div>` : ""}
     </div></section>`;
   };
+  H.act("levWriteLetter", () => {
+    let to = "both";
+    const s = ui.sheet({
+      title: "Write a letter ✉️", eyebrow: "To Mom, Dad, or both",
+      body: `<form id="lwf">
+        <div class="field"><label>Who is it for?</label>
+          <div class="lv-chips" id="lwTo">
+            <button type="button" class="lv-chip" data-to="brittney">👩 Mom</button>
+            <button type="button" class="lv-chip" data-to="ben">👨 Dad</button>
+            <button type="button" class="lv-chip on" data-to="both">💛 Both</button>
+          </div>
+        </div>
+        <div class="field"><label>Pick a sticker</label>${ui.emojiPicker("emoji", "💛", ["💛", "🤗", "🌟", "🙏", "🎉", "😢", "🦁", "❤️"])}</div>
+        <div class="field"><label>Your letter</label><textarea class="input lv-in" name="body" rows="4" required maxlength="400" placeholder="Type or tap the mic 🎤 to write to Mom or Dad…"></textarea></div>
+      </form>`,
+      foot: `<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Send letter 💌</button></div>`,
+      onMount: (box) => {
+        box.querySelectorAll("[data-to]").forEach((b) => (b.onclick = () => {
+          to = b.dataset.to;
+          box.querySelectorAll("[data-to]").forEach((x) => x.classList.remove("on"));
+          b.classList.add("on");
+        }));
+        const f = box.querySelector("#lwf");
+        box.querySelector("[data-save]").onclick = () => {
+          if (!f.reportValidity()) return;
+          const d = ui.formData(f);
+          Store.put("levinote", { who: KID, to, emoji: d.emoji || "💛", body: d.body.trim(), at: Date.now() });
+          s.close();
+          fx(50, `Letter sent to ${to === "ben" ? "Dad" : to === "brittney" ? "Mom" : "Mom & Dad"}! 💌`);
+        };
+      },
+    });
+  });
   H.act("levOpenNote", (el) => {
     const n = Store.get(el.dataset.id); if (!n) return;
     const by = H.member(n.by);
@@ -581,9 +619,9 @@
     { title: "Read 10 books", emoji: "📖", type: "number", start: 0, target: 10, unit: "books", cat: "learning" },
   ];
   const STREAK_MILES = [3, 7, 14, 30];
+  const isMultiGoal = (g) => { const w = g.who || []; return w.includes("family") || w.length > 1; };
   const goalChecksFor = (g) => {
-    const wl = g.who || [];
-    if (wl.length <= 1) return g.checks || [];
+    if (!isMultiGoal(g)) return g.checks || [];
     return (g.checksBy && g.checksBy[KID]) || [];
   };
   const goalStreak = (g) => {
@@ -643,7 +681,7 @@
 
   H.act("levGoalCheck", (el) => {
     const g = Store.get(el.dataset.id); if (!g) return;
-    const today = U.iso(U.today()), multi = (g.who || []).length > 1;
+    const today = U.iso(U.today()), multi = isMultiGoal(g);
     const list = goalChecksFor(g).slice();
     const idx = list.indexOf(today);
     if (idx >= 0) list.splice(idx, 1); else list.push(today);

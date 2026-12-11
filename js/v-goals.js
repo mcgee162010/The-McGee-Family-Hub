@@ -85,8 +85,8 @@
     if (!g.done && g.type === "habit") {
       const t = today(), wl = whoList(g), wd = weekDays();
       const strip = (pid, col) => wd.map((d) => {
-        const dt = U.parse(d), on = checksFor(g, pid).includes(d), fut = d > t;
-        return `<button type="button" class="gh-d ${on ? "on" : ""} ${d === t ? "today" : ""}" data-act="goalCheck" data-id="${g.id}" data-d="${d}" data-who="${pid}" ${fut ? "disabled" : ""} style="--c:${U.esc(col)}" title="${U.fmtDate(dt)}">${on ? "✓" : U.dayName(dt, "narrow")}</button>`;
+        const dt = U.parse(d), on = checksFor(g, pid).includes(d), fut = d > t, lockKid = pid === "levi";
+        return `<button type="button" class="gh-d ${on ? "on" : ""} ${d === t ? "today" : ""}" data-act="goalCheck" data-id="${g.id}" data-d="${d}" data-who="${pid}" ${fut || lockKid ? "disabled" : ""} style="--c:${U.esc(col)}${lockKid ? ";opacity:.55;cursor:default" : ""}" title="${lockKid ? "Levi checks off on his tab" : U.fmtDate(dt)}">${on ? "✓" : U.dayName(dt, "narrow")}</button>`;
       }).join("");
       quick = wl.length > 1
         ? `<div class="gh-multi">${wl.map((m) => `<div class="gh-row"><span class="gh-who">${ui.avatar(m, 24)}<span>${U.esc(m.name)}</span></span><div class="gh-week">${strip(m.id, m.color)}</div></div>`).join("")}</div>`
@@ -113,10 +113,10 @@
     if (g.type === "checklist") body += `<div class="list">${(g.items || []).map((x, i) => `<label class="item"><input type="checkbox" class="check" data-act="goalItem" data-id="${g.id}" data-i="${i}" ${x.done ? "checked" : ""}><div class="grow ${x.done ? "faint" : ""}">${U.esc(x.t)}</div></label>`).join("") || `<div class="empty">No steps yet. Edit the goal to add some.</div>`}</div>`;
     if (g.type === "number") body += `<div class="h3" style="margin:12px 0 6px">Updates</div><div class="list">${[...(g.log || [])].reverse().slice(0, 12).map((l) => `<div class="item"><div class="grow">${U.nf(+l.v)}${g.unit ? " " + U.esc(g.unit) : ""}</div><span class="small muted">${U.fmtDate(U.parse(l.d))}${l.by ? " · " + U.esc((H.member(l.by) || {}).name || "") : ""}</span></div>`).join("") || `<div class="empty">No updates yet.</div>`}</div>`;
     if (g.type === "habit") {
-      const ch = checksFor(g, pid);
+      const ch = checksFor(g, pid), lockKid = pid === "levi";
       body += `${wl.length > 1 ? `<div class="seg" id="ghWhoSeg" style="margin-bottom:12px">${wl.map((m) => `<button type="button" class="${m.id === pid ? "on" : ""}" data-ghwho="${m.id}">${U.esc(m.name)}</button>`).join("")}</div>` : ""}
-      <div class="h3" style="margin:12px 0 6px">Last 4 weeks <span class="small faint" style="font-weight:500">· tap any day to log or undo</span></div><div class="habit-grid">${Array.from({ length: 28 }, (_, k) => { const d = U.iso(U.addDays(U.today(), k - 27)); const on = ch.includes(d); return `<button type="button" class="hd ${on ? "on" : ""} ${d === today() ? "today" : ""}" data-act="goalCheck" data-id="${g.id}" data-d="${d}" data-who="${pid}" title="${U.fmtDate(U.parse(d))}">${U.parse(d).getDate()}</button>`; }).join("")}</div>
-      <div style="display:flex;gap:8px;align-items:center;margin-top:14px"><input class="input" type="date" id="ghOld" max="${today()}" value="${today()}" style="flex:1"><button type="button" class="btn" id="ghOldBtn">${I.plus} Log date</button></div>`;
+      <div class="h3" style="margin:12px 0 6px">Last 4 weeks <span class="small faint" style="font-weight:500">${lockKid ? "· Levi checks off today on his tab (backfill in Mom & Dad)" : "· tap any day to log or undo"}</span></div><div class="habit-grid">${Array.from({ length: 28 }, (_, k) => { const d = U.iso(U.addDays(U.today(), k - 27)); const on = ch.includes(d); return `<button type="button" class="hd ${on ? "on" : ""} ${d === today() ? "today" : ""}" data-act="goalCheck" data-id="${g.id}" data-d="${d}" data-who="${pid}" ${lockKid ? "disabled style=\"opacity:.55;cursor:default\"" : ""} title="${U.fmtDate(U.parse(d))}">${U.parse(d).getDate()}</button>`; }).join("")}</div>
+      ${lockKid ? "" : `<div style="display:flex;gap:8px;align-items:center;margin-top:14px"><input class="input" type="date" id="ghOld" max="${today()}" value="${today()}" style="flex:1"><button type="button" class="btn" id="ghOldBtn">${I.plus} Log date</button></div>`}`;
     }
     ui.sheet({
       title: `${g.emoji || "🎯"} ${U.esc(g.title)}`, eyebrow: (g.who || []).includes("family") ? "Family goal" : "Personal goal", body,
