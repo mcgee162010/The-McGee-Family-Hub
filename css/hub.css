@@ -998,6 +998,32 @@ a.btn { text-decoration: none; }
 .rv-gal figcaption { font-size: 12px; color: var(--ink-3); text-align: center; margin-top: 3px; }
 @media (max-width: 640px) { .star { width: 44px; height: 44px; font-size: 28px; } .rr-n { min-width: 0; } }
 
+/* ---------- Dinner rating v150: compact grid, per-night score, comments for the cook ---------- */
+.ratecard { padding-top: 16px; padding-bottom: 14px; }
+.ratecard .card-head { margin-bottom: 10px; }
+.ratecard .card-head .h3 { font-size: 20px; }
+.rate-chip { background: color-mix(in srgb, #E8A93A 16%, transparent); color: #B07A12; font-weight: 700; }
+.rate-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 8px; }
+.rate-grid .rate-row { flex-direction: column; align-items: stretch; gap: 4px; padding: 8px 10px; flex-wrap: nowrap; }
+.rr-top { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.rr-top .rr-n { font: 600 16px var(--sans); min-width: 0; flex: 1; }
+.rr-bot { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.rate-grid .stars { margin-left: 0; gap: 0; }
+.rate-grid .star { width: 40px; height: 40px; font-size: 28px; }
+.rate-grid .rr-nudge { width: 38px; height: 38px; font-size: 20px; border-radius: 10px; }
+.rate-grid .rr-v { min-width: 34px; font-size: 16px; }
+.rr-cmt { flex: none; min-height: 32px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--hair-2); background: var(--card-solid); color: var(--ink-2); font: 600 13px var(--sans); cursor: pointer; }
+.rr-cmt.has { border-color: transparent; background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--ink); }
+.rr-cmt:active { transform: scale(.95); }
+.rr-note { font: italic 500 14px/1.35 var(--sans); color: var(--ink-2); padding: 2px 4px 0; overflow-wrap: anywhere; }
+.rate-foot .btn { min-height: 38px; }
+.rn-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rn-chips button { min-height: 36px; }
+.rv-cmts { margin: 0 0 14px; padding: 12px; border-radius: var(--r-md); background: color-mix(in srgb, var(--wheat-pale) 60%, transparent); }
+.rv-cmt { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; }
+.rv-cmt + .rv-cmt { border-top: 1px solid var(--hair); }
+@media (max-width: 640px) { .rate-grid { grid-template-columns: 1fr; } .rate-grid .star { width: 40px; height: 40px; } }
+
 /* ---------- Chores: one page ---------- */
 .chips-sum { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: var(--gap); }
 .sum-pill { display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 10px; border-radius: 999px; background: var(--card-solid); box-shadow: 0 0 0 1px var(--hair); }

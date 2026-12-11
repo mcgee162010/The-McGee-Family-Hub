@@ -525,7 +525,9 @@
           const hero = r.photo ? `<div class="rv-hero"><img src="${U.esc(r.photo)}" alt=""></div>` : "";
           const gal = pics.length ? `<div class="rv-gal">${pics.slice(0, 8).map((x) => `<figure><img src="${U.esc(x.photo)}" alt=""><figcaption>${U.fmtDate(U.parse(x.date), { month: "short", day: "numeric" })}</figcaption></figure>`).join("")}</div>` : "";
           const stars = `<div class="rv-rate">${rr.avg ? `<span class="rv-big">★ ${rr.avg.toFixed(1)}</span><span class="muted">family rating · ${U.plural(rr.nights, "night")}</span>` : `<span class="muted">Not rated yet</span>`}<button class="btn sm" data-act="rateRecipe" data-id="${r.id}" style="margin-left:auto">★ Rate it</button></div>`;
-          return hero + stars + gal; })()}
+          const cm = H.recipeComments ? H.recipeComments(r.id).slice(0, 6) : [];
+          const cmts = cm.length ? `<div class="rv-cmts"><div class="h3" style="margin-bottom:6px">💬 Family comments</div>${cm.map((c) => { const who = H.member(c.who); return `<div class="rv-cmt">${ui.avatar(who, 26)}<div><div class="small muted">${U.esc((who && who.name) || "")} · ${U.fmtDate(U.parse(c.date), { month: "short", day: "numeric" })}${c.score ? ` · ★ ${c.score.toFixed(1)}` : ""}</div><div>${U.esc(c.text)}</div></div></div>`; }).join("")}</div>` : "";
+          return hero + stars + cmts + gal; })()}
         <div class="rv-meta"><span class="chip">⏱️ ${m.mins} min${r.prep && r.cook ? ` (${r.prep} prep + ${r.cook} cook)` : ""}</span><span class="chip ease e${m.ease}">${EASE_LBL[m.ease]}</span><span class="chip">👥 Serves ${r.serves || "?"}</span>${m.diets.map((d) => { const x = X.DIETS.find((y) => y[0] === d); return x ? `<span class="chip">${x[2]} ${x[1]}</span>` : ""; }).join("")}</div>
         <div class="rv">
           <div><div class="h3">Ingredients</div><ul class="rv-ing">${(r.ingredients || []).map((g) => `<li><b>${U.esc(L.qtyText(g.q, g.unit))}</b> ${U.esc(g.item)}</li>`).join("") || "<li class='muted'>None listed</li>"}</ul></div>
