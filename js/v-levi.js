@@ -865,7 +865,7 @@
     const m = H.member(KID); if (!m) return `<div class="empty">Levi isn’t set up on this device yet.</div>`;
     const cfg = Store.settings(), theme = cfg.leviTheme || "sky", sticker = cfg.leviSticker || "";
     const snow = (theme === "sky" && U.today().getMonth() === 11) ? `<div class="lv-snowfall" aria-hidden="true">${Array.from({ length: 16 }, (_, i) => `<i style="--x:${(i * 6.3 + 2) % 100}%;--d:${7 + (i % 5) * 1.6}s;--w:${-(i % 7) * 1.3}s;--s:${12 + (i % 4) * 5}px">${i % 4 ? "❄" : "✦"}</i>`).join("")}</div>` : "";
-    const stars = L.stars(KID).balance;
+    const stars = L.stars(KID).earned;
     const hr = new Date().getHours(), hello = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
     const cls = enter ? "enter" : ""; enter = false;
     return `<div class="levi-tab lv-t-${U.esc(theme)} ${cls}">
