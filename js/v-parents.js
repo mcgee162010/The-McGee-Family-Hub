@@ -101,6 +101,15 @@
   H.act("parentChangePin", () => { st.unlocked = false; st.buf = ""; st.confirmBuf = ""; st.step = "change_old"; st.err = ""; H.render(); });
 
   /* ---------- Moods & Check-Ins ---------- */
+  /* Collapsible sections + "Show all" lists so long feedback history never takes over the page */
+  const expState = () => Store.local("parentsExpand") || {};
+  const isOpen = (k) => !!expState()[k];
+  const isCollapsed = (k) => !!expState()["sec_" + k];
+  const cap = (k, arr, n = 3) => (isOpen(k) ? arr : arr.slice(0, n));
+  const more = (k, total, n = 3) => (total > n ? `<button type="button" class="pt-more" data-act="parentToggle" data-k="${k}">${isOpen(k) ? "Show less ▴" : `Show all ${total} ▾`}</button>` : "");
+  const secBtn = (k) => `<button type="button" class="pt-sec" data-act="parentToggle" data-k="sec_${k}" aria-label="${isCollapsed(k) ? "Expand" : "Collapse"} section" aria-expanded="${!isCollapsed(k)}">${isCollapsed(k) ? "▸" : "▾"}</button>`;
+  const secBody = (k, html) => (isCollapsed(k) ? "" : html);
+  H.act("parentToggle", (el) => { const s = expState(); s[el.dataset.k] = !s[el.dataset.k]; Store.local("parentsExpand", s); H.render(); });
   const MOOD_META = {
     happy: ["😄", "Happy"], excited: ["🤩", "Excited"], calm: ["😌", "Calm"], tired: ["😴", "Tired"],
     sad: ["😢", "Sad"], worried: ["😟", "Worried"], mad: ["😠", "Mad"], silly: ["🤪", "Silly"],
@@ -112,7 +121,7 @@
     return `<section class="card">
       <div class="card-head">
         <div><div class="eyebrow">Emotional Check-In</div><div class="h2">💛 How Levi Is Feeling</div></div>
-        <span class="chip">${list.length} in last 14 days</span>
+        <div class="r"><span class="chip">${list.length} in last 14 days</span>${secBtn("moods")}</div>
       </div>
       ${urgent.length ? `<div class="gbanner warn" style="margin-bottom:14px"><span class="gb-i">🤗</span><div class="grow">
         <div class="gb-h">Levi shared a big feeling${urgent.some((x) => x.hug || x.talk) ? " & asked for you" : ""}</div>
@@ -122,7 +131,7 @@
           return `${m[0]} ${m[1]}${x.why ? ` (${U.esc(x.why)})` : ""}${req ? ` · <b>${req}</b>` : ""}`;
         }).join(" · ")}</div>
       </div><button class="btn sm primary" data-act="parentMoodSeenAll">Got it ✓</button></div>` : ""}
-      <div class="list">${list.length ? list.map((x) => {
+      ${secBody("moods", `<div class="list">${list.length ? cap("moods", list).map((x) => {
         const m = MOOD_META[x.mood] || ["💛", x.mood];
         const d = new Date(x.at);
         const tags = [x.hug && "🤗 Hug", x.talk && "💬 Talk"].filter(Boolean).join(" · ");
@@ -135,7 +144,7 @@
           </div>
           ${!x.seen && (x.hug || x.talk || x.mood === "sad" || x.mood === "worried" || x.mood === "mad") ? `<button class="btn sm" data-act="parentMoodSeen" data-id="${x.id}">Got it</button>` : x.seen ? `<span class="chip ok">Seen ✓</span>` : ""}
         </div>`;
-      }).join("") : `<div class="empty" style="padding:16px">No mood check-ins yet. Levi can tap his feelings anytime on his page.</div>`}</div>
+      }).join("") : `<div class="empty" style="padding:16px">No mood check-ins yet. Levi can tap his feelings anytime on his page.</div>`}</div>${more("moods", list.length)}`)}
     </section>`;
   };
   H.act("parentMoodSeen", (el) => Store.patch(el.dataset.id, { seen: Date.now() }));
@@ -157,10 +166,10 @@
     return `<section class="card">
       <div class="card-head">
         <div><div class="eyebrow">Encourage &amp; Connect</div><div class="h2">💌 Notes &amp; Letters</div></div>
-        <button class="btn sm primary" data-act="newParentNote">${I.plus} Write note</button>
+        <div class="r">${fromLevi.filter((l) => !l.seenAt).length ? `<span class="chip warn">${fromLevi.filter((l) => !l.seenAt).length} new from Levi</span>` : ""}<button class="btn sm primary" data-act="newParentNote">${I.plus} Write note</button>${secBtn("notes")}</div>
       </div>
-      ${fromLevi.length ? `<div style="margin-bottom:14px"><div class="h3" style="margin:0 0 8px">✉️ Letters from Levi</div>
-        <div class="list">${fromLevi.map((l) => {
+      ${secBody("notes", `${fromLevi.length ? `<div style="margin-bottom:14px"><div class="h3" style="margin:0 0 8px">✉️ Letters from Levi</div>
+        <div class="list">${cap("fromLevi", fromLevi).map((l) => {
           const toLabel = l.to === "ben" ? "Dad" : l.to === "brittney" ? "Mom" : "Mom & Dad";
           return `<div class="item">
             <span style="font-size:28px">${l.emoji || "💛"}</span>
@@ -171,12 +180,12 @@
             </div>
             ${l.seenAt ? `<span class="chip ok">Read ✓</span>` : `<button class="btn sm primary" data-act="parentLeviNoteSeen" data-id="${l.id}">Mark read ✓</button>`}
           </div>`;
-        }).join("")}</div></div>` : ""}
+        }).join("")}</div>${more("fromLevi", fromLevi.length)}</div>` : ""}
       <div class="h3" style="margin:0 0 8px">💌 Notes &amp; Letters to Levi</div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
         ${NOTE_TEMPLATES.map(([e, t], i) => `<button type="button" class="btn sm ghost" data-act="quickParentNote" data-i="${i}">${e} ${U.esc(t)}</button>`).join("")}
       </div>
-      <div class="list">${notes.length ? notes.map((n) => {
+      <div class="list">${notes.length ? cap("notes", notes).map((n) => {
         const by = H.member(n.by);
         return `<div class="item tap" data-act="editParentNote" data-id="${n.id}">
           <span style="font-size:28px">${n.emoji || "💌"}</span>
@@ -186,7 +195,7 @@
             <div class="small muted" style="margin-top:2px">From ${U.esc((by && by.name) || "Mom/Dad")} · ${U.relDay(new Date(n.at))} · ${n.seenAt ? `<b style="color:var(--forest)">Read by Levi ✓</b>` : "Waiting for Levi 💌"}</div>
           </div>
         </div>`;
-      }).join("") : `<div class="empty" style="padding:16px">Send Levi a love note or letter—it pops up right at the top of his page!</div>`}</div>
+      }).join("") : `<div class="empty" style="padding:16px">Send Levi a love note or letter—it pops up right at the top of his page!</div>`}</div>${more("notes", notes.length)}`)}
     </section>`;
   };
   const noteForm = (n = {}) => {
@@ -232,12 +241,12 @@
     return `<section class="card">
       <div class="card-head">
         <div><div class="eyebrow">Build Emotional Intelligence</div><div class="h2">💬 Questions for Levi</div></div>
-        <button class="btn sm primary" data-act="newParentQ">${I.plus} Ask question</button>
+        <div class="r">${qs.filter((q) => (q.answer || q.answerChip)).length ? `<span class="chip ok">${qs.filter((q) => (q.answer || q.answerChip)).length} answered</span>` : ""}<button class="btn sm primary" data-act="newParentQ">${I.plus} Ask question</button>${secBtn("qs")}</div>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      ${secBody("qs", `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
         ${Q_PROMPTS.map(([q], i) => `<button type="button" class="btn sm ghost" data-act="quickParentQ" data-i="${i}">💬 ${U.esc(q)}</button>`).join("")}
       </div>
-      <div class="list">${qs.length ? qs.map((q) => {
+      <div class="list">${qs.length ? cap("qs", qs).map((q) => {
         const by = H.member(q.by);
         return `<div class="item">
           <span style="font-size:26px">${q.answer || q.answerChip ? "💛" : "💬"}</span>
@@ -249,7 +258,7 @@
           </div>
           <button class="btn sm ghost" data-act="delParentQ" data-id="${q.id}" aria-label="Remove">${I.trash}</button>
         </div>`;
-      }).join("") : `<div class="empty" style="padding:16px">Ask Levi a question! It shows up on his page with easy tap-to-answer choices.</div>`}</div>
+      }).join("") : `<div class="empty" style="padding:16px">Ask Levi a question! It shows up on his page with easy tap-to-answer choices.</div>`}</div>${more("qs", qs.length)}`)}
     </section>`;
   };
   const qForm = (q = {}) => {
@@ -283,33 +292,40 @@
     H.checkLeviMilestones && H.checkLeviMilestones({ quiet: true });
     const st2 = L.stars(KID);
     const rewards = Store.all("reward", (r) => r.who === KID).sort((a, b) => a.cost - b.cost);
-    const bonuses = Store.all("bonusstar", (x) => x.who === KID).sort((a, b) => b.at - a.at).slice(0, 6);
-    const debits = Store.all("redeem", (x) => x.who === KID).sort((a, b) => b.at - a.at).slice(0, 6);
+    const txs = [
+      ...Store.all("bonusstar", (x) => x.who === KID).map((b) => ({ kind: "credit", at: b.at, rec: b })),
+      ...Store.all("redeem", (x) => x.who === KID).map((d) => ({ kind: "debit", at: d.at, rec: d })),
+    ].sort((a, b) => b.at - a.at).slice(0, 30);
+    const txRow = (t) => {
+      if (t.kind === "credit") {
+        const b = t.rec, by = H.member(b.by);
+        return `<div class="item">${ui.avatar(by, 34)}<div class="grow"><div class="title" style="color:var(--forest)">+${b.stars} ⭐${b.note ? ` · ${U.esc(b.note)}` : ""}</div><div class="small muted">From ${U.esc((by && by.name) || "Mom/Dad")} · ${U.relDay(new Date(b.at))}</div></div><button class="btn sm ghost" data-act="undoBonusStar" data-id="${b.id}">Undo</button></div>`;
+      }
+      const d = t.rec;
+      return `<div class="item"><span style="font-size:24px">${d.emoji || "🛍️"}</span><div class="grow"><div class="title" style="color:var(--terra)">−${d.cost} ⭐ · ${U.esc(d.title || "Spent")}</div><div class="small muted">${d.type === "deduct" ? "Deduction" : "Bought"} · ${U.relDay(new Date(d.at))}</div></div><button class="btn sm ghost" data-act="undoBonusStar" data-id="${d.id}">Undo</button></div>`;
+    };
     return `<section class="card">
       <div class="card-head">
         <div><div class="eyebrow">Star Bank &amp; Rewards</div><div class="h2">🏦 Levi’s Star Bank &amp; Rewards</div></div>
-        <div class="r"><span class="chip ok">⭐ ${st2.balance} available</span><span class="chip">+${st2.earned} / −${st2.spent}</span><button class="btn sm" data-act="giveBonusStars">⭐ Give stars</button><button class="btn sm" data-act="deductStars">➖ Take stars</button><button class="btn sm primary" data-act="newReward" data-who="levi">${I.plus} Add reward</button></div>
+        <div class="r"><span class="chip ok">⭐ ${st2.balance} available</span><span class="chip">+${st2.earned} / −${st2.spent}</span><button class="btn sm" data-act="giveBonusStars">⭐ Give stars</button><button class="btn sm" data-act="deductStars">➖ Take stars</button><button class="btn sm primary" data-act="newReward" data-who="levi">${I.plus} Add reward</button>${secBtn("bank")}</div>
       </div>
-      <div class="grid" style="grid-template-columns:1fr 1fr;align-items:start;gap:18px">
+      ${secBody("bank", `<div class="grid" style="grid-template-columns:1fr 1fr;align-items:start;gap:18px">
         <div>
-          <div class="h3" style="margin:0 0 8px">🎁 Rewards Shop</div>
-          <div class="list">${rewards.length ? rewards.map((r) => {
+          <div class="h3" style="margin:0 0 8px">🎁 Rewards Shop <span class="small muted" style="font-weight:500">· ${rewards.length}</span></div>
+          <div class="list">${rewards.length ? cap("rewards", rewards, 4).map((r) => {
             const canBuy = st2.balance >= r.cost;
             return `<div class="item tap" data-act="editReward" data-id="${r.id}">
               <span style="font-size:26px">${r.emoji || "🎁"}</span>
               <div class="grow"><div class="title">${U.esc(r.title)}</div><div class="small muted">${r.cost} ⭐ price</div></div>
               <span class="chip ${canBuy ? "ok" : ""}">${canBuy ? "Can buy ✓" : `${r.cost - st2.balance} to go`}</span>
             </div>`;
-          }).join("") : `<div class="empty" style="padding:14px">No rewards yet. Add one for Levi to save up for!</div>`}</div>
+          }).join("") : `<div class="empty" style="padding:14px">No rewards yet. Add one for Levi to save up for!</div>`}</div>${more("rewards", rewards.length, 4)}
         </div>
         <div>
-          <div class="h3" style="margin:0 0 8px">💛 Credits &amp; Debits</div>
-          <div class="list">${bonuses.map((b) => {
-            const by = H.member(b.by);
-            return `<div class="item">${ui.avatar(by, 34)}<div class="grow"><div class="title" style="color:var(--forest)">+${b.stars} ⭐${b.note ? ` · ${U.esc(b.note)}` : ""}</div><div class="small muted">From ${U.esc((by && by.name) || "Mom/Dad")} · ${U.relDay(new Date(b.at))}</div></div><button class="btn sm ghost" data-act="undoBonusStar" data-id="${b.id}">Undo</button></div>`;
-          }).join("")}${debits.map((d) => `<div class="item"><span style="font-size:24px">${d.emoji || "🛍️"}</span><div class="grow"><div class="title" style="color:var(--terra)">−${d.cost} ⭐ · ${U.esc(d.title || "Spent")}</div><div class="small muted">${U.relDay(new Date(d.at))}</div></div><button class="btn sm ghost" data-act="undoBonusStar" data-id="${d.id}">Undo</button></div>`).join("") || (!bonuses.length ? `<div class="empty" style="padding:14px">Give extra stars for helpfulness or deduct stars with a note why.</div>` : "")}</div>
+          <div class="h3" style="margin:0 0 8px">💛 Credits &amp; Debits <span class="small muted" style="font-weight:500">· ${txs.length}</span></div>
+          <div class="list">${txs.length ? cap("txs", txs, 4).map(txRow).join("") : `<div class="empty" style="padding:14px">Give extra stars for helpfulness or deduct stars with a note why.</div>`}</div>${more("txs", txs.length, 4)}
         </div>
-      </div>
+      </div>`)}
     </section>`;
   };
 
@@ -321,9 +337,9 @@
     return `<section class="card">
       <div class="card-head">
         <div><div class="eyebrow">Backfill Past Days</div><div class="h2">🎯 Levi’s Daily Goals</div></div>
-        <span class="small muted">Tap any day to mark or unmark</span>
+        <div class="r"><span class="small muted">Tap any day to mark or unmark</span>${secBtn("goals")}</div>
       </div>
-      <div class="list">${goals.map((g) => {
+      ${secBody("goals", `<div class="list">${goals.map((g) => {
         const multi = (g.who || []).includes("family") || (g.who || []).length > 1;
         const checks = multi ? ((g.checksBy && g.checksBy[KID]) || []) : (g.checks || []);
         return `<div class="item" style="flex-direction:column;align-items:stretch;gap:8px">
@@ -335,7 +351,7 @@
             </button>`;
           }).join("")}</div>
         </div>`;
-      }).join("")}</div>
+      }).join("")}</div>`)}
     </section>`;
   };
   H.act("parentGoalDay", (el) => {

@@ -1538,6 +1538,9 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 .pin-key { min-height: 56px; border-radius: 16px; border: 1px solid var(--line); background: var(--card-solid); color: var(--ink); font: 700 22px var(--round); cursor: pointer; box-shadow: var(--shadow-1); }
 .pin-key:active { transform: scale(.95); }
 .pin-key.fn { background: var(--bg-2); font-size: 18px; color: var(--ink-2); }
+.pt-sec { min-width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card-solid); color: var(--ink-2); font: 800 18px var(--sans); cursor: pointer; }
+.pt-more { display: block; width: 100%; margin-top: 8px; min-height: 44px; border-radius: 12px; border: 1px dashed var(--line); background: transparent; color: var(--forest); font: 700 14px var(--sans); cursor: pointer; }
+[data-theme="dark"] .pt-more { color: var(--sage); }
 
 .lv-letters { background: linear-gradient(155deg, #FFE4EC, #FFF2DA); align-items: flex-start; }
 .lv-new-pill { background: #E04F6D; color: #fff; font: 800 12px var(--round); padding: 4px 10px; border-radius: 99px; }
