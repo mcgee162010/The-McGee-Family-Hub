@@ -78,6 +78,13 @@
     const c = Store.get(el.dataset.id); if (!c) return;
     let who = (el && el.dataset && el.dataset.by) || (c.who !== "family" ? c.who : null);
     if (!who) { const me = H.me(); who = me !== "family" ? me : await H.pickMe(); if (!who) return; }
+    if (c.kid || who === "levi") {
+      const last = L.lastDone(c);
+      if (last && U.sameDay(new Date(last.at), U.today())) {
+        ui.toast(`You already did “${c.title}” today! ✓`);
+        return;
+      }
+    }
     const rec = Store.put("done", { id: `done_${c.id}_x${Date.now()}`, chore: c.id, period: "x" + U.iso(U.today()), by: who, at: Date.now(), stars: c.stars || (c.kid ? 1 : 0) });
     if (c.kid || who === "levi") {
       if (!H.checkLeviMilestones()) {
@@ -419,14 +426,19 @@
     const recentBonus = Store.all("bonusstar", (x) => x.who === kidId && x.at >= cut).sort((a, b) => b.at - a.at).slice(0, 3);
     /* Star Bank Ledger: credits (chores + bonus stars) & debits (rewards + custom spends + parent deductions) */
     const ledger = [
-      ...Store.all("done", (x) => x.by === kidId && (x.stars || 0) > 0).map((x) => { const c = Store.get(x.chore) || Store.recs[x.chore] || {}; return { at: x.at, amt: x.stars, dir: "credit", emo: c.emoji || "⭐", title: c.title || "Chore" }; }),
-      ...Store.all("bonusstar", (x) => x.who === kidId && (x.stars || 0) > 0).map((x) => { const by = H.member(x.by); return { at: x.at, amt: x.stars, dir: "credit", emo: "💛", title: `Bonus from ${(by && by.name) || "Mom & Dad"}${x.note ? `: ${x.note}` : ""}` }; }),
+      ...Store.all("done", (x) => x.by === kidId && (x.stars || 0) > 0).map((x) => {
+        const c = Store.get(x.chore) || Store.recs[x.chore] || {};
+        const pm = String(x.period || "").match(/^x?(\d{4}-\d{2}-\d{2})$/);
+        const dt = pm ? U.parse(pm[1]).getTime() : x.at;
+        return { at: dt, sortAt: x.at, amt: x.stars, dir: "credit", emo: c.emoji || "⭐", title: c.title || "Chore" };
+      }),
+      ...Store.all("bonusstar", (x) => x.who === kidId && (x.stars || 0) > 0).map((x) => { const by = H.member(x.by); return { at: x.at, sortAt: x.at, amt: x.stars, dir: "credit", emo: "💛", title: `Bonus from ${(by && by.name) || "Mom & Dad"}${x.note ? `: ${x.note}` : ""}` }; }),
       ...Store.all("redeem", (x) => x.who === kidId && (x.cost || 0) > 0).map((x) => {
         const by = x.by ? H.member(x.by) : null;
         const t = x.type === "deduct" ? `Deduction${by ? ` (${by.name})` : ""}: ${x.title}` : x.title;
-        return { at: x.at, amt: x.cost, dir: "debit", emo: x.emoji || (x.type === "deduct" ? "⚠️" : "🛍️"), title: t || "Spent stars" };
+        return { at: x.at, sortAt: x.at, amt: x.cost, dir: "debit", emo: x.emoji || (x.type === "deduct" ? "⚠️" : "🛍️"), title: t || "Spent stars" };
       }),
-    ].sort((a, b) => b.at - a.at).slice(0, 12);
+    ].sort((a, b) => b.at - a.at || b.sortAt - a.sortAt).slice(0, 12);
     const side = L.sideNow();
     const card = (c) => {
       const asN = c.freq === "asneeded";
