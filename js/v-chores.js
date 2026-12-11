@@ -64,7 +64,9 @@
       const hitMilestone = H.checkLeviMilestones();
       if (!hitMilestone) {
         const mine = L.choresFor(c.who).filter((x) => x.freq === "daily" && L.isDueOn(x, d));
-        if (mine.length && mine.every((x) => L.doneRec(x, d))) ui.celebrate("All done for today, Levi!", "🏆", `+${c.stars || 1} ⭐  You earned every star today.`);
+        const req = mine.filter((x) => x.required);
+        if (c.required && req.length && req.every((x) => L.doneRec(x, d))) ui.celebrate("Must-do chores done!", "✅", "Great job, Levi! Every extra chore now earns bonus stars.");
+        else if (mine.length && mine.every((x) => L.doneRec(x, d))) ui.celebrate("All done for today, Levi!", "🏆", `+${c.stars || 1} ⭐  You earned every star today.`);
         else { ui.confetti(30); ui.toast(KID_CHEERS[Math.floor(Math.random() * KID_CHEERS.length)]); }
       }
     }
@@ -423,7 +425,9 @@
     const daily = allMine.filter((c) => c.freq === "daily" && L.isDueOn(c, today));
     const weekly = allMine.filter((c) => c.freq === "weekly");
     const extra = allMine.filter((c) => c.freq === "monthly" || c.freq === "asneeded");
-    const combined = [...daily, ...weekly, ...extra];
+    const combined = [...daily, ...weekly, ...extra].sort((a, b) => (b.required ? 1 : 0) - (a.required ? 1 : 0));
+    const isDoneNow = (c) => { if (c.freq === "asneeded") { const l = L.lastDone(c); return !!(l && U.sameDay(new Date(l.at), today)); } return !!L.doneRec(c, today); };
+    const reqList = combined.filter((c) => c.required), reqDone = reqList.filter(isDoneNow).length;
     const dd = daily.filter((c) => L.doneRec(c, today)).length;
     const freqLabel = (c) => c.freq === "daily" ? "Today" : c.freq === "weekly" ? "This Week" : c.freq === "monthly" ? "Monthly" : "Anytime";
     const st2 = L.stars(kidId), rewards = Store.all("reward", (r) => r.who === kidId).sort((a, b) => a.cost - b.cost);
@@ -453,8 +457,8 @@
       const last = asN ? L.lastDone(c) : null;
       const done = asN ? (last && U.sameDay(new Date(last.at), today)) : L.doneRec(c, today);
       const nStars = c.stars || 1;
-      return `<button class="kcard ${done ? "done" : ""}" data-act="toggleChore" data-id="${c.id}" aria-pressed="${!!done}">
-        <span class="kfreq f-${c.freq}">${freqLabel(c)}</span>
+      return `<button class="kcard ${done ? "done" : ""} ${c.required ? "req" : ""}" data-act="toggleChore" data-id="${c.id}" aria-pressed="${!!done}">
+        <span class="kfreq f-${c.freq} ${c.required ? "f-req" : ""}">${c.required ? "Must-do" : "Extra"} · ${freqLabel(c)}</span>
         <span class="ke">${c.emoji || "⭐"}</span>
         <span class="kt">${U.esc(c.title)}</span>
         <div class="kfoot"><span class="kbox">${done ? "✓" : ""}</span><span class="kstar">${nStars > 1 ? `${nStars} ` : ""}⭐</span></div>
@@ -464,7 +468,10 @@
       <div class="kid-head">${ui.avatar(kid, 84)}<div><div class="hey">Hi ${U.esc(kid.name)}! 👋</div><div style="font:600 17px var(--round);color:#7A5A22">${side === "dad" ? "You’re at Dad’s this week. Your stars are waiting here for you! 💛" : dd === daily.length && daily.length ? "You did everything today. Amazing! 🏆" : "Let’s earn some stars today!"}</div></div>
         <div class="kid-stars">⭐ <span class="num">${st2.balance}</span></div></div>
       ${recentBonus.length ? `<div class="kid-bonus">${recentBonus.map((b) => { const by = H.member(b.by); return `<div class="kid-bonus-row"><span>💛</span><span><b>+${b.stars} bonus ${b.stars === 1 ? "star" : "stars"}</b> from ${U.esc((by && by.name) || "Mom & Dad")}${b.note ? ` — “${U.esc(b.note)}”` : ""}</span></div>`; }).join("")}</div>` : ""}
-      <div class="kid-prog"><span style="font:800 18px var(--round);color:#7A5A22">Today’s Chores</span><div class="bar"><i style="width:${daily.length ? (dd / daily.length) * 100 : 0}%"></i></div><span style="font:800 18px var(--round);color:#7A5A22" class="num">${dd}/${daily.length}</span></div>
+      ${reqList.length
+        ? `<div class="kid-prog"><span style="font:800 18px var(--round);color:#7A5A22">✅ Must-do</span><div class="bar"><i style="width:${(reqDone / reqList.length) * 100}%"></i></div><span style="font:800 18px var(--round);color:#7A5A22" class="num">${reqDone}/${reqList.length}</span></div>
+           <div class="small" style="font:700 14px var(--round);color:#7A5A22;margin:-10px 0 14px">${reqDone === reqList.length ? "Must-do chores done! Every extra chore earns bonus stars ⭐" : "Do your must-do chores first, then extras earn bonus stars ⭐"}</div>`
+        : `<div class="kid-prog"><span style="font:800 18px var(--round);color:#7A5A22">Today’s Chores</span><div class="bar"><i style="width:${daily.length ? (dd / daily.length) * 100 : 0}%"></i></div><span style="font:800 18px var(--round);color:#7A5A22" class="num">${dd}/${daily.length}</span></div>`}
       <div class="kid-grid">${combined.map(card).join("") || `<div class="empty">No chores today. Go play! 🎈</div>`}</div>
       <div class="bank-card">
         <div class="bank-top">
@@ -564,7 +571,8 @@
         <div class="field cad" ${c.freq === "asneeded" ? "" : "hidden"}><span class="lbl">About how often? <span class="faint">(shows a gentle “due” nudge, never a deadline)</span></span>${ui.textPicker("every", c.every ? String(c.every) : "", [["", "Whenever"], ["2", "Every few days"], ["7", "Weekly"], ["14", "Every 2 weeks"], ["30", "Monthly"], ["90", "Every 3 months"]])}</div>
         <div class="field dom" ${c.freq === "monthly" ? "" : "hidden"}><label>Day of the month</label><input class="input" type="number" name="dom" min="1" max="31" value="${c.dom || 1}"></div>
         <div class="row2"><div class="field"><label>Stars earned (kids)</label><input class="input" type="number" name="stars" min="0" max="10" value="${c.stars ?? 0}"></div>
-          <div class="field"><label style="display:flex;align-items:center;gap:10px;margin-top:30px"><input type="checkbox" class="check" name="kid" ${c.kid ? "checked" : ""}> Show on kid board</label></div></div>
+          <div class="field"><label style="display:flex;align-items:center;gap:10px;margin-top:30px"><input type="checkbox" class="check" name="kid" ${c.kid ? "checked" : ""}> Show on kid board</label>
+            <label style="display:flex;align-items:center;gap:10px;margin-top:10px"><input type="checkbox" class="check" name="required" ${c.required ? "checked" : ""}> Required (must-do)</label></div></div>
         <div class="field"><label>Notes</label><textarea class="input" name="notes" placeholder="Tips, where supplies are…">${U.esc(c.notes || "")}</textarea></div>
         ${!isNew ? `<div class="field"><label style="display:flex;align-items:center;gap:10px"><input type="checkbox" class="check" name="paused" ${c.paused ? "checked" : ""}> Pause this chore</label></div>` : ""}
       </form>`,
@@ -575,7 +583,7 @@
         el.querySelector("[data-save]").onclick = () => {
           if (!f.reportValidity()) return;
           const d = ui.formData(f);
-          Store.put("chore", Object.assign({}, c, { title: d.title, emoji: d.emoji, who: d.who || "family", freq: d.freq, days: d.days ? d.days.split(",").map(Number) : [], dom: +d.dom || 1, every: d.freq === "asneeded" ? (+d.every || 0) : 0, stars: +d.stars || 0, kid: !!f.kid.checked, notes: d.notes, paused: f.paused ? f.paused.checked : false, demo: false, order: c.order ?? Store.all("chore").length }));
+          Store.put("chore", Object.assign({}, c, { title: d.title, emoji: d.emoji, who: d.who || "family", freq: d.freq, days: d.days ? d.days.split(",").map(Number) : [], dom: +d.dom || 1, every: d.freq === "asneeded" ? (+d.every || 0) : 0, stars: +d.stars || 0, kid: !!f.kid.checked, required: !!f.required.checked, notes: d.notes, paused: f.paused ? f.paused.checked : false, demo: false, order: c.order ?? Store.all("chore").length }));
           s.close(); ui.toast(isNew ? "Chore added" : "Chore saved");
         };
         const del = el.querySelector("[data-del]");

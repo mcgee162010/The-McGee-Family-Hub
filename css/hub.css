@@ -465,6 +465,8 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
 .kfreq { font: 800 10px/1 var(--round); text-transform: uppercase; letter-spacing: .06em; padding: 3px 8px; border-radius: 99px; background: #FFF4D6; color: #9A6B12; }
 .kfreq.f-weekly { background: #DCEAF2; color: #2F5468; }
 .kfreq.f-monthly, .kfreq.f-asneeded { background: #EAE4F5; color: #5B3F86; }
+.kfreq.f-req { background: #C24B38; color: #fff; }
+.kcard.req { box-shadow: 0 5px 0 #E9A79B, var(--shadow-1); outline: 2px solid #F2B8AD; }
 .kcard .ke { font-size: 42px; line-height: 1; transition: transform .4s var(--spring); }
 .kcard .kt { font: 800 15px/1.2 var(--round); color: #3F2E14; }
 .kfoot { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 2px; }
