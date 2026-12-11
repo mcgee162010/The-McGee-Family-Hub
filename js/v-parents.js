@@ -296,6 +296,41 @@
     </section>`;
   };
 
+  /* ---------- Levi's Daily Goals (Mom & Dad can backfill prior days) ---------- */
+  const goalsSection = () => {
+    const goals = Store.all("goal", (g) => !g.done && g.type === "habit" && ((g.who || []).includes(KID) || (g.who || []).includes("family")));
+    if (!goals.length) return "";
+    const todayD = U.today(), days = Array.from({ length: 10 }, (_, i) => { const d = U.addDays(todayD, i - 9); return { d, k: U.iso(d), lbl: U.dayName(d).slice(0, 2), num: d.getDate() }; });
+    return `<section class="card">
+      <div class="card-head">
+        <div><div class="eyebrow">Backfill Past Days</div><div class="h2">🎯 Levi’s Daily Goals</div></div>
+        <span class="small muted">Tap any day to mark or unmark</span>
+      </div>
+      <div class="list">${goals.map((g) => {
+        const multi = (g.who || []).length > 1;
+        const checks = multi ? ((g.checksBy && g.checksBy[KID]) || []) : (g.checks || []);
+        return `<div class="item" style="flex-direction:column;align-items:stretch;gap:8px">
+          <div class="title">${g.emoji || "🎯"} ${U.esc(g.title)}</div>
+          <div style="display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px">${days.map((d) => {
+            const on = checks.includes(d.k);
+            return `<button type="button" class="hd ${on ? "on" : ""} ${d.k === U.iso(todayD) ? "today" : ""}" style="min-height:44px;flex-direction:column;gap:1px" data-act="parentGoalDay" data-id="${g.id}" data-d="${d.k}" title="${U.fmtDate(d.d)}">
+              <span style="font-size:10px;opacity:.75">${d.lbl}</span><span>${d.num}</span>
+            </button>`;
+          }).join("")}</div>
+        </div>`;
+      }).join("")}</div>
+    </section>`;
+  };
+  H.act("parentGoalDay", (el) => {
+    const g = Store.get(el.dataset.id); if (!g) return;
+    const k = el.dataset.d, multi = (g.who || []).length > 1;
+    const list = (multi ? ((g.checksBy && g.checksBy[KID]) || []) : (g.checks || [])).slice();
+    const idx = list.indexOf(k);
+    if (idx >= 0) list.splice(idx, 1); else list.push(k);
+    if (multi) Store.patch(g.id, { checksBy: Object.assign({}, g.checksBy || {}, { [KID]: list }) });
+    else Store.patch(g.id, { checks: list });
+  });
+
   /* ---------- Main Mom & Dad View ---------- */
   H.view("parents", () => {
     if (!st.unlocked) return pinScreen();
@@ -310,6 +345,7 @@
         ${moodsSection()}
         ${notesSection()}
         ${questionsSection()}
+        ${goalsSection()}
         ${rewardsSection()}
       </div>`;
   });

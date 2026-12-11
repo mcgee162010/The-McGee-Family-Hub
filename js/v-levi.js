@@ -603,6 +603,8 @@
         if (g.type === "habit") {
           const checks = goalChecksFor(g), doneToday = checks.includes(today), streak = goalStreak(g);
           const nextMile = STREAK_MILES.find((m) => m > streak);
+          const mon = U.monday(U.today());
+          const wkDays = Array.from({ length: 7 }, (_, i) => { const dt = U.addDays(mon, i), k = U.iso(dt); return { k, lbl: U.dayName(dt).slice(0, 2), on: checks.includes(k), isToday: k === today, future: k > today }; });
           return `<div class="lv-goal-item">
             <div class="lv-gi-top">
               <span class="lv-gi-e">${g.emoji || "🎯"}</span>
@@ -611,6 +613,7 @@
               </div>
               <button type="button" class="lv-gcheck ${doneToday ? "done" : ""}" data-act="levGoalCheck" data-id="${g.id}">${doneToday ? "✓ Done!" : "Check off"}</button>
             </div>
+            <div class="lv-gweek" aria-label="This week">${wkDays.map((d) => `<span class="lv-gw-d ${d.on ? "on" : ""} ${d.isToday ? "today" : ""} ${d.future ? "future" : ""}"><b>${d.lbl}</b><i>${d.on ? "✓" : "·"}</i></span>`).join("")}</div>
             <div class="lv-streaks">${STREAK_MILES.map((m) => `<span class="lv-st-pill ${streak >= m ? "on" : ""}">${streak >= m ? "🔥" : "🔒"} ${m}d</span>`).join("")}</div>
           </div>`;
         }
