@@ -1833,3 +1833,17 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 .lv-st-main { display: inline-flex; align-items: center; gap: 8px; }
 .lv-st-sub { font: 700 12px/1 var(--round); color: #9A7420; letter-spacing: .02em; margin-top: 4px; white-space: nowrap; }
 @media (max-width: 640px) { .lv-stars { min-height: 56px; padding: 6px 16px 7px; } .lv-st-sub { font-size: 11px; } }
+
+/* ---------- v156: pick the day a weekly / monthly / as-needed chore of Levi's was done ---------- */
+.cday-pick { flex: none; order: 3; min-height: 36px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--hair-2); background: var(--card-solid); color: var(--ink-2); font: 600 13px var(--sans); cursor: pointer; white-space: nowrap; }
+.cday-pick:active { transform: scale(.94); }
+.crow.has-day > .ctext { order: 2; }
+.crow.has-day > .av, .crow.has-day > .cwho { order: 4; }
+.dpk { display: flex; flex-direction: column; gap: 8px; }
+.dpk-b { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--hair-2); background: var(--card-solid); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.dpk-b:active { transform: scale(.98); }
+.dpk-b.on { border-color: var(--forest); box-shadow: 0 0 0 2px var(--forest); }
+.dpk-l { font: 600 17px var(--sans); flex: 1; }
+.dpk-s { font-size: 14px; color: var(--ink-3); }
+.dpk-c { width: 28px; height: 28px; border-radius: 99px; background: var(--forest); color: #fff; display: grid; place-items: center; font-weight: 800; }
+@container (max-width: 560px) { .crow.has-day { grid-template-columns: auto minmax(0, 1fr) auto auto; } }

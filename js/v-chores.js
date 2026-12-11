@@ -142,8 +142,11 @@
     const right = shared && (!done || kind === "asneeded")
       ? `<div class="cwho">${adults.map((a) => `<button type="button" class="cwho-b" data-act="${kind === "asneeded" ? "logChore" : "toggleChore"}" data-id="${c.id}"${kind === "asneeded" ? "" : dAttr} data-by="${a.id}" style="--c:${U.esc(a.color)}" title="${U.esc(a.name)} did this">${ui.avatar(a, 24)}<span>${U.esc(a.name)}</span></button>`).join("")}</div>`
       : ui.avatar(byM || m, 34);
-    return `<div class="crow ${done ? "done" : ""}" style="--c:${U.esc(color)}">
+    const kidRow = (H.member(c.who) || {}).kid && ["weekly", "monthly", "asneeded"].includes(kind);
+    const dayBtn = kidRow ? `<button type="button" class="cday-pick" data-act="choreDayPick" data-id="${c.id}" data-kind="${kind}" data-ref="${U.iso(today)}" aria-label="Pick the day ${U.esc(c.title)} was done">📅 ${done && kind !== "asneeded" ? U.esc(U.dayName(new Date(done.at))) : "Day"}</button>` : "";
+    return `<div class="crow ${done ? "done" : ""} ${kidRow ? "has-day" : ""}" style="--c:${U.esc(color)}">
       ${btn}
+      ${dayBtn}
       <button class="ctext" data-act="editChore" data-id="${c.id}"><span class="ct">${c.emoji ? c.emoji + " " : ""}${U.esc(c.title)}${c.type === "routine" ? ` <span class="ctag-rt">⏰ Routine</span>` : ""}${c.stars ? ` <span class="cstar">${c.stars}⭐</span>` : ""}</span><span class="cs">${sub}</span></button>
       ${right}</div>`;
   };
@@ -247,6 +250,44 @@
       ${more.length ? `<div class="gmore">${more.join("")}</div>` : ""}`;
   };
   /* "✓ All": check off every due day so far this week, with one Undo */
+  /* Levi's weekly / monthly / as-needed chores: pick which day it was actually done */
+  H.act("choreDayPick", (el) => {
+    const c = Store.get(el.dataset.id); if (!c) return;
+    const kind = el.dataset.kind, today = U.today(), ref = U.parse(el.dataset.ref || U.iso(today));
+    let start;
+    if (kind === "weekly") start = U.monday(ref);
+    else if (kind === "monthly") start = new Date(Math.max(new Date(ref.getFullYear(), ref.getMonth(), 1), U.addDays(today, -13)));
+    else start = U.addDays(today, -6);
+    const end = kind === "asneeded" ? today : new Date(Math.min(today, kind === "weekly" ? U.addDays(start, 6) : new Date(ref.getFullYear(), ref.getMonth() + 1, 0)));
+    const days = []; for (let d = new Date(end); d >= start; d = U.addDays(d, -1)) days.push(new Date(d));
+    const cur = kind === "asneeded" ? null : L.doneRec(c, ref);
+    const label = (d) => { const n = U.daysBetween(d, today); return n === 0 ? "Today" : n === 1 ? "Yesterday" : U.fmtDate(d, { weekday: "long" }); };
+    const s = ui.sheet({
+      title: `${c.emoji || "🧹"} ${U.esc(c.title)}`, eyebrow: kind === "asneeded" ? "Add a day it was done" : "Which day was it done?",
+      body: `<div class="dpk">${days.map((d) => { const on = cur && U.sameDay(new Date(cur.at), d);
+          return `<button type="button" class="dpk-b ${on ? "on" : ""}" data-d="${U.iso(d)}"><span class="dpk-l">${label(d)}</span><span class="dpk-s">${U.fmtDate(d, { month: "short", day: "numeric" })}</span>${on ? `<span class="dpk-c">✓</span>` : ""}</button>`; }).join("")}</div>
+        ${kind === "asneeded" ? `<p class="small muted" style="margin:10px 2px 0">Each pick adds a completion on that day (and its stars).</p>` : ""}`,
+      foot: `${cur ? `<button class="btn danger" data-clear>Not done</button>` : ""}<div class="r"><button class="btn" data-close>Cancel</button></div>`,
+      onMount: (box) => {
+        box.querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => {
+          const d = U.parse(b.dataset.d), at = stamp(c, d), stars = c.stars || (c.kid ? 1 : 0);
+          if (kind === "asneeded") {
+            const rec = Store.put("done", { id: `done_${c.id}_x${at}`, chore: c.id, period: "x" + U.iso(d), by: c.who, at, stars });
+            ui.toast(`✓ ${c.title}: ${label(d).toLowerCase()}${stars ? ` · +${stars} ⭐` : ""}`, { undo: () => Store.del(rec.id) });
+          } else if (cur) {
+            const prev = cur.at; Store.patch(cur.id, { at });
+            ui.toast(`Moved to ${label(d).toLowerCase()}`, { undo: () => Store.patch(cur.id, { at: prev }) });
+          } else {
+            const per = L.period(c, d), rec = Store.put("done", { id: `done_${c.id}_${per}`, chore: c.id, period: per, by: c.who, at, stars });
+            ui.toast(`✓ ${c.title}: ${label(d).toLowerCase()}${stars ? ` · +${stars} ⭐` : ""}`, { undo: () => Store.del(rec.id) });
+          }
+          s.close();
+        }));
+        const clr = box.querySelector("[data-clear]");
+        if (clr) clr.onclick = () => { const snap = Store.del(cur.id); s.close(); ui.toast(`Unchecked “${c.title}”`, { undo: () => Store.restore(snap) }); };
+      },
+    });
+  });
   /* From Levi's board: open the week checklist filtered to him */
   H.act("kidCatchUp", (el) => { Store.local("choreWho", el.dataset.w || "levi"); st.monday = U.monday(U.today()); H.go("chores"); });
   H.act("choreFillWeek", async (el) => {
