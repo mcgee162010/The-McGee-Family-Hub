@@ -354,26 +354,46 @@
   H.act("spendCustom", () => {
     const bal = L.stars("levi").balance;
     if (bal < 1) { ui.toast("Earn a star first before spending! ⭐"); return; }
+    const rewards = Store.all("reward", (r) => r.who === "levi").sort((a, b) => a.cost - b.cost);
+    const firstAvail = rewards.find((r) => bal >= r.cost);
     ui.sheet({
-      title: "Spend Stars 🛍️", eyebrow: `You have ${bal} ⭐ in your Star Bank`,
+      title: "Spend Stars at Store 🛍️", eyebrow: `Available Balance: ${bal} ⭐`,
       body: `<form id="scf">
-        <div class="field"><label>What are you buying?</label><input class="input lv-in" name="title" required maxlength="60" placeholder="Toy, treat, game time…"></div>
-        <div class="row2">
-          <div class="field"><label>How many stars?</label><input class="input" type="number" name="cost" min="1" max="${bal}" value="1" required></div>
-          <div class="field"><label>Icon</label>${ui.emojiPicker("emoji", "🛍️", ["🛍️", "🍦", "🎮", "🧸", "🍕", "🎬", "🎨", "⚽", "🎁"])}</div>
+        <div class="field"><label>Pick a reward</label>
+          <select class="input lv-in" name="pick" id="scPick">
+            ${rewards.map((r) => `<option value="${r.id}" ${firstAvail && firstAvail.id === r.id ? "selected" : ""} ${bal < r.cost ? "disabled" : ""}>${r.emoji || "🎁"} ${U.esc(r.title)} (${r.cost} ⭐)${bal < r.cost ? ` — need ${r.cost - bal} more` : ""}</option>`).join("")}
+            <option value="__custom__" ${!firstAvail ? "selected" : ""}>🛍️ Something else (with Mom &amp; Dad’s OK)…</option>
+          </select>
+        </div>
+        <div id="scCustom" ${firstAvail ? "hidden" : ""}>
+          <div class="field"><label>What are you buying?</label><input class="input lv-in" name="title" maxlength="60" placeholder="Toy, treat, game time…"></div>
+          <div class="row2">
+            <div class="field"><label>How many stars?</label><input class="input" type="number" name="cost" min="1" max="${bal}" value="1"></div>
+            <div class="field"><label>Icon</label>${ui.emojiPicker("emoji", "🛍️", ["🛍️", "🍦", "🎮", "🧸", "🍕", "🎬", "🎨", "⚽", "🎁"])}</div>
+          </div>
         </div>
         <p class="small muted" style="margin:4px 0 0">Ask Mom or Dad to say OK before spending!</p>
       </form>`,
-      foot: `<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Spend stars ⭐</button></div>`,
+      foot: `<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Buy now ⭐</button></div>`,
       onMount: (el, s) => {
-        const f = el.querySelector("#scf");
+        const f = el.querySelector("#scf"), sel = el.querySelector("#scPick"), customBox = el.querySelector("#scCustom");
+        const sync = () => { customBox.hidden = sel.value !== "__custom__"; };
+        sel.addEventListener("change", sync);
         el.querySelector("[data-save]").onclick = () => {
-          if (!f.reportValidity()) return;
+          if (sel.value !== "__custom__") {
+            const r = Store.get(sel.value); if (!r || bal < r.cost) return;
+            Store.put("redeem", { who: "levi", reward: r.id, title: r.title, emoji: r.emoji || "🎁", cost: r.cost, type: "reward", at: Date.now() });
+            s.close(); ui.confetti && ui.confetti(60);
+            ui.celebrate(`${r.title}!`, r.emoji || "🎁", `Bought for ${r.cost} ⭐ · ${bal - r.cost} ⭐ left!`);
+            return;
+          }
+          const title = (f.title.value || "").trim();
+          if (!title) { f.title.setCustomValidity("Enter what you are buying"); f.title.reportValidity(); return; }
+          f.title.setCustomValidity("");
           const d = ui.formData(f), cost = Math.max(1, Math.min(bal, +d.cost || 1));
-          Store.put("redeem", { who: "levi", title: d.title.trim(), cost, emoji: d.emoji || "🛍️", type: "custom", at: Date.now() });
-          s.close();
-          ui.confetti && ui.confetti(45);
-          ui.celebrate(`Bought ${d.title.trim()}!`, d.emoji || "🛍️", `Spent ${cost} ⭐ · ${bal - cost} ⭐ left in your Star Bank!`);
+          Store.put("redeem", { who: "levi", title, cost, emoji: d.emoji || "🛍️", type: "custom", at: Date.now() });
+          s.close(); ui.confetti && ui.confetti(45);
+          ui.celebrate(`Bought ${title}!`, d.emoji || "🛍️", `Spent ${cost} ⭐ · ${bal - cost} ⭐ left!`);
         };
       },
     });
