@@ -428,6 +428,11 @@
   });
 
   const starNav = { mode: "week", offset: 0 };
+  const isDadDay = (d) => { const lv = L.levi && L.levi(d); return !!(lv && lv.start === "dad" && lv.end === "dad"); };
+  const possibleOn = (d) => {
+    if (isDadDay(d)) return 0;
+    return L.choresFor(KID).filter((c) => c.freq === "daily" && L.isDueOn(c, d)).reduce((s, c) => s + (c.stars || 1), 0);
+  };
   const starWeek = () => {
     const todayD = U.today(), today = U.iso(todayD);
     const starsOn = (first, last) => {
@@ -438,21 +443,46 @@
       bonus.forEach((x) => { const k = x.date || U.iso(new Date(x.at)); map[k] = (map[k] || 0) + (x.stars || 0); });
       return map;
     };
-    let body = "", label = "", total = 0;
-    if (starNav.mode === "month") {
+    let body = "", label = "", total = 0, possible = 0;
+    if (starNav.mode === "year") {
+      const yr = todayD.getFullYear() + starNav.offset;
+      const first = `${yr}-01-01`, last = `${yr}-12-31`, map = starsOn(first, last);
+      const months = Array.from({ length: 12 }, (_, m) => {
+        const mStart = new Date(yr, m, 1), mEnd = new Date(yr, m + 1, 0);
+        let mEarn = 0, mPoss = 0;
+        for (let d = new Date(mStart); d <= mEnd; d = U.addDays(d, 1)) {
+          const k = U.iso(d);
+          mEarn += map[k] || 0;
+          if (k <= today) mPoss += possibleOn(d);
+        }
+        return { m, name: U.monthName(mStart, "short"), earn: mEarn, poss: mPoss, fut: U.iso(mStart) > today };
+      });
+      total = months.reduce((a, x) => a + x.earn, 0);
+      possible = months.reduce((a, x) => a + x.poss, 0);
+      label = String(yr);
+      body = `<div class="lv-ygrid">${months.map((x) => {
+        const pct = x.poss ? Math.min(100, Math.round((x.earn / x.poss) * 100)) : 0;
+        return `<button type="button" class="lv-ymon ${x.fut ? "future" : ""}" data-act="levStarJumpMonth" data-yr="${yr}" data-m="${x.m}" ${x.fut ? "disabled" : ""}>
+          <div class="lv-ym-n">${U.esc(x.name)}</div>
+          <div class="lv-ym-s">⭐ ${x.earn}${x.poss ? `/${x.poss}` : ""}</div>
+          <div class="bar" style="height:6px;margin-top:4px"><i style="width:${pct}%;background:linear-gradient(90deg,#F2C14E,#E58E3A)"></i></div>
+        </button>`;
+      }).join("")}</div>`;
+    } else if (starNav.mode === "month") {
       const mStart = new Date(todayD.getFullYear(), todayD.getMonth() + starNav.offset, 1);
       const mEnd = new Date(mStart.getFullYear(), mStart.getMonth() + 1, 0);
       const first = U.iso(mStart), last = U.iso(mEnd), map = starsOn(first, last);
       const days = Array.from({ length: mEnd.getDate() }, (_, i) => U.addDays(mStart, i));
       const pad = (mStart.getDay() + 6) % 7;
       total = Object.values(map).reduce((a, b) => a + b, 0);
+      possible = days.reduce((a, d) => a + (U.iso(d) <= today ? possibleOn(d) : 0), 0);
       label = starNav.offset === 0 ? `This month · ${U.monthName(mStart)}` : U.fmtDate(mStart, { month: "long", year: "numeric" });
       body = `<div class="lv-mcal">
         <div class="lv-mhdr">${["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => `<span>${d}</span>`).join("")}</div>
         <div class="lv-mgrid">${Array.from({ length: pad }, () => `<span></span>`).join("")}${days.map((d) => {
-          const k = U.iso(d), n = map[k] || 0;
-          return `<button type="button" class="lv-mday ${n ? "has" : ""} ${k === today ? "today" : ""} ${k > today ? "future" : ""}" data-act="levStarDay" data-date="${k}" ${n ? "" : "disabled"} aria-label="${U.fmtDate(d, { month: "short", day: "numeric" })}: ${n} stars">
-            <span class="lv-md">${d.getDate()}</span>${n ? `<span class="lv-ms">⭐${n}</span>` : ""}
+          const k = U.iso(d), n = map[k] || 0, dad = isDadDay(d), poss = k <= today ? possibleOn(d) : 0;
+          return `<button type="button" class="lv-mday ${n ? "has" : ""} ${dad ? "dad-day" : ""} ${k === today ? "today" : ""} ${k > today ? "future" : ""}" data-act="levStarDay" data-date="${k}" ${n ? "" : "disabled"} aria-label="${U.fmtDate(d, { month: "short", day: "numeric" })}: ${n} of ${poss} stars">
+            <span class="lv-md">${d.getDate()}${dad ? " 🚙" : ""}</span>${n ? `<span class="lv-ms">⭐${n}${poss ? `/${poss}` : ""}</span>` : poss ? `<span class="lv-ms" style="opacity:.45">0/${poss}</span>` : ""}
           </button>`;
         }).join("")}</div>
       </div>`;
@@ -460,30 +490,38 @@
       const mon = U.addDays(U.monday(todayD), starNav.offset * 7);
       const days = Array.from({ length: 7 }, (_, i) => U.addDays(mon, i));
       const first = U.iso(mon), last = U.iso(days[6]), map = starsOn(first, last);
-      const perDay = days.map((d) => { const k = U.iso(d); return { d, k, n: map[k] || 0 }; });
+      const perDay = days.map((d) => { const k = U.iso(d), poss = k <= today ? possibleOn(d) : 0; return { d, k, n: map[k] || 0, poss, dad: isDadDay(d) }; });
       total = perDay.reduce((a, x) => a + x.n, 0);
-      const best = Math.max(1, ...perDay.map((x) => x.n));
+      possible = perDay.reduce((a, x) => a + x.poss, 0);
+      const best = Math.max(1, ...perDay.map((x) => Math.max(x.n, x.poss)));
       label = starNav.offset === 0 ? "This week" : starNav.offset === -1 ? "Last week" : `${U.fmtDate(mon, { month: "short", day: "numeric" })} – ${U.fmtDate(days[6], { month: "short", day: "numeric" })}`;
-      body = `<div class="lv-bars">${perDay.map((x) => `<button type="button" class="lv-bday-col ${x.k === today ? "today" : ""} ${x.k > today ? "future" : ""}" data-act="levStarDay" data-date="${x.k}" ${x.n ? "" : "disabled"} aria-label="${U.dayName(x.d, "long")}: ${x.n} stars">
-        <span class="lv-bn">${x.n || ""}</span><span class="lv-bbar"><i style="height:${Math.round((x.n / best) * 100)}%"></i></span><span class="lv-bd">${U.dayName(x.d).slice(0, 2)}</span></button>`).join("")}</div>`;
+      body = `<div class="lv-bars">${perDay.map((x) => `<button type="button" class="lv-bday-col ${x.dad ? "dad-day" : ""} ${x.k === today ? "today" : ""} ${x.k > today ? "future" : ""}" data-act="levStarDay" data-date="${x.k}" ${x.n ? "" : "disabled"} aria-label="${U.dayName(x.d, "long")}: ${x.n} of ${x.poss} stars">
+        <span class="lv-bn">${x.dad && !x.n ? "🚙" : x.n ? `${x.n}${x.poss ? `/${x.poss}` : ""}` : x.poss ? `0/${x.poss}` : ""}</span><span class="lv-bbar"><i style="height:${Math.round((x.n / best) * 100)}%"></i></span><span class="lv-bd">${U.dayName(x.d).slice(0, 2)}</span></button>`).join("")}</div>`;
     }
     return `<section class="lv-card lv-sweek"><div class="grow">
       <div class="lv-lt" style="flex-wrap:wrap;gap:8px">
         <div class="lv-lbl">⭐ My stars · ${U.esc(label)}</div>
-        <span class="lv-count">${total}</span>
+        <span class="lv-count">${total}${possible ? `/${possible}` : ""}</span>
         <div class="lv-snav">
           <button type="button" class="lv-sbtn ${starNav.mode === "week" ? "on" : ""}" data-act="levStarMode" data-m="week">Week</button>
           <button type="button" class="lv-sbtn ${starNav.mode === "month" ? "on" : ""}" data-act="levStarMode" data-m="month">Month</button>
+          <button type="button" class="lv-sbtn ${starNav.mode === "year" ? "on" : ""}" data-act="levStarMode" data-m="year">Year</button>
           <button type="button" class="lv-sbtn" data-act="levStarStep" data-d="-1" aria-label="Previous">‹</button>
           ${starNav.offset < 0 ? `<button type="button" class="lv-sbtn" data-act="levStarStep" data-d="0">Now</button><button type="button" class="lv-sbtn" data-act="levStarStep" data-d="1" aria-label="Next">›</button>` : ""}
         </div>
       </div>
       ${body}
-      <div class="lv-s">${total ? `You earned <b>${total}</b> ${total === 1 ? "star" : "stars"}! Tap any day to see how.` : "No stars here yet — check off a chore to earn some!"}</div>
+      <div class="lv-s">${total ? `You earned <b>${total}</b>${possible ? ` of <b>${possible}</b> possible` : ""} ${total === 1 ? "star" : "stars"}!${starNav.mode !== "year" ? " 🚙 = Dad’s week · Tap any day to see how." : " Tap a month to zoom in."}` : "No stars here yet — check off a chore to earn some!"}</div>
     </div></section>`;
   };
   H.act("levStarMode", (el) => { starNav.mode = el.dataset.m; starNav.offset = 0; H.render(); });
   H.act("levStarStep", (el) => { const d = +el.dataset.d; starNav.offset = d === 0 ? 0 : Math.min(0, starNav.offset + d); H.render(); });
+  H.act("levStarJumpMonth", (el) => {
+    const todayD = U.today(), targetYr = +el.dataset.yr, targetM = +el.dataset.m;
+    starNav.mode = "month";
+    starNav.offset = (targetYr - todayD.getFullYear()) * 12 + (targetM - todayD.getMonth());
+    H.render();
+  });
   H.act("levStarDay", (el) => {
     const k = el.dataset.date, d = U.parse(k);
     const done = Store.all("done", (x) => x.by === KID && (x.stars || 0) > 0 && doneDay(x) === k).map((x) => { const c = Store.get(x.chore) || {}; return { at: x.at, emo: c.emoji || "⭐", title: c.title || "Chore", stars: x.stars }; });

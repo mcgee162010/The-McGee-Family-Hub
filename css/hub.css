@@ -1429,6 +1429,14 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 .lv-mday.has { background: #fff; box-shadow: var(--shadow-1); cursor: pointer; color: #3F2E14; }
 .lv-mday.today { outline: 2px solid #E58E3A; }
 .lv-mday.future { opacity: .4; }
+.lv-mday.dad-day { background: #DCEAF2; color: #2F5468; }
+.lv-bday-col.dad-day .lv-bbar { background: rgba(155,195,218,.45); }
+.lv-ygrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0 8px; }
+.lv-ymon { display: flex; flex-direction: column; align-items: stretch; text-align: left; padding: 10px; border-radius: 14px; border: 0; background: rgba(255,255,255,.85); color: #3F2E14; font-family: var(--round); cursor: pointer; box-shadow: var(--shadow-1); }
+.lv-ymon.future { opacity: .45; cursor: default; }
+.lv-ym-n { font: 800 14px var(--round); }
+.lv-ym-s { font: 800 12px var(--round); color: #B07A12; margin-top: 2px; }
+@media (max-width: 600px) { .lv-ygrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .lv-md { font: 800 13px/1 var(--round); }
 .lv-ms { font: 800 11px/1 var(--round); color: #B07A12; }
 .lv-opt-r { font: 800 14px var(--round); color: #B07A12; }
