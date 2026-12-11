@@ -820,9 +820,11 @@
     ["arcade", "⚡", "Neon Arcade", "linear-gradient(135deg,#7CE8E0,#D6B4FC)"],
   ];
   const STICKERS = ["", "🦖", "🚀", "🏈", "🦁", "⚡", "🎮", "❄️", "🌟", "🎸", "🏀"];
+  const AVATARS = ["🧒", "👦", "😎", "🤠", "🦁", "🦖", "🚀", "🏈", "🎮", "⚡", "🌟", "🐻", "🐶", "🦊"];
   H.act("levStyle", () => {
     const cfg = Store.settings(), curT = cfg.leviTheme || "sky", curS = cfg.leviSticker || "";
-    const applyLive = (theme, sticker) => {
+    const kid = H.member(KID), curA = (kid && kid.emoji) || "🧒";
+    const applyLive = (theme, sticker, av) => {
       const page = document.querySelector(".levi-tab");
       if (page) {
         THEMES.forEach(([k]) => page.classList.remove("lv-t-" + k));
@@ -833,28 +835,40 @@
         const sp = hi.querySelector("span");
         if (sp) sp.outerHTML = sticker ? `<span>${sticker}</span>` : `<span class="lv-wave" aria-hidden="true">👋</span>`;
       }
+      if (av) {
+        document.querySelectorAll(".lv-av-btn .av, .nav-kid .av").forEach((el) => { if (!el.querySelector("img")) el.textContent = av; });
+      }
     };
     const s = ui.sheet({
-      title: "Customize My Page 🎨", eyebrow: "Tap any wallpaper or sticker to preview it live!",
-      body: `<div class="field"><label>Wallpaper</label>
+      title: "Customize My Page 🎨", eyebrow: "Tap any wallpaper, avatar, or sticker to preview it live!",
+      body: `<div class="field"><label>My Avatar</label>
+        <div class="lv-chips">${AVATARS.map((a) => `<button type="button" class="lv-chip ${curA === a ? "on" : ""}" data-av="${a}">${a}</button>`).join("")}</div></div>
+        <div class="field"><label>Wallpaper</label>
         <div class="lv-theme-grid">${THEMES.map(([k, e, l, grad]) => `<button type="button" class="lv-theme-b ${curT === k ? "on" : ""}" data-t="${k}" style="--tg:${grad}"><i class="lv-tswatch"></i><span>${e}</span><b>${l}</b></button>`).join("")}</div></div>
         <div class="field"><label>My Sticker</label>
         <div class="lv-chips">${STICKERS.map((st) => `<button type="button" class="lv-chip ${curS === st ? "on" : ""}" data-st="${st}">${st || "None"}</button>`).join("")}</div></div>`,
       foot: `<div class="r"><button class="btn primary" data-done-style>Done ✨</button></div>`,
       onMount: (box) => {
-        let selT = curT, selS = curS;
+        let selT = curT, selS = curS, selA = curA;
+        box.querySelectorAll("[data-av]").forEach((b) => (b.onclick = () => {
+          selA = b.dataset.av;
+          Store.patch(KID, { emoji: selA });
+          box.querySelectorAll("[data-av]").forEach((x) => x.classList.remove("on")); b.classList.add("on");
+          applyLive(selT, selS, selA);
+          fx(20);
+        }));
         box.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => {
           selT = b.dataset.t;
           Store.put("settings", Object.assign({}, Store.settings(), { leviTheme: selT }));
           box.querySelectorAll("[data-t]").forEach((x) => x.classList.remove("on")); b.classList.add("on");
-          applyLive(selT, selS);
+          applyLive(selT, selS, selA);
           fx(20);
         }));
         box.querySelectorAll("[data-st]").forEach((b) => (b.onclick = () => {
           selS = b.dataset.st;
           Store.put("settings", Object.assign({}, Store.settings(), { leviSticker: selS }));
           box.querySelectorAll("[data-st]").forEach((x) => x.classList.remove("on")); b.classList.add("on");
-          applyLive(selT, selS);
+          applyLive(selT, selS, selA);
         }));
         box.querySelector("[data-done-style]").onclick = () => { s.close(); H.render(); };
       },
@@ -870,7 +884,7 @@
     const cls = enter ? "enter" : ""; enter = false;
     return `<div class="levi-tab lv-t-${U.esc(theme)} ${cls}">
       ${snow}
-      <div class="lv-hello">${ui.avatar(m, 72)}<div><div class="lv-hi">${hello}, ${U.esc(m.name)}! ${sticker ? `<span>${sticker}</span>` : `<span class="lv-wave" aria-hidden="true">👋</span>`}</div><div class="lv-s">${U.fmtDate(U.today(), { weekday: "long", month: "long", day: "numeric" })}</div></div>
+      <div class="lv-hello"><button type="button" class="lv-av-btn" data-act="levStyle" aria-label="Change my avatar and style">${ui.avatar(m, 72)}</button><div><div class="lv-hi">${hello}, ${U.esc(m.name)}! ${sticker ? `<span>${sticker}</span>` : `<span class="lv-wave" aria-hidden="true">👋</span>`}</div><div class="lv-s">${U.fmtDate(U.today(), { weekday: "long", month: "long", day: "numeric" })}</div></div>
         <div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <button type="button" class="lv-style-btn" data-act="levStyle" aria-label="Customize my page">🎨 Style</button>
           <button type="button" class="lv-stars" data-act="levParty" aria-label="${stars} stars">⭐ <b class="num">${stars}</b></button>
