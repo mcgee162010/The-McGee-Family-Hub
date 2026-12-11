@@ -1847,3 +1847,9 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 .dpk-s { font-size: 14px; color: var(--ink-3); }
 .dpk-c { width: 28px; height: 28px; border-radius: 99px; background: var(--forest); color: #fff; display: grid; place-items: center; font-weight: 800; }
 @container (max-width: 560px) { .crow.has-day { grid-template-columns: auto minmax(0, 1fr) auto auto; } }
+
+/* ---------- v157: Star Store. Readable "ready to buy" cards in light AND dark mode ---------- */
+.store-item.ready { background: linear-gradient(160deg, #F1FAE8, #FFFBEF); border-color: #6FAE7C; box-shadow: 0 0 0 3px rgba(111,174,124,.25), var(--shadow-1); }
+.store-item.ready .si-t { color: #2E2414; }
+.store-item.ready .si-price { background: #FFE9AE; color: #7A5410; }
+.si-ready { font: 800 13px var(--round); color: #2E7D4A; text-align: center; margin: 2px 0 8px; }

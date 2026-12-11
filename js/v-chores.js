@@ -449,7 +449,7 @@
             <div class="si-top"><span class="si-e">${r.emoji || "🎁"}</span><span class="si-price">${r.cost} ⭐</span></div>
             <div class="si-t">${U.esc(r.title)}</div>
             <div class="bar" style="height:8px;margin:8px 0"><i style="width:${pct}%;background:${canBuy ? "linear-gradient(90deg,#4F8A5B,#7BB686)" : "linear-gradient(90deg,#F2C14E,#E58E3A)"}"></i></div>
-            ${canBuy ? `<button type="button" class="lv-btn store-buy" data-buy="${r.id}">Buy Now · ${r.cost} ⭐</button>`
+            ${canBuy ? `<div class="si-ready">✓ You can get this!</div><button type="button" class="lv-btn store-buy" data-buy="${r.id}">Buy Now · ${r.cost} ⭐</button>`
               : `<div class="si-need">Save ${r.cost - bal} more ⭐</div>`}
           </div>`;
         }).join("") : `<div class="empty" style="grid-column:1/-1;padding:20px">Mom and Dad are stocking the store soon!</div>`}</div>
