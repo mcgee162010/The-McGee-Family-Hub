@@ -880,10 +880,10 @@
       ${questionsCard()}
       ${moodCard()}
       ${H.kidBoard ? H.kidBoard(KID) : ""}
-      ${goalsCard()}
       ${starWeek()}
       <div class="lv-row">${tonight()}${lunch()}${steps()}</div>
       ${rateCards()}
+      ${goalsCard()}
       ${workoutCard()}
       <div class="lv-grid">${myWeek()}${birthday()}${encourage()}${funRow()}${wordCard()}${wyrCard()}</div>
       ${gameCard()}
