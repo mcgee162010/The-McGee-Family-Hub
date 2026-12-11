@@ -1592,22 +1592,35 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 .lv-wyr-or { font: 900 12px var(--round); color: #7E4BB8; }
 
 /* ---------- Levi's Star Bank & Ledger ---------- */
-.bank-card { margin-top: 22px; background: rgba(255,255,255,.85); border-radius: 22px; padding: 18px; box-shadow: var(--shadow-1); }
-.bank-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-.bank-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.bank-stat { background: #FFF8E6; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
-.bank-stat.bal { background: linear-gradient(135deg, #FFE8A3, #FFD37A); }
-.bank-stat span { font: 800 12px var(--round); color: #7A5A22; text-transform: uppercase; letter-spacing: .04em; }
+.bank-card { margin-top: 22px; background: rgba(255,255,255,.92); border-radius: 24px; padding: 18px; box-shadow: var(--shadow-1); }
+.bank-top { display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px; align-items: stretch; }
+.bank-debit-card { display: flex; flex-direction: column; justify-content: space-between; padding: 18px 20px; border-radius: 20px; background: linear-gradient(135deg, #274233 0%, #3E664E 55%, #8A6A28 100%); color: #FFFDF7; box-shadow: 0 10px 24px rgba(39,66,51,.25); min-height: 156px; position: relative; overflow: hidden; }
+.bank-debit-card::after { content: ""; position: absolute; right: -30px; top: -30px; width: 140px; height: 140px; border-radius: 99px; background: rgba(255,230,150,.12); pointer-events: none; }
+.bdc-row { display: flex; justify-content: space-between; font: 800 12px var(--round); letter-spacing: .08em; opacity: .9; }
+.bdc-chip { width: 34px; height: 24px; border-radius: 6px; background: linear-gradient(135deg, #F5D782, #C99D3B); margin: 10px 0 6px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+.bdc-lbl { font: 700 11px var(--round); text-transform: uppercase; letter-spacing: .08em; opacity: .8; }
+.bdc-bal { font: 900 32px/1.1 var(--round); color: #FFE38F; margin: 2px 0 8px; }
+.bdc-foot { display: flex; justify-content: space-between; font: 700 11px var(--round); letter-spacing: .08em; opacity: .75; }
+.bank-right { display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+.bank-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; flex: 1; }
+.bank-stat { background: #FFF8E6; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; justify-content: center; gap: 4px; border: 1px solid #F2E3B8; }
+.bank-stat span { font: 800 11px var(--round); color: #7A5A22; text-transform: uppercase; letter-spacing: .05em; }
 .bank-stat b { font: 900 22px var(--round); color: #3F2E14; }
+.bank-filters { display: flex; gap: 6px; }
+.bf-btn { min-height: 32px; padding: 0 10px; border-radius: 99px; border: 1.5px solid #E5D2A3; background: #fff; color: #7A5A22; font: 800 12px var(--round); cursor: pointer; }
+.bf-btn.on { background: #3E664E; color: #fff; border-color: #3E664E; }
 .bank-tbl-wrap { max-height: 250px; overflow-y: auto; background: #fff; border-radius: 16px; box-shadow: var(--shadow-1); }
 .bank-tbl { width: 100%; border-collapse: collapse; font-family: var(--round); }
-.bank-tbl th { position: sticky; top: 0; background: #FFF8E6; color: #7A5A22; font: 800 11px var(--round); text-transform: uppercase; letter-spacing: .05em; text-align: left; padding: 8px 12px; border-bottom: 1px solid #F2E3B8; }
+.bank-tbl th { position: sticky; top: 0; background: #FFF8E6; color: #7A5A22; font: 800 11px var(--round); text-transform: uppercase; letter-spacing: .05em; text-align: left; padding: 8px 10px; border-bottom: 1px solid #F2E3B8; }
 .bank-tbl th.num { text-align: right; }
-.bank-tbl td { padding: 8px 12px; font: 700 13px/1.25 var(--round); color: #3F2E14; border-bottom: 1px solid #F7EFE0; vertical-align: middle; }
+.bank-tbl td { padding: 8px 10px; font: 700 13px/1.25 var(--round); color: #3F2E14; border-bottom: 1px solid #F7EFE0; vertical-align: middle; }
 .bank-tbl tr:last-child td { border-bottom: 0; }
 .bank-tbl .bt-e { font-size: 16px; margin-right: 6px; }
 .bank-tbl .bt-d { color: #8F8577; font-size: 12px; white-space: nowrap; }
-.bank-tbl .bt-a { text-align: right; font: 900 14px var(--round); white-space: nowrap; }
+.bank-tbl .bt-type { font: 800 11px var(--round); padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+.bank-tbl .bt-type.credit { background: #E3F4E8; color: #2E7D4A; }
+.bank-tbl .bt-type.debit { background: #FCE8E4; color: #C24B38; }
+.bank-tbl .bt-a { text-align: right; font: 900 14px var(--round); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bank-tbl tr.credit .bt-a { color: #2E7D4A; }
 .bank-tbl tr.debit .bt-a { color: #C24B38; }
-@media (max-width: 600px) { .bank-summary { grid-template-columns: 1fr; } }
+@media (max-width: 720px) { .bank-top { grid-template-columns: 1fr; } }

@@ -379,6 +379,9 @@
     });
   });
 
+  const bankFilter = { dir: "all" };
+  H.act("bankFilter", (el) => { bankFilter.dir = el.dataset.f; H.render(); });
+
   /* ---------- Levi’s board ---------- */
   H.kidBoard = (kidId = "levi") => {
     const kid = H.member(kidId); if (!kid) return "";
@@ -421,14 +424,21 @@
       ${weekly.length ? `<div style="font:800 22px var(--round);color:#5A3E12;margin:26px 0 12px">This week</div><div class="kid-grid">${weekly.map(card).join("")}</div>` : ""}
       ${extra.length ? `<div style="font:800 22px var(--round);color:#5A3E12;margin:26px 0 12px">Anytime &amp; Extra Chores</div><div class="kid-grid">${extra.map(card).join("")}</div>` : ""}
       <div class="bank-card">
-        <div class="bank-head">
-          <div><div style="font:800 22px var(--round);color:#5A3E12">🏦 My Star Bank</div><div style="font:600 14px var(--round);color:#7A5A22">Save your stars or spend them like money!</div></div>
-          <button type="button" class="lv-btn" style="min-height:44px;font-size:15px;padding:0 16px" data-act="spendCustom">🛍️ Spend stars</button>
-        </div>
-        <div class="bank-summary">
-          <div class="bank-stat bal"><span>Available Balance</span><b>⭐ ${st2.balance}</b></div>
-          <div class="bank-stat"><span>Total Earned (+)</span><b>+${st2.earned} ⭐</b></div>
-          <div class="bank-stat"><span>Total Spent (−)</span><b>−${st2.spent} ⭐</b></div>
+        <div class="bank-top">
+          <div class="bank-debit-card">
+            <div class="bdc-row"><span>🏦 STAR BANK</span><span>•••• 2026</span></div>
+            <div class="bdc-chip" aria-hidden="true"></div>
+            <div class="bdc-lbl">Available Balance</div>
+            <div class="bdc-bal">⭐ ${st2.balance}</div>
+            <div class="bdc-foot"><span>LEVI’S STAR CHECKING</span><span>DEBIT</span></div>
+          </div>
+          <div class="bank-right">
+            <div class="bank-summary">
+              <div class="bank-stat"><span>Deposits (+)</span><b style="color:#2E7D4A">+${st2.earned} ⭐</b></div>
+              <div class="bank-stat"><span>Withdrawals (−)</span><b style="color:#C24B38">−${st2.spent} ⭐</b></div>
+            </div>
+            <button type="button" class="lv-btn" style="width:100%;min-height:48px;font-size:16px" data-act="spendCustom">🛍️ Spend Stars at Store</button>
+          </div>
         </div>
       </div>
       <div class="kid-two" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px">
@@ -444,18 +454,22 @@
               <button type="button" class="btn sm ${canBuy ? "primary" : ""}" ${canBuy ? "" : "disabled"} data-act="redeem" data-id="${r.id}">${canBuy ? `Buy · ${r.cost} ⭐` : `${st2.balance}/${r.cost} ⭐`}</button>
             </div>`;
           }).join("") || `<div class="reward kid-empty">Mom and Dad are adding rewards to your shop!</div>`}
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:18px 0 8px">
-            <div style="font:800 18px var(--round);color:#5A3E12">📒 Bank Statement</div>
-            <span class="small" style="font:700 12px var(--round);color:#7A5A22">${ledger.length} recent</span>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:18px 0 8px">
+            <div style="font:800 18px var(--round);color:#5A3E12">📒 Account Activity</div>
+            <div class="bank-filters">${[["all", "All"], ["credit", "+ Deposits"], ["debit", "− Withdrawals"]].map(([k, l]) => `<button type="button" class="bf-btn ${bankFilter.dir === k ? "on" : ""}" data-act="bankFilter" data-f="${k}">${l}</button>`).join("")}</div>
           </div>
-          ${ledger.length ? `<div class="bank-tbl-wrap"><table class="bank-tbl">
-            <thead><tr><th>What</th><th>When</th><th class="num">Stars</th></tr></thead>
-            <tbody>${ledger.map((tx) => `<tr class="${tx.dir}">
-              <td><span class="bt-e">${tx.emo}</span>${U.esc(tx.title)}</td>
-              <td class="bt-d">${U.relDay(new Date(tx.at))}</td>
-              <td class="bt-a">${tx.dir === "credit" ? "+" : "−"}${tx.amt} ⭐</td>
-            </tr>`).join("")}</tbody>
-          </table></div>` : `<div class="reward kid-empty">No star activity yet!</div>`}
+          ${(() => {
+            const rows = bankFilter.dir === "all" ? ledger : ledger.filter((tx) => tx.dir === bankFilter.dir);
+            return rows.length ? `<div class="bank-tbl-wrap"><table class="bank-tbl">
+              <thead><tr><th>Date</th><th>Description</th><th>Type</th><th class="num">Amount</th></tr></thead>
+              <tbody>${rows.map((tx) => `<tr class="${tx.dir}">
+                <td class="bt-d">${U.relDay(new Date(tx.at))}</td>
+                <td><span class="bt-e">${tx.emo}</span>${U.esc(tx.title)}</td>
+                <td><span class="bt-type ${tx.dir}">${tx.dir === "credit" ? "Deposit" : "Debit"}</span></td>
+                <td class="bt-a">${tx.dir === "credit" ? "+" : "−"}${tx.amt} ⭐</td>
+              </tr>`).join("")}</tbody>
+            </table></div>` : `<div class="reward kid-empty">No ${bankFilter.dir === "credit" ? "deposits" : bankFilter.dir === "debit" ? "withdrawals" : "transactions"} yet!</div>`;
+          })()}
         </div>
         <div><div style="font:800 22px var(--round);color:#5A3E12;margin-bottom:12px">🏅 My Badges</div>
           <div class="kid-badges">${badges.map((b) => `<button type="button" class="kid-badge ${b.unlocked ? "on" : ""}" ${b.unlocked ? `data-act="kidBadgeTap" data-title="${U.esc(b.title)}" data-emoji="${b.emoji}" data-desc="${U.esc(b.desc)}"` : "disabled"}>
