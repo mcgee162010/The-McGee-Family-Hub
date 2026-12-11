@@ -825,7 +825,7 @@
     const allDone = checked === HOUSEHOLD_CHECK.length;
     return `<details class="card hc-card" ${allDone ? "" : "open"}>
       <summary class="card-head" style="cursor:pointer;list-style:none;margin-bottom:${allDone ? "0" : "10px"}"><div class="h2"><span class="ico">🧻</span>Weekly household check</div><span class="chip ${allDone ? "ok" : ""}">${allDone ? "All checked ✓" : `${checked} of ${HOUSEHOLD_CHECK.length} checked`}</span></summary>
-      <div class="hc-list">${rows.join("")}</div>
+      <div class="hc-list scrollbox" data-keep-scroll="hc_list" style="--max:min(50vh, 420px)">${rows.join("")}</div>
     </details>`;
   };
 
@@ -846,7 +846,7 @@
       : `<div class="sec-h"><h2 class="h2">Shopping list</h2><span class="small muted">${left.length ? `${U.plural(left.length, "item")} left · tap to check off` : "All checked off"}</span></div>
       ${items.length ? `<div class="seg gshow" role="tablist" aria-label="Show">${[["all", `All ${items.length}`], ["left", `To get ${left.length}`], ["got", `Checked ${got.length}`]].map(([k, l]) => `<button role="tab" class="${gst.show === k ? "on" : ""}" aria-selected="${gst.show === k}" data-act="gShow" data-s="${k}">${l}</button>`).join("")}</div>` : ""}
       <form class="add-bar" id="gadd" autocomplete="off"><input class="input big" name="name" placeholder="Add something… (diapers, 2 lb grapes)" aria-label="Add grocery item"><button class="btn primary big">${I.plus} Add</button></form>
-      ${shown.length ? byCat(shown).map(([k, l, e, list]) => { const n = list.filter((g) => !g.got).length; return `<div class="gcat"><div class="gcat-h"><span class="e">${e}</span><div class="h3">${l}</div><span class="chip">${n ? n : "✓"}</span></div>${list.map((g) => gRow(g)).join("")}</div>`; }).join("") : `<div class="card empty"><div class="art">🧺</div>${!items.length ? "No groceries yet. Pick some dinners and the list fills in." : gst.show === "got" ? "Nothing checked off yet." : "Everything’s checked off. 🎉"}</div>`}
+      ${shown.length ? `<div class="gcats">${byCat(shown).map(([k, l, e, list]) => { const n = list.filter((g) => !g.got).length; return ui.fold("gcat_" + k, `<span class="e">${e}</span><div class="h3">${l}</div><span class="chip ${n ? "" : "ok"}">${n ? n : "✓"}</span>`, list.map((g) => gRow(g)).join(""), { cls: "gcat", max: "min(55vh, 460px)", open: n > 0 }); }).join("")}</div>` : `<div class="card empty"><div class="art">🧺</div>${!items.length ? "No groceries yet. Pick some dinners and the list fills in." : gst.show === "got" ? "Nothing checked off yet." : "Everything’s checked off. 🎉"}</div>`}
             <p class="small muted" style="margin:18px 4px">Shopping in the store instead? <button class="link" data-act="shopMode" ${left.length ? "" : "disabled"}>Open the big-button store list</button></p>`}`;
   });
   H.act("gSkipPlan", (el) => orderPlaced(el.dataset.trip));

@@ -1024,6 +1024,39 @@ a.btn { text-decoration: none; }
 .rv-cmt + .rv-cmt { border-top: 1px solid var(--hair); }
 @media (max-width: 640px) { .rate-grid { grid-template-columns: 1fr; } .rate-grid .star { width: 40px; height: 40px; } }
 
+/* ---------- v151: collapsible sections + inner scroll boxes (all tabs) ---------- */
+.fold-h { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.fold-h .h2, .fold-h .h3 { margin: 0; flex: 1; }
+.fold-chev { flex: none; width: 32px; height: 32px; border-radius: 99px; display: grid; place-items: center; font: 600 22px/1 var(--sans); color: var(--ink-3); background: color-mix(in srgb, var(--ink) 6%, transparent); transform: rotate(0deg); transition: transform .25s var(--ease), background .2s; }
+.fold.open > .fold-h .fold-chev { transform: rotate(90deg); }
+.fold-h:active .fold-chev { background: color-mix(in srgb, var(--ink) 12%, transparent); }
+.fold:not(.open) > .fold-b { display: none; }
+.fold.open.anim > .fold-b { animation: foldIn .22s var(--ease); }
+@keyframes foldIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.fold.open > .fold-h { margin-bottom: 8px; }
+@media (prefers-reduced-motion: reduce) { .fold-chev { transition: none; } .fold.open.anim > .fold-b { animation: none; } }
+/* Scroll box: long content scrolls inside its card; a soft fade hints there's more */
+.scrollbox { max-height: var(--max, none); overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.scrollbox[style*="--max"] { overflow-y: auto; padding-right: 2px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 24px), transparent); }
+/* Chores */
+.csec .fold-h { min-height: 44px; }
+.csec:not(.open) { padding-bottom: 18px; }
+.cday-list.scrollbox { padding-bottom: 12px; }
+/* Levi board */
+.rt-wrap .fold-h .rt-head { flex: 1; margin-bottom: 0; }
+.rt-wrap:not(.open) { padding-bottom: 16px; }
+.kc-wrap { margin: 4px 0 20px; }
+.kc-wrap .fold-h .ch-title { flex: 1; margin: 0; }
+.kc-wrap .kc-count { font: 800 16px var(--round); background: #FFF4D6; color: #7A5A22; }
+.kc-wrap .scrollbox { padding: 4px 4px 14px; }
+/* Grocery */
+.gcats { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; }
+.gcat.fold { margin: 0; padding: 6px 12px; border-radius: var(--r-md); background: color-mix(in srgb, var(--card-solid) 60%, transparent); box-shadow: 0 0 0 1px var(--hair); }
+.gcat.fold .fold-h .e { font-size: 20px; }
+.gcat.fold .scrollbox { padding: 2px 2px 10px; }
+.gcat.fold .chip.ok { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
+
 /* ---------- Chores: one page ---------- */
 .chips-sum { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: var(--gap); }
 .sum-pill { display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 10px; border-radius: 999px; background: var(--card-solid); box-shadow: 0 0 0 1px var(--hair); }

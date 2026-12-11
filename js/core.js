@@ -345,6 +345,32 @@
   };
 
   /* ---------- action delegation: <button data-act="name" data-id="..."> ---------- */
+  /* Collapsible sections + scroll boxes (shared by every tab).
+     ui.fold(key, head, body, { open, cls, max }) → a card whose header folds it; open/closed is remembered per device.
+     Long bodies scroll inside the card (max height) instead of stretching the page. */
+  const foldOpen = (key, dflt) => { const v = Store.local("fold_" + key); return v === null || v === undefined ? dflt : !!v; };
+  ui.fold = (key, head, body, { open = true, cls = "", max = "" } = {}) => {
+    const o = foldOpen(key, open);
+    return `<section class="fold ${cls} ${o ? "open" : ""}" data-fold-key="${U.esc(key)}">
+      <button type="button" class="fold-h" data-fold aria-expanded="${o}">${head}<span class="fold-chev" aria-hidden="true">›</span></button>
+      <div class="fold-b"><div class="scrollbox" data-keep-scroll="${U.esc(key)}" ${max ? `style="--max:${max}"` : ""}>${body}</div></div>
+    </section>`;
+  };
+  ui.scrollbox = (key, body, max = "") => `<div class="scrollbox" data-keep-scroll="${U.esc(key)}" ${max ? `style="--max:${max}"` : ""}>${body}</div>`;
+  /* Fold toggles in place (no full re-render), so it's instant and keeps the page where it is */
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-fold]"); if (!b) return;
+    const sec = b.closest("[data-fold-key]"); if (!sec) return;
+    e.preventDefault();
+    const o = !sec.classList.contains("open");
+    sec.classList.toggle("open", o); sec.classList.toggle("anim", o); b.setAttribute("aria-expanded", o);
+    Store.local("fold_" + sec.dataset.foldKey, o ? 1 : 0);
+  });
+  /* Inner scroll positions survive re-renders (checking off a chore doesn't jump the list back to the top) */
+  const scrollMem = {};
+  ui.saveScrolls = (root) => root.querySelectorAll("[data-keep-scroll]").forEach((el) => { scrollMem[el.dataset.keepScroll] = el.scrollTop; });
+  ui.restoreScrolls = (root) => root.querySelectorAll("[data-keep-scroll]").forEach((el) => { const t = scrollMem[el.dataset.keepScroll]; if (t) el.scrollTop = t; });
+
   H.actions = {};
   H.act = (name, fn) => { H.actions[name] = fn; };
   document.addEventListener("click", (e) => {

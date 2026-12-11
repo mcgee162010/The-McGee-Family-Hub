@@ -61,8 +61,10 @@
     if (!current) return;
     const main = ui.$("#main"); if (!main) return;
     const keep = main.scrollTop || document.scrollingElement.scrollTop;
+    ui.saveScrolls && ui.saveScrolls(main);
     main.innerHTML = `<div class="view" data-view="${current.name}">${H.views[current.name](current.arg)}</div>`;
     const after = H.views[current.name].after; if (after) after(main, current.arg);
+    ui.restoreScrolls && ui.restoreScrolls(main);
     document.scrollingElement.scrollTop = keep;
   };
   const rerender = U.debounce(() => { if (!document.querySelector(".scrim") && !document.querySelector(".shop")) H.render(); else H.pending = true; }, 60);

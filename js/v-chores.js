@@ -173,10 +173,10 @@
       ${dupes.length ? `<div class="gbanner warn"><span class="gb-i">🧹</span><div class="grow"><div class="gb-h">Some chores are listed twice</div><div class="small muted">${dupes.map((d) => `“${U.esc(d)}”`).join(", ")}. Tap one to edit or delete the extra.</div></div></div>` : ""}
       <div class="csecs">${SEC.map(([kind, label, e]) => {
         const list = listFor(kind, today), left = kind === "asneeded" ? list.length : list.filter((c) => !L.doneRec(c, today)).length;
-        return `<section class="card csec">
-          <div class="csec-h"><span class="ce">${e}</span><h2 class="h2">${label}</h2>${kind === "asneeded" ? `<span class="chip">${list.length}</span>` : `<span class="chip ${left ? "" : "ok"}">${left ? `${left} to do` : "All done ✓"}</span>`}</div>
-          ${list.length ? `<div class="clist">${list.map((c) => row(c, kind, today)).join("")}</div>` : `<div class="cempty">${kind === "asneeded" ? "Things you do whenever they come up (laundry, air filters) go here." : "Nothing here."} <button class="link" data-act="newChoreFreq" data-f="${kind === "today" ? "daily" : kind}">Add one</button></div>`}
-        </section>`; }).join("")}</div>`;
+        return ui.fold("chores_" + kind,
+          `<span class="ce">${e}</span><h2 class="h2">${label}</h2>${kind === "asneeded" ? `<span class="chip">${list.length}</span>` : `<span class="chip ${left ? "" : "ok"}">${left ? `${left} to do` : "All done ✓"}</span>`}`,
+          list.length ? `<div class="clist">${list.map((c) => row(c, kind, today)).join("")}</div>` : `<div class="cempty">${kind === "asneeded" ? "Things you do whenever they come up (laundry, air filters) go here." : "Nothing here."} <button class="link" data-act="newChoreFreq" data-f="${kind === "today" ? "daily" : kind}">Add one</button></div>`,
+          { cls: "card csec", max: "min(60vh, 520px)" }); }).join("")}</div>`;
   });
   H.act("choreTab", (el) => { if (el.dataset.t === "levi") { H.go("levi"); return; } st.tab = el.dataset.t; H.go(st.tab === "all" ? "chores" : "chores/" + st.tab); H.render(); });
   H.act("choreWeekNav", (el) => { const dir = +el.dataset.dir; st.monday = dir === 0 ? U.monday(U.today()) : U.addDays(st.monday, dir * 7); H.render(); });
@@ -210,7 +210,7 @@
             <div><div class="cday-w">${d.toLocaleDateString([], { weekday: "short" })}</div><div class="cday-d">${d.getDate()}</div></div>
             ${isToday ? `<span class="chip ok">Today</span>` : list.length ? `<span class="chip ${doneN === list.length ? "ok" : ""}">${doneN}/${list.length}</span>` : ""}
           </div>
-          <div class="cday-list">${list.length ? list.map((c) => {
+          <div class="cday-list scrollbox" data-keep-scroll="cday_${iso}" style="--max:420px">${list.length ? list.map((c) => {
             const done = L.doneRec(c, d), m = H.member(c.who), byM = done ? H.member(done.by) : null;
             const color = (byM || m) ? (byM || m).color : "#3E5E4A";
             return `<div class="cw-item ${done ? "done" : ""}" style="--c:${U.esc(color)}">
@@ -223,10 +223,9 @@
           }).join("") : `<div class="cday-empty">Nothing scheduled</div>`}</div>
         </section>`;
       }).join("")}</div>
-      ${flex.length ? `<section class="card csec" style="margin-top:var(--gap)">
-        <div class="csec-h"><span class="ce">📅</span><h2 class="h2">Flexible this week</h2><span class="chip ${flex.filter((c) => !L.doneRec(c, mon)).length ? "" : "ok"}">${flex.filter((c) => !L.doneRec(c, mon)).length ? `${flex.filter((c) => !L.doneRec(c, mon)).length} to do` : "All done ✓"}</span></div>
-        <div class="clist">${flex.map((c) => row(c, "weekly", mon)).join("")}</div>
-      </section>` : ""}`;
+      ${flex.length ? (() => { const fl = flex.filter((c) => !L.doneRec(c, mon)).length;
+        return `<div style="margin-top:var(--gap)">${ui.fold("chores_flex", `<span class="ce">📅</span><h2 class="h2">Flexible this week</h2><span class="chip ${fl ? "" : "ok"}">${fl ? `${fl} to do` : "All done ✓"}</span>`,
+          `<div class="clist">${flex.map((c) => row(c, "weekly", mon)).join("")}</div>`, { cls: "card csec", max: "min(60vh, 520px)" })}</div>`; })() : ""}`;
   };
 
   const todayTab = (today) => {
@@ -255,7 +254,7 @@
     const recs = Store.all("done").sort((a, b) => b.at - a.at).slice(0, 80);
     if (!recs.length) return `<div class="card empty"><div class="art">📜</div>Completed chores will show up here.</div>`;
     let lastDay = "";
-    return `<div class="card"><div class="list">${recs.map((r) => { const c = Store.get(r.chore) || Store.recs[r.chore] || { title: "Removed chore" }, d = new Date(r.at), day = U.relDay(d);
+    return `<div class="card"><div class="list scrollbox" data-keep-scroll="chore_history" style="--max:min(70vh, 640px)">${recs.map((r) => { const c = Store.get(r.chore) || Store.recs[r.chore] || { title: "Removed chore" }, d = new Date(r.at), day = U.relDay(d);
       const head = day !== lastDay ? `<div class="eyebrow" style="margin:14px 0 4px">${day}</div>` : ""; lastDay = day;
       return `${head}<div class="item">${ui.avatar(r.by, 36)}<div class="grow"><div class="title">${c.emoji || ""} ${U.esc(c.title)}</div><div class="small muted">${U.esc((H.member(r.by) || {}).name || "")} · ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${r.stars ? ` · +${r.stars}⭐` : ""}</div></div><button class="btn sm ghost" data-act="undoDone" data-id="${r.id}">Undo</button></div>`; }).join("")}</div></div>`;
   };
@@ -480,28 +479,26 @@
         return `<button type="button" class="rt-item ${done ? "done" : ""}" data-act="toggleChore" data-id="${c.id}" aria-pressed="${done}">
           <span class="rt-check">${done ? "✓" : ""}</span><span class="rt-e">${c.emoji || "✨"}</span><span class="rt-t">${U.esc(c.title)}</span>${c.stars ? `<span class="rt-s">${c.stars}⭐</span>` : ""}</button>`;
       };
-      return `<section class="rt-wrap">
-        <div class="rt-head"><div><div class="rt-h">⏰ My Daily Routines</div><div class="rt-sub">Taking care of me</div></div>
-          <div class="rt-count"><b>${rDone}</b>/${routinesAll.length}</div></div>
+      return ui.fold("kid_routines", `<div class="rt-head"><div><div class="rt-h">⏰ My Daily Routines</div><div class="rt-sub">Taking care of me</div></div>
+          <div class="rt-count"><b>${rDone}</b>/${routinesAll.length}</div></div>`, `
         <div class="rt-groups">${groups.map((g) => {
           const gd = g.items.filter(isD).length, all = gd === g.items.length;
           return `<div class="rt-g rt-${g.k} ${all ? "all" : ""}">
             <div class="rt-gh"><span>${g.e} ${g.l}</span><span class="rt-gn">${all ? "All done! 🎉" : `${gd}/${g.items.length}`}</span></div>
             <div class="rt-list">${g.items.map(pill).join("")}</div></div>`;
-        }).join("")}</div>
-      </section>`;
+        }).join("")}</div>`, { cls: "rt-wrap" });
     };
     return `<div class="kid">
       <div class="kid-head">${ui.avatar(kid, 84)}<div><div class="hey">Hi ${U.esc(kid.name)}! 👋</div><div style="font:600 17px var(--round);color:#7A5A22">${side === "dad" ? "You’re at Dad’s this week. Your stars are waiting here for you! 💛" : dd === daily.length && daily.length ? "You did everything today. Amazing! 🏆" : "Let’s earn some stars today!"}</div></div>
         <div class="kid-stars">⭐ <span class="num">${st2.balance}</span></div></div>
       ${recentBonus.length ? `<div class="kid-bonus">${recentBonus.map((b) => { const by = H.member(b.by); return `<div class="kid-bonus-row"><span>💛</span><span><b>+${b.stars} bonus ${b.stars === 1 ? "star" : "stars"}</b> from ${U.esc((by && by.name) || "Mom & Dad")}${b.note ? ` — “${U.esc(b.note)}”` : ""}</span></div>`; }).join("")}</div>` : ""}
       ${routineSec()}
-      <div class="ch-title">🧹 My Chores <span>Helping our family</span></div>
+      ${ui.fold("kid_chores", `<div class="ch-title">🧹 My Chores <span>Helping our family</span></div><span class="chip kc-count">${combined.filter(isDoneNow).length}/${combined.length}</span>`, `
       ${reqList.length
         ? `<div class="kid-prog"><span style="font:800 18px var(--round);color:#7A5A22">✅ Must-do</span><div class="bar"><i style="width:${(reqDone / reqList.length) * 100}%"></i></div><span style="font:800 18px var(--round);color:#7A5A22" class="num">${reqDone}/${reqList.length}</span></div>
            <div class="small" style="font:700 14px var(--round);color:#7A5A22;margin:-10px 0 14px">${reqDone === reqList.length ? "Must-do chores done! Every extra chore earns bonus stars ⭐" : "Do your must-do chores first, then extras earn bonus stars ⭐"}</div>`
         : `<div class="kid-prog"><span style="font:800 18px var(--round);color:#7A5A22">Today’s Chores</span><div class="bar"><i style="width:${daily.length ? (dd / daily.length) * 100 : 0}%"></i></div><span style="font:800 18px var(--round);color:#7A5A22" class="num">${dd}/${daily.length}</span></div>`}
-      <div class="kid-grid">${combined.map(card).join("") || `<div class="empty">No chores today. Go play! 🎈</div>`}</div>
+      <div class="kid-grid">${combined.map(card).join("") || `<div class="empty">No chores today. Go play! 🎈</div>`}</div>`, { cls: "kc-wrap", max: "min(70vh, 640px)" })}
       <div class="bank-card">
         <div class="bank-top">
           <div class="bank-debit-card">
