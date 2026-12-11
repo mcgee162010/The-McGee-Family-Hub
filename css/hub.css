@@ -1590,3 +1590,21 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 .lv-wyr-b { flex: 1; min-width: 120px; min-height: 54px; padding: 10px 12px; border-radius: 16px; border: 2px solid rgba(110,60,150,.18); background: rgba(255,255,255,.85); color: #3F2357; font: 800 15px/1.25 var(--round); cursor: pointer; }
 .lv-wyr-b.on { background: #7E4BB8; color: #fff; border-color: #7E4BB8; }
 .lv-wyr-or { font: 900 12px var(--round); color: #7E4BB8; }
+
+/* ---------- Levi's Star Bank & Ledger ---------- */
+.bank-card { margin-top: 22px; background: rgba(255,255,255,.85); border-radius: 22px; padding: 18px; box-shadow: var(--shadow-1); }
+.bank-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.bank-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.bank-stat { background: #FFF8E6; border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+.bank-stat.bal { background: linear-gradient(135deg, #FFE8A3, #FFD37A); }
+.bank-stat span { font: 800 12px var(--round); color: #7A5A22; text-transform: uppercase; letter-spacing: .04em; }
+.bank-stat b { font: 900 22px var(--round); color: #3F2E14; }
+.bank-ledger { display: flex; flex-direction: column; gap: 8px; }
+.bank-row { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 14px; padding: 10px 12px; box-shadow: var(--shadow-1); }
+.bank-row .br-e { font-size: 22px; flex: none; }
+.bank-row .br-t { font: 700 14px/1.2 var(--round); color: #3F2E14; }
+.bank-row .br-d { font: 600 12px var(--round); color: #8F8577; }
+.bank-row .br-a { font: 900 15px var(--round); flex: none; }
+.bank-row.credit .br-a { color: #2E7D4A; }
+.bank-row.debit .br-a { color: #C24B38; }
+@media (max-width: 600px) { .bank-summary { grid-template-columns: 1fr; } }

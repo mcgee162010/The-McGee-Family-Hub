@@ -320,6 +320,65 @@
   });
   H.act("undoBonusStar", (el) => ui.softDelete(el.dataset.id, "Extra stars removed"));
 
+  H.act("deductStars", () => {
+    const me = H.me();
+    const defBy = ["ben", "brittney"].includes(me) ? me : "ben";
+    ui.sheet({
+      title: "Take away stars ⚠️", eyebrow: "Shows as a debit in Levi’s Star Bank",
+      body: `<form id="dsf">
+        <div class="field"><label>How many stars?</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">${[1, 2, 3, 5].map((n) => `<button type="button" class="btn sm ${n === 1 ? "primary" : ""}" data-pick-ded="${n}">−${n} ⭐</button>`).join("")}</div>
+          <input class="input" type="number" name="stars" min="1" max="50" value="1" required>
+        </div>
+        <div class="field"><label>Reason (Levi will see this in his Star Bank)</label><input class="input" name="note" required maxlength="80" placeholder="Not listening, unkind words…"></div>
+        <div class="field"><label>From</label><select class="input" name="by"><option value="ben" ${defBy === "ben" ? "selected" : ""}>Dad</option><option value="brittney" ${defBy === "brittney" ? "selected" : ""}>Mom</option></select></div>
+      </form>`,
+      foot: `<div class="r"><button class="btn" data-close>Cancel</button><button class="btn danger" data-save>Take away stars</button></div>`,
+      onMount: (el, s) => {
+        const f = el.querySelector("#dsf");
+        el.querySelectorAll("[data-pick-ded]").forEach((b) => (b.onclick = () => {
+          f.stars.value = b.dataset.pickDed;
+          el.querySelectorAll("[data-pick-ded]").forEach((x) => x.classList.remove("primary"));
+          b.classList.add("primary");
+        }));
+        el.querySelector("[data-save]").onclick = () => {
+          if (!f.reportValidity()) return;
+          const d = ui.formData(f), n = Math.max(1, Math.min(50, +d.stars || 1));
+          Store.put("redeem", { who: "levi", title: (d.note || "").trim(), cost: n, by: d.by || defBy, type: "deduct", emoji: "⚠️", at: Date.now() });
+          s.close();
+          ui.toast(`Took ${n} ⭐ from Levi’s Star Bank`);
+        };
+      },
+    });
+  });
+  H.act("spendCustom", () => {
+    const bal = L.stars("levi").balance;
+    if (bal < 1) { ui.toast("Earn a star first before spending! ⭐"); return; }
+    ui.sheet({
+      title: "Spend Stars 🛍️", eyebrow: `You have ${bal} ⭐ in your Star Bank`,
+      body: `<form id="scf">
+        <div class="field"><label>What are you buying?</label><input class="input lv-in" name="title" required maxlength="60" placeholder="Toy, treat, game time…"></div>
+        <div class="row2">
+          <div class="field"><label>How many stars?</label><input class="input" type="number" name="cost" min="1" max="${bal}" value="1" required></div>
+          <div class="field"><label>Icon</label>${ui.emojiPicker("emoji", "🛍️", ["🛍️", "🍦", "🎮", "🧸", "🍕", "🎬", "🎨", "⚽", "🎁"])}</div>
+        </div>
+        <p class="small muted" style="margin:4px 0 0">Ask Mom or Dad to say OK before spending!</p>
+      </form>`,
+      foot: `<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Spend stars ⭐</button></div>`,
+      onMount: (el, s) => {
+        const f = el.querySelector("#scf");
+        el.querySelector("[data-save]").onclick = () => {
+          if (!f.reportValidity()) return;
+          const d = ui.formData(f), cost = Math.max(1, Math.min(bal, +d.cost || 1));
+          Store.put("redeem", { who: "levi", title: d.title.trim(), cost, emoji: d.emoji || "🛍️", type: "custom", at: Date.now() });
+          s.close();
+          ui.confetti && ui.confetti(45);
+          ui.celebrate(`Bought ${d.title.trim()}!`, d.emoji || "🛍️", `Spent ${cost} ⭐ · ${bal - cost} ⭐ left in your Star Bank!`);
+        };
+      },
+    });
+  });
+
   /* ---------- Levi’s board ---------- */
   H.kidBoard = (kidId = "levi") => {
     const kid = H.member(kidId); if (!kid) return "";
@@ -331,10 +390,20 @@
     const extra = allMine.filter((c) => c.freq === "monthly" || c.freq === "asneeded");
     const dd = daily.filter((c) => L.doneRec(c, today)).length;
     const st2 = L.stars(kidId), rewards = Store.all("reward", (r) => r.who === kidId).sort((a, b) => a.cost - b.cost);
-    const nextR = rewards.find((r) => st2.earned < r.cost);
+    const nextR = rewards.find((r) => st2.balance < r.cost);
     const badges = L.kidBadges ? L.kidBadges(kidId) : [];
     const cut = Date.now() - 7 * 864e5;
     const recentBonus = Store.all("bonusstar", (x) => x.who === kidId && x.at >= cut).sort((a, b) => b.at - a.at).slice(0, 3);
+    /* Star Bank Ledger: credits (chores + bonus stars) & debits (rewards + custom spends + parent deductions) */
+    const ledger = [
+      ...Store.all("done", (x) => x.by === kidId && (x.stars || 0) > 0).map((x) => { const c = Store.get(x.chore) || Store.recs[x.chore] || {}; return { at: x.at, amt: x.stars, dir: "credit", emo: c.emoji || "⭐", title: c.title || "Chore" }; }),
+      ...Store.all("bonusstar", (x) => x.who === kidId && (x.stars || 0) > 0).map((x) => { const by = H.member(x.by); return { at: x.at, amt: x.stars, dir: "credit", emo: "💛", title: `Bonus from ${(by && by.name) || "Mom & Dad"}${x.note ? `: ${x.note}` : ""}` }; }),
+      ...Store.all("redeem", (x) => x.who === kidId && (x.cost || 0) > 0).map((x) => {
+        const by = x.by ? H.member(x.by) : null;
+        const t = x.type === "deduct" ? `Deduction${by ? ` (${by.name})` : ""}: ${x.title}` : x.title;
+        return { at: x.at, amt: x.cost, dir: "debit", emo: x.emoji || (x.type === "deduct" ? "⚠️" : "🛍️"), title: t || "Spent stars" };
+      }),
+    ].sort((a, b) => b.at - a.at).slice(0, 12);
     const side = L.sideNow();
     const card = (c) => {
       const asN = c.freq === "asneeded";
@@ -345,25 +414,42 @@
     };
     return `<div class="kid">
       <div class="kid-head">${ui.avatar(kid, 84)}<div><div class="hey">Hi ${U.esc(kid.name)}! 👋</div><div style="font:600 17px var(--round);color:#7A5A22">${side === "dad" ? "You’re at Dad’s this week. Your stars are waiting here for you! 💛" : dd === daily.length && daily.length ? "You did everything today. Amazing! 🏆" : "Let’s earn some stars today!"}</div></div>
-        <div class="kid-stars">⭐ <span class="num">${st2.earned}</span></div></div>
+        <div class="kid-stars">⭐ <span class="num">${st2.balance}</span></div></div>
       ${recentBonus.length ? `<div class="kid-bonus">${recentBonus.map((b) => { const by = H.member(b.by); return `<div class="kid-bonus-row"><span>💛</span><span><b>+${b.stars} bonus ${b.stars === 1 ? "star" : "stars"}</b> from ${U.esc((by && by.name) || "Mom & Dad")}${b.note ? ` — “${U.esc(b.note)}”` : ""}</span></div>`; }).join("")}</div>` : ""}
       <div class="kid-prog"><span style="font:800 18px var(--round);color:#7A5A22">Today</span><div class="bar"><i style="width:${daily.length ? (dd / daily.length) * 100 : 0}%"></i></div><span style="font:800 18px var(--round);color:#7A5A22" class="num">${dd}/${daily.length}</span></div>
       <div class="kid-grid">${daily.map(card).join("") || `<div class="empty">No chores today. Go play! 🎈</div>`}</div>
       ${weekly.length ? `<div style="font:800 22px var(--round);color:#5A3E12;margin:26px 0 12px">This week</div><div class="kid-grid">${weekly.map(card).join("")}</div>` : ""}
       ${extra.length ? `<div style="font:800 22px var(--round);color:#5A3E12;margin:26px 0 12px">Anytime &amp; Extra Chores</div><div class="kid-grid">${extra.map(card).join("")}</div>` : ""}
-      <div class="kid-two" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:26px">
-        <div><div style="font:800 22px var(--round);color:#5A3E12;margin-bottom:12px">🎁 Rewards</div>
-          ${nextR ? `<p style="font:700 15px var(--round);color:#7A5A22;margin:0 0 10px">Only <b>${nextR.cost - st2.earned}</b> more ⭐ until ${nextR.emoji || "🎁"} <b>${U.esc(nextR.title)}</b>!</p>` : ""}
+      <div class="bank-card">
+        <div class="bank-head">
+          <div><div style="font:800 22px var(--round);color:#5A3E12">🏦 My Star Bank</div><div style="font:600 14px var(--round);color:#7A5A22">Save your stars or spend them like money!</div></div>
+          <button type="button" class="lv-btn" style="min-height:44px;font-size:15px;padding:0 16px" data-act="spendCustom">🛍️ Spend stars</button>
+        </div>
+        <div class="bank-summary">
+          <div class="bank-stat bal"><span>Available Balance</span><b>⭐ ${st2.balance}</b></div>
+          <div class="bank-stat"><span>Total Earned (+)</span><b>+${st2.earned} ⭐</b></div>
+          <div class="bank-stat"><span>Total Spent (−)</span><b>−${st2.spent} ⭐</b></div>
+        </div>
+      </div>
+      <div class="kid-two" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px">
+        <div><div style="font:800 22px var(--round);color:#5A3E12;margin-bottom:12px">🎁 Rewards Shop</div>
+          ${nextR ? `<p style="font:700 15px var(--round);color:#7A5A22;margin:0 0 10px">Save <b>${nextR.cost - st2.balance}</b> more ⭐ to buy ${nextR.emoji || "🎁"} <b>${U.esc(nextR.title)}</b>!</p>` : ""}
           ${rewards.map((r) => {
-            const earned = st2.earned >= r.cost;
-            return `<div class="reward ${earned ? "earned" : ""}" style="margin-bottom:10px" ${earned ? `data-act="kidCelebrate" data-title="${U.esc(r.title)}" data-emoji="${U.esc(r.emoji || "🎁")}" data-cost="${r.cost}" role="button" tabindex="0"` : ""}>
+            const canBuy = st2.balance >= r.cost;
+            return `<div class="reward ${canBuy ? "earned" : ""}" style="margin-bottom:10px">
               <span style="font-size:34px">${r.emoji || "🎁"}</span>
               <div class="grow" style="flex:1"><div style="font:800 17px var(--round);color:#3F2E14">${U.esc(r.title)}</div>
-                <div class="bar" style="height:8px;margin-top:6px"><i style="width:${Math.min(100, (st2.earned / r.cost) * 100)}%;background:${earned ? "linear-gradient(90deg,#4F8A5B,#7BB686)" : "linear-gradient(90deg,#F2C14E,#E58E3A)"}"></i></div>
+                <div class="bar" style="height:8px;margin-top:6px"><i style="width:${Math.min(100, (st2.balance / r.cost) * 100)}%;background:${canBuy ? "linear-gradient(90deg,#4F8A5B,#7BB686)" : "linear-gradient(90deg,#F2C14E,#E58E3A)"}"></i></div>
               </div>
-              <span class="kid-pill ${earned ? "done" : ""}">${earned ? "Earned! 🎉" : `${st2.earned}/${r.cost} ⭐`}</span>
+              <button type="button" class="btn sm ${canBuy ? "primary" : ""}" ${canBuy ? "" : "disabled"} data-act="redeem" data-id="${r.id}">${canBuy ? `Buy · ${r.cost} ⭐` : `${st2.balance}/${r.cost} ⭐`}</button>
             </div>`;
-          }).join("") || `<div class="reward kid-empty">Mom and Dad are picking your next rewards!</div>`}
+          }).join("") || `<div class="reward kid-empty">Mom and Dad are adding rewards to your shop!</div>`}
+          <div style="font:800 18px var(--round);color:#5A3E12;margin:18px 0 8px">📒 Recent Bank Activity</div>
+          <div class="bank-ledger">${ledger.length ? ledger.map((tx) => `<div class="bank-row ${tx.dir}">
+            <span class="br-e">${tx.emo}</span>
+            <div class="grow"><div class="br-t">${U.esc(tx.title)}</div><div class="br-d">${U.relDay(new Date(tx.at))}</div></div>
+            <b class="br-a">${tx.dir === "credit" ? "+" : "−"}${tx.amt} ⭐</b>
+          </div>`).join("") : `<div class="reward kid-empty">No star activity yet!</div>`}</div>
         </div>
         <div><div style="font:800 22px var(--round);color:#5A3E12;margin-bottom:12px">🏅 My Badges</div>
           <div class="kid-badges">${badges.map((b) => `<button type="button" class="kid-badge ${b.unlocked ? "on" : ""}" ${b.unlocked ? `data-act="kidBadgeTap" data-title="${U.esc(b.title)}" data-emoji="${b.emoji}" data-desc="${U.esc(b.desc)}"` : "disabled"}>
@@ -379,9 +465,10 @@
   H.act("redeem", async (el) => {
     const r = Store.get(el.dataset.id), bal = L.stars(r.who).balance;
     if (bal < r.cost) return;
-    if (!(await ui.confirm(`Use ${r.cost} ⭐ for “${r.title}”?`, { ok: "Yes, let’s do it!", danger: false, detail: "A grown-up should say OK first." }))) return;
-    Store.put("redeem", { who: r.who, reward: r.id, title: r.title, cost: r.cost, at: Date.now() });
-    ui.celebrate(`${r.title}!`, r.emoji, "Reward unlocked. Enjoy!");
+    if (!(await ui.confirm(`Buy “${r.title}” for ${r.cost} ⭐?`, { ok: "Yes, buy it!", danger: false, detail: `You’ll have ${bal - r.cost} ⭐ left. Ask Mom or Dad first!` }))) return;
+    Store.put("redeem", { who: r.who, reward: r.id, title: r.title, emoji: r.emoji || "🎁", cost: r.cost, type: "reward", at: Date.now() });
+    ui.confetti && ui.confetti(60);
+    ui.celebrate(`${r.title}!`, r.emoji || "🎁", `Bought for ${r.cost} ⭐! Enjoy!`);
   });
   H.act("newReward", (el) => rewardForm({ who: el.dataset.who || "levi" }));
   H.act("editReward", (el) => rewardForm(Store.get(el.dataset.id)));

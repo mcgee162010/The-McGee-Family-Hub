@@ -284,29 +284,30 @@
     const st2 = L.stars(KID);
     const rewards = Store.all("reward", (r) => r.who === KID).sort((a, b) => a.cost - b.cost);
     const bonuses = Store.all("bonusstar", (x) => x.who === KID).sort((a, b) => b.at - a.at).slice(0, 6);
+    const debits = Store.all("redeem", (x) => x.who === KID).sort((a, b) => b.at - a.at).slice(0, 6);
     return `<section class="card">
       <div class="card-head">
-        <div><div class="eyebrow">Rewards &amp; Milestones</div><div class="h2">🎁 Levi’s Rewards &amp; Extra Stars</div></div>
-        <div class="r"><span class="chip ok">⭐ ${st2.earned} earned</span><button class="btn sm" data-act="giveBonusStars">⭐ Give extra stars</button><button class="btn sm primary" data-act="newReward" data-who="levi">${I.plus} Add reward</button></div>
+        <div><div class="eyebrow">Star Bank &amp; Rewards</div><div class="h2">🏦 Levi’s Star Bank &amp; Rewards</div></div>
+        <div class="r"><span class="chip ok">⭐ ${st2.balance} available</span><span class="chip">+${st2.earned} / −${st2.spent}</span><button class="btn sm" data-act="giveBonusStars">⭐ Give stars</button><button class="btn sm" data-act="deductStars">➖ Take stars</button><button class="btn sm primary" data-act="newReward" data-who="levi">${I.plus} Add reward</button></div>
       </div>
       <div class="grid" style="grid-template-columns:1fr 1fr;align-items:start;gap:18px">
         <div>
-          <div class="h3" style="margin:0 0 8px">🎁 Milestone Rewards</div>
+          <div class="h3" style="margin:0 0 8px">🎁 Rewards Shop</div>
           <div class="list">${rewards.length ? rewards.map((r) => {
-            const hit = st2.earned >= r.cost;
+            const canBuy = st2.balance >= r.cost;
             return `<div class="item tap" data-act="editReward" data-id="${r.id}">
               <span style="font-size:26px">${r.emoji || "🎁"}</span>
-              <div class="grow"><div class="title">${U.esc(r.title)}</div><div class="small muted">${r.cost} ⭐ milestone</div></div>
-              <span class="chip ${hit ? "ok" : ""}">${hit ? "Earned ✓" : `${r.cost - st2.earned} to go`}</span>
+              <div class="grow"><div class="title">${U.esc(r.title)}</div><div class="small muted">${r.cost} ⭐ price</div></div>
+              <span class="chip ${canBuy ? "ok" : ""}">${canBuy ? "Can buy ✓" : `${r.cost - st2.balance} to go`}</span>
             </div>`;
-          }).join("") : `<div class="empty" style="padding:14px">No rewards yet. Add one for Levi to work toward!</div>`}</div>
+          }).join("") : `<div class="empty" style="padding:14px">No rewards yet. Add one for Levi to save up for!</div>`}</div>
         </div>
         <div>
-          <div class="h3" style="margin:0 0 8px">💛 Recent Extra Stars</div>
-          <div class="list">${bonuses.length ? bonuses.map((b) => {
+          <div class="h3" style="margin:0 0 8px">💛 Credits &amp; Debits</div>
+          <div class="list">${bonuses.map((b) => {
             const by = H.member(b.by);
-            return `<div class="item">${ui.avatar(by, 34)}<div class="grow"><div class="title">+${b.stars} ⭐${b.note ? ` · ${U.esc(b.note)}` : ""}</div><div class="small muted">From ${U.esc((by && by.name) || "Mom/Dad")} · ${U.relDay(new Date(b.at))}</div></div><button class="btn sm ghost" data-act="undoBonusStar" data-id="${b.id}">Undo</button></div>`;
-          }).join("") : `<div class="empty" style="padding:14px">Reward helpfulness or a great attitude with extra stars + a note why.</div>`}</div>
+            return `<div class="item">${ui.avatar(by, 34)}<div class="grow"><div class="title" style="color:var(--forest)">+${b.stars} ⭐${b.note ? ` · ${U.esc(b.note)}` : ""}</div><div class="small muted">From ${U.esc((by && by.name) || "Mom/Dad")} · ${U.relDay(new Date(b.at))}</div></div><button class="btn sm ghost" data-act="undoBonusStar" data-id="${b.id}">Undo</button></div>`;
+          }).join("")}${debits.map((d) => `<div class="item"><span style="font-size:24px">${d.emoji || "🛍️"}</span><div class="grow"><div class="title" style="color:var(--terra)">−${d.cost} ⭐ · ${U.esc(d.title || "Spent")}</div><div class="small muted">${U.relDay(new Date(d.at))}</div></div><button class="btn sm ghost" data-act="undoBonusStar" data-id="${d.id}">Undo</button></div>`).join("") || (!bonuses.length ? `<div class="empty" style="padding:14px">Give extra stars for helpfulness or deduct stars with a note why.</div>` : "")}</div>
         </div>
       </div>
     </section>`;
