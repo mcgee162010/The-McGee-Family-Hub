@@ -909,7 +909,7 @@
     const m = H.member(KID); if (!m) return `<div class="empty">Levi isn’t set up on this device yet.</div>`;
     const cfg = Store.settings(), theme = cfg.leviTheme || "sky", sticker = cfg.leviSticker || "";
     const snow = (theme === "sky" && U.today().getMonth() === 11) ? `<div class="lv-snowfall" aria-hidden="true">${Array.from({ length: 16 }, (_, i) => `<i style="--x:${(i * 6.3 + 2) % 100}%;--d:${7 + (i % 5) * 1.6}s;--w:${-(i % 7) * 1.3}s;--s:${12 + (i % 4) * 5}px">${i % 4 ? "❄" : "✦"}</i>`).join("")}</div>` : "";
-    const stars = L.stars(KID).earned;
+    const bank = L.stars(KID), stars = bank.balance;
     const hr = new Date().getHours(), hello = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
     const cls = enter ? "enter" : ""; enter = false;
     return `<div class="levi-tab lv-t-${U.esc(theme)} ${cls}">
@@ -917,7 +917,9 @@
       <div class="lv-hello"><button type="button" class="lv-av-btn" data-act="levStyle" aria-label="Change my avatar and style">${ui.avatar(m, 72)}</button><div><div class="lv-hi">${hello}, ${U.esc(m.name)}! ${sticker ? `<span>${sticker}</span>` : `<span class="lv-wave" aria-hidden="true">👋</span>`}</div><div class="lv-s">${U.fmtDate(U.today(), { weekday: "long", month: "long", day: "numeric" })}</div></div>
         <div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <button type="button" class="lv-style-btn" data-act="levStyle" aria-label="Customize my page">🎨 Style</button>
-          <button type="button" class="lv-stars" data-act="levParty" aria-label="${stars} stars">⭐ <b class="num">${stars}</b></button>
+          <button type="button" class="lv-stars" data-act="levParty" aria-label="${stars} stars to spend. ${bank.earned} earned all-time.">
+            <span class="lv-st-main">⭐ <b class="num">${stars}</b></span>
+            <span class="lv-st-sub">to spend · <span class="num">${bank.earned}</span> earned</span></button>
         </div></div>
       ${xmas()}
       ${notesCard()}

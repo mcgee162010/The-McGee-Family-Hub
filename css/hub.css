@@ -1827,3 +1827,9 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
   .crow .cs { font-size: 13px; }
 }
 .gmore { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+
+/* ---------- v155: Levi header shows stars to SPEND big, all-time earned small ---------- */
+.lv-stars { flex-direction: column; justify-content: center; gap: 0; min-height: 64px; padding: 6px 22px 8px; line-height: 1; }
+.lv-st-main { display: inline-flex; align-items: center; gap: 8px; }
+.lv-st-sub { font: 700 12px/1 var(--round); color: #9A7420; letter-spacing: .02em; margin-top: 4px; white-space: nowrap; }
+@media (max-width: 640px) { .lv-stars { min-height: 56px; padding: 6px 16px 7px; } .lv-st-sub { font-size: 11px; } }
