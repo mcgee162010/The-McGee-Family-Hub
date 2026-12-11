@@ -901,7 +901,7 @@
       <div class="lv-grid">${myWeek()}${birthday()}${encourage()}${funRow()}${wordCard()}${wyrCard()}</div>
       ${H.kidBoard ? H.kidBoard(KID) : ""}
       ${starWeek()}
-      <div class="lv-row">${tonight()}${lunch()}${steps()}</div>
+      <div class="lv-row" style="grid-template-columns:repeat(2,minmax(0,1fr))">${tonight()}${lunch()}</div>
       ${rateCards()}
       ${goalsCard()}
       ${workoutCard()}

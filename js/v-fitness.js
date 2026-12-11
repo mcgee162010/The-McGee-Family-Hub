@@ -50,7 +50,7 @@
     st.tab = arg === "workouts" ? "workouts" : "steps";
     if (st.tab === "workouts" && H.workoutsView) return H.workoutsView();
     const map = stepMap(), today = U.iso(U.today());
-    const ppl = people().filter((m) => Object.values(map[m.id] || {}).some((n) => n > 0) || !m.kid);
+    const ppl = people().filter((m) => !m.kid);
     const r = range(st.period, st.offset), days = isoList(r.start, r.end).filter((d) => d <= today);
     // Compare like with like: the same number of days into the previous period (a partial week vs a partial week)
     const prev = range(st.period, st.offset - 1), prevDays = isoList(prev.start, prev.end).slice(0, days.length);
@@ -63,7 +63,7 @@
 
     return `
       <div class="page-head"><div><div class="eyebrow">Fitness &amp; Wellness</div><h1 class="display">Stronger together</h1></div>
-        <div class="actions">${people().map((m) => `<button class="btn" data-act="logSteps" data-who="${m.id}">${ui.avatar(m, 26)} Log</button>`).join("")}</div></div>
+        <div class="actions">${ppl.map((m) => `<button class="btn" data-act="logSteps" data-who="${m.id}">${ui.avatar(m, 26)} Log</button>`).join("")}</div></div>
       ${tabs()}
 
       ${champ ? `<div class="card champ"><span class="champ-cup" aria-hidden="true">🏆</span><div><div class="eyebrow">Last week’s champion</div><div class="h2">${U.esc(champ.m.name)} · ${U.nf(champ.avg)} steps a day</div></div>${ui.avatar(champ.m, 56)}</div>` : ""}

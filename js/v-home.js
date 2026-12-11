@@ -260,8 +260,8 @@
 
       <section class="card col-6">
         <div class="card-head"><div class="h2"><span class="ico">${I.walk}</span>Steps today</div><a class="link" href="#fitness">Trends ›</a></div>
-        <div style="display:grid;grid-template-columns:repeat(${members.filter((m) => !m.baby).length},1fr);gap:12px;text-align:center">
-          ${members.filter((m) => !m.baby).map((m) => { const n = L.steps(m.id), g = L.stepGoal(m.id), pct = Math.min(100, Math.round((n / g) * 100)); return `<button class="btn ghost" data-act="logSteps" data-who="${m.id}" style="flex-direction:column;height:auto;padding:10px 4px;gap:8px">
+        <div style="display:grid;grid-template-columns:repeat(${members.filter((m) => !m.baby && !m.kid).length},1fr);gap:12px;text-align:center">
+          ${members.filter((m) => !m.baby && !m.kid).map((m) => { const n = L.steps(m.id), g = L.stepGoal(m.id), pct = Math.min(100, Math.round((n / g) * 100)); return `<button class="btn ghost" data-act="logSteps" data-who="${m.id}" style="flex-direction:column;height:auto;padding:10px 4px;gap:8px">
             <div class="ring" style="--p:${pct};--c:${m.color};--s:84px"><span class="num" style="font-size:17px">${pct}%</span></div>
             <div style="font-weight:700">${U.esc(m.name)}</div><div class="small muted num">${U.nf(n)}</div></button>`; }).join("")}
         </div>
