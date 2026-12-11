@@ -444,12 +444,18 @@
               <button type="button" class="btn sm ${canBuy ? "primary" : ""}" ${canBuy ? "" : "disabled"} data-act="redeem" data-id="${r.id}">${canBuy ? `Buy · ${r.cost} ⭐` : `${st2.balance}/${r.cost} ⭐`}</button>
             </div>`;
           }).join("") || `<div class="reward kid-empty">Mom and Dad are adding rewards to your shop!</div>`}
-          <div style="font:800 18px var(--round);color:#5A3E12;margin:18px 0 8px">📒 Recent Bank Activity</div>
-          <div class="bank-ledger">${ledger.length ? ledger.map((tx) => `<div class="bank-row ${tx.dir}">
-            <span class="br-e">${tx.emo}</span>
-            <div class="grow"><div class="br-t">${U.esc(tx.title)}</div><div class="br-d">${U.relDay(new Date(tx.at))}</div></div>
-            <b class="br-a">${tx.dir === "credit" ? "+" : "−"}${tx.amt} ⭐</b>
-          </div>`).join("") : `<div class="reward kid-empty">No star activity yet!</div>`}</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:18px 0 8px">
+            <div style="font:800 18px var(--round);color:#5A3E12">📒 Bank Statement</div>
+            <span class="small" style="font:700 12px var(--round);color:#7A5A22">${ledger.length} recent</span>
+          </div>
+          ${ledger.length ? `<div class="bank-tbl-wrap"><table class="bank-tbl">
+            <thead><tr><th>What</th><th>When</th><th class="num">Stars</th></tr></thead>
+            <tbody>${ledger.map((tx) => `<tr class="${tx.dir}">
+              <td><span class="bt-e">${tx.emo}</span>${U.esc(tx.title)}</td>
+              <td class="bt-d">${U.relDay(new Date(tx.at))}</td>
+              <td class="bt-a">${tx.dir === "credit" ? "+" : "−"}${tx.amt} ⭐</td>
+            </tr>`).join("")}</tbody>
+          </table></div>` : `<div class="reward kid-empty">No star activity yet!</div>`}
         </div>
         <div><div style="font:800 22px var(--round);color:#5A3E12;margin-bottom:12px">🏅 My Badges</div>
           <div class="kid-badges">${badges.map((b) => `<button type="button" class="kid-badge ${b.unlocked ? "on" : ""}" ${b.unlocked ? `data-act="kidBadgeTap" data-title="${U.esc(b.title)}" data-emoji="${b.emoji}" data-desc="${U.esc(b.desc)}"` : "disabled"}>
