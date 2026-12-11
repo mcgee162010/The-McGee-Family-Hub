@@ -7,6 +7,48 @@
   const st = { tab: "all", monday: U.monday(U.today()) };
   const KID_CHEERS = ["Awesome job! 🌟", "You’re a superstar! ⭐", "Way to go, Levi! 🎉", "High five! ✋", "So proud of you! 💛", "Teamwork! 🙌"];
 
+  /* Seed Levi's completed 10-star Cookies & milk milestone once, and celebrate newly unlocked milestones/badges */
+  const ensureCookiesReward = () => {
+    if (Store.meta.cookiesRewardSeeded) return;
+    const has10 = Store.all("reward", (r) => r.who === "levi" && !r.demo && (r.cost === 10 || /cookies/i.test(r.title || "")));
+    if (!has10.length) Store.put("reward", { id: "reward_levi_10_cookies", who: "levi", title: "Cookies & milk", emoji: "🍪", cost: 10, demo: false });
+    Store.meta.cookiesRewardSeeded = Date.now();
+    Store.save();
+  };
+  H.checkLeviMilestones = ({ quiet = false } = {}) => {
+    ensureCookiesReward();
+    const st2 = L.stars("levi");
+    const rewards = Store.all("reward", (r) => r.who === "levi").sort((a, b) => a.cost - b.cost);
+    const badges = L.kidBadges ? L.kidBadges("levi") : [];
+    const seenR = Store.local("levSeenMilestones");
+    const seenB = Store.local("levSeenBadges");
+    if (!seenR) {
+      Store.local("levSeenMilestones", rewards.filter((r) => st2.earned >= r.cost).map((r) => r.id));
+    }
+    if (!seenB) {
+      Store.local("levSeenBadges", badges.filter((b) => b.unlocked).map((b) => b.id));
+    }
+    if (!seenR || !seenB || quiet) return false;
+    const rSet = new Set(seenR), bSet = new Set(seenB);
+    const newR = rewards.filter((r) => st2.earned >= r.cost && !rSet.has(r.id));
+    const newB = badges.filter((b) => b.unlocked && !bSet.has(b.id));
+    if (!newR.length && !newB.length) return false;
+    newR.forEach((r) => rSet.add(r.id));
+    newB.forEach((b) => bSet.add(b.id));
+    Store.local("levSeenMilestones", [...rSet]);
+    Store.local("levSeenBadges", [...bSet]);
+    if (newR.length) {
+      const top = newR[newR.length - 1];
+      ui.confetti && ui.confetti(70);
+      ui.celebrate(`Milestone! ${top.title}!`, top.emoji || "🎁", `You hit ${top.cost} ⭐! Time to celebrate with Mom & Dad!`);
+    } else if (newB.length) {
+      const b = newB[0];
+      ui.confetti && ui.confetti(60);
+      ui.celebrate(`New Badge: ${b.title}!`, b.emoji, b.desc);
+    }
+    return true;
+  };
+
   /* Toggle a chore for the current period (or a specific date). Records who + when. */
   H.toggleChore = async (choreId, { by, date } = {}) => {
     const c = Store.get(choreId); if (!c) return;
@@ -18,7 +60,14 @@
     const per = L.period(c, d) || "x" + Date.now();
     Store.put("done", { id: `done_${c.id}_${per}`, chore: c.id, period: per, by: who, at: Date.now(), stars: c.stars || (c.kid ? 1 : 0) });
     const all = L.todayChores(d), left = all.filter((x) => !L.doneRec(x, d)).length;
-    if (c.kid) { const mine = L.choresFor(c.who).filter((x) => x.freq === "daily" && L.isDueOn(x, d)); if (mine.length && mine.every((x) => L.doneRec(x, d))) ui.celebrate("All done for today, Levi!", "🏆", `+${c.stars || 1} ⭐  You earned every star today.`); else { ui.confetti(30); ui.toast(KID_CHEERS[Math.floor(Math.random() * KID_CHEERS.length)]); } }
+    if (c.kid) {
+      const hitMilestone = H.checkLeviMilestones();
+      if (!hitMilestone) {
+        const mine = L.choresFor(c.who).filter((x) => x.freq === "daily" && L.isDueOn(x, d));
+        if (mine.length && mine.every((x) => L.doneRec(x, d))) ui.celebrate("All done for today, Levi!", "🏆", `+${c.stars || 1} ⭐  You earned every star today.`);
+        else { ui.confetti(30); ui.toast(KID_CHEERS[Math.floor(Math.random() * KID_CHEERS.length)]); }
+      }
+    }
     else if (!left && all.length) ui.celebrate("Every chore is done today!", "🎉", "Look what we accomplished together.");
     else ui.toast(`${(H.member(who) || {}).name || "Someone"} finished “${c.title}”`);
   };
@@ -90,7 +139,7 @@
     if (arg === "levi") st.tab = "levi"; else if (arg === "history") st.tab = "history"; else if (arg === "week") st.tab = "week"; else if (!arg) st.tab = ["levi", "history", "week"].includes(st.tab) ? st.tab : "all";
     const today = U.today(), wk = L.weekStats(st.tab === "week" ? st.monday : today);
     const head = `<div class="page-head"><div><div class="eyebrow">Chores</div><h1 class="display">Teamwork makes the dream work</h1></div>
-        <div class="actions"><button class="btn primary big" data-act="newChore">${I.plus} New chore</button></div></div>
+        <div class="actions"><button class="btn" data-act="giveBonusStars">⭐ Extra stars</button><button class="btn primary big" data-act="newChore">${I.plus} New chore</button></div></div>
       <div class="seg" style="margin-bottom:18px">${[["all", "All chores"], ["week", "📅 Week view"], ["levi", "⭐ Levi’s board"], ["history", "History"]].map(([k, l]) => `<button class="${st.tab === k ? "on" : ""}" data-act="choreTab" data-t="${k}">${l}</button>`).join("")}</div>`;
     if (st.tab === "levi") return head + H.kidBoard();
     if (st.tab === "history") return head + historyTab();
@@ -108,7 +157,8 @@
         return `<section class="card csec">
           <div class="csec-h"><span class="ce">${e}</span><h2 class="h2">${label}</h2>${kind === "asneeded" ? `<span class="chip">${list.length}</span>` : `<span class="chip ${left ? "" : "ok"}">${left ? `${left} to do` : "All done ✓"}</span>`}</div>
           ${list.length ? `<div class="clist">${list.map((c) => row(c, kind, today)).join("")}</div>` : `<div class="cempty">${kind === "asneeded" ? "Things you do whenever they come up (laundry, air filters) go here." : "Nothing here."} <button class="link" data-act="newChoreFreq" data-f="${kind === "today" ? "daily" : kind}">Add one</button></div>`}
-        </section>`; }).join("")}</div>`;
+        </section>`; }).join("")}</div>
+      ${leviAdminCard()}`;
   });
   H.act("choreTab", (el) => { if (el.dataset.t === "levi") { H.go("levi"); return; } st.tab = el.dataset.t; H.go(st.tab === "all" ? "chores" : "chores/" + st.tab); H.render(); });
   H.act("choreWeekNav", (el) => { const dir = +el.dataset.dir; st.monday = dir === 0 ? U.monday(U.today()) : U.addDays(st.monday, dir * 7); H.render(); });
@@ -193,34 +243,125 @@
   };
   H.act("undoDone", (el) => ui.softDelete(el.dataset.id, "Completion removed"));
 
+  /* ---------- Mom & Dad: Levi's Rewards + Extra Stars ---------- */
+  const leviAdminCard = () => {
+    ensureCookiesReward();
+    const st2 = L.stars("levi");
+    const rewards = Store.all("reward", (r) => r.who === "levi").sort((a, b) => a.cost - b.cost);
+    const bonuses = Store.all("bonusstar", (x) => x.who === "levi").sort((a, b) => b.at - a.at).slice(0, 6);
+    return `<section class="card" style="margin-top:20px">
+      <div class="card-head">
+        <div><div class="eyebrow">For Mom &amp; Dad</div><div class="h2">⭐ Levi’s Rewards &amp; Extra Stars</div></div>
+        <div class="r"><span class="chip ok">⭐ ${st2.earned} earned</span><button class="btn sm" data-act="giveBonusStars">⭐ Give extra stars</button><button class="btn sm primary" data-act="newReward" data-who="levi">${I.plus} Add reward</button></div>
+      </div>
+      <div class="grid" style="grid-template-columns:1fr 1fr;align-items:start;gap:18px">
+        <div>
+          <div class="h3" style="margin:0 0 8px">🎁 Milestone Rewards</div>
+          <div class="list">${rewards.length ? rewards.map((r) => {
+            const hit = st2.earned >= r.cost;
+            return `<div class="item tap" data-act="editReward" data-id="${r.id}">
+              <span style="font-size:26px">${r.emoji || "🎁"}</span>
+              <div class="grow"><div class="title">${U.esc(r.title)}</div><div class="small muted">${r.cost} ⭐ milestone</div></div>
+              <span class="chip ${hit ? "ok" : ""}">${hit ? "Earned ✓" : `${r.cost - st2.earned} to go`}</span>
+            </div>`;
+          }).join("") : `<div class="empty" style="padding:14px">No rewards yet. Add one for Levi to work toward!</div>`}</div>
+        </div>
+        <div>
+          <div class="h3" style="margin:0 0 8px">💛 Recent Extra Stars</div>
+          <div class="list">${bonuses.length ? bonuses.map((b) => {
+            const by = H.member(b.by);
+            return `<div class="item">${ui.avatar(by, 34)}<div class="grow"><div class="title">+${b.stars} ⭐${b.note ? ` · ${U.esc(b.note)}` : ""}</div><div class="small muted">From ${U.esc((by && by.name) || "Mom/Dad")} · ${U.relDay(new Date(b.at))}</div></div><button class="btn sm ghost" data-act="undoBonusStar" data-id="${b.id}">Undo</button></div>`;
+          }).join("") : `<div class="empty" style="padding:14px">Reward helpfulness or a great attitude with extra stars + a note why.</div>`}</div>
+        </div>
+      </div>
+    </section>`;
+  };
+
+  H.act("giveBonusStars", () => {
+    const me = H.me();
+    const defBy = ["ben", "brittney"].includes(me) ? me : "ben";
+    ui.sheet({
+      title: "Give Levi extra stars ⭐", eyebrow: "With a note why",
+      body: `<form id="bsf">
+        <div class="field"><label>How many stars?</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">${[1, 2, 3, 5].map((n) => `<button type="button" class="btn sm ${n === 1 ? "primary" : ""}" data-pick-stars="${n}">+${n} ⭐</button>`).join("")}</div>
+          <input class="input" type="number" name="stars" min="1" max="25" value="1" required>
+        </div>
+        <div class="field"><label>Why? (Levi will see this note)</label><input class="input" name="note" required maxlength="80" placeholder="Helped carry groceries, great attitude…"></div>
+        <div class="field"><label>From</label><select class="input" name="by"><option value="ben" ${defBy === "ben" ? "selected" : ""}>Dad</option><option value="brittney" ${defBy === "brittney" ? "selected" : ""}>Mom</option></select></div>
+      </form>`,
+      foot: `<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Give stars ⭐</button></div>`,
+      onMount: (el, s) => {
+        const f = el.querySelector("#bsf");
+        el.querySelectorAll("[data-pick-stars]").forEach((b) => (b.onclick = () => {
+          f.stars.value = b.dataset.pickStars;
+          el.querySelectorAll("[data-pick-stars]").forEach((x) => x.classList.remove("primary"));
+          b.classList.add("primary");
+        }));
+        el.querySelector("[data-save]").onclick = () => {
+          if (!f.reportValidity()) return;
+          const d = ui.formData(f), n = Math.max(1, Math.min(25, +d.stars || 1));
+          const now = Date.now();
+          Store.put("bonusstar", { who: "levi", stars: n, note: (d.note || "").trim(), by: d.by || defBy, date: U.iso(U.today()), at: now });
+          s.close();
+          if (!H.checkLeviMilestones()) {
+            ui.confetti && ui.confetti(45);
+            ui.toast(`Gave Levi +${n} ⭐! 💛`);
+          }
+        };
+      },
+    });
+  });
+  H.act("undoBonusStar", (el) => ui.softDelete(el.dataset.id, "Extra stars removed"));
+
   /* ---------- Levi’s board ---------- */
   H.kidBoard = (kidId = "levi") => {
     const kid = H.member(kidId); if (!kid) return "";
+    H.checkLeviMilestones({ quiet: true });
     const today = U.today();
     const daily = L.choresFor(kidId).filter((c) => c.freq === "daily" && L.isDueOn(c, today));
     const weekly = L.choresFor(kidId).filter((c) => c.freq === "weekly");
     const dd = daily.filter((c) => L.doneRec(c, today)).length;
     const st2 = L.stars(kidId), rewards = Store.all("reward", (r) => r.who === kidId).sort((a, b) => a.cost - b.cost);
-    const nextR = rewards.find((r) => r.cost > st2.balance);
+    const nextR = rewards.find((r) => st2.earned < r.cost);
+    const badges = L.kidBadges ? L.kidBadges(kidId) : [];
+    const cut = Date.now() - 7 * 864e5;
+    const recentBonus = Store.all("bonusstar", (x) => x.who === kidId && x.at >= cut).sort((a, b) => b.at - a.at).slice(0, 3);
     const side = L.sideNow();
     const card = (c) => { const done = L.doneRec(c, today); return `<button class="kcard ${done ? "done" : ""}" data-act="toggleChore" data-id="${c.id}" aria-pressed="${!!done}">
       <span class="ke">${c.emoji || "⭐"}</span><span class="kt">${U.esc(c.title)}</span><span class="kbox">${done ? "✓" : ""}</span><span class="tiny" style="font-weight:800;color:#B07A12">${"⭐".repeat(c.stars || 1)}</span></button>`; };
     return `<div class="kid">
       <div class="kid-head">${ui.avatar(kid, 84)}<div><div class="hey">Hi ${U.esc(kid.name)}! 👋</div><div style="font:600 17px var(--round);color:#7A5A22">${side === "dad" ? "You’re at Dad’s this week. Your stars are waiting here for you! 💛" : dd === daily.length && daily.length ? "You did everything today. Amazing! 🏆" : "Let’s earn some stars today!"}</div></div>
-        <div class="kid-stars">⭐ <span class="num">${st2.balance}</span></div></div>
+        <div class="kid-stars">⭐ <span class="num">${st2.earned}</span></div></div>
+      ${recentBonus.length ? `<div class="kid-bonus">${recentBonus.map((b) => { const by = H.member(b.by); return `<div class="kid-bonus-row"><span>💛</span><span><b>+${b.stars} bonus ${b.stars === 1 ? "star" : "stars"}</b> from ${U.esc((by && by.name) || "Mom & Dad")}${b.note ? ` — “${U.esc(b.note)}”` : ""}</span></div>`; }).join("")}</div>` : ""}
       <div class="kid-prog"><span style="font:800 18px var(--round);color:#7A5A22">Today</span><div class="bar"><i style="width:${daily.length ? (dd / daily.length) * 100 : 0}%"></i></div><span style="font:800 18px var(--round);color:#7A5A22" class="num">${dd}/${daily.length}</span></div>
       <div class="kid-grid">${daily.map(card).join("") || `<div class="empty">No chores today. Go play! 🎈</div>`}</div>
       ${weekly.length ? `<div style="font:800 22px var(--round);color:#5A3E12;margin:26px 0 12px">This week</div><div class="kid-grid">${weekly.map(card).join("")}</div>` : ""}
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:26px">
+      <div class="kid-two" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:26px">
         <div><div style="font:800 22px var(--round);color:#5A3E12;margin-bottom:12px">🎁 Rewards</div>
-          ${rewards.map((r) => `<div class="reward" style="margin-bottom:10px"><span style="font-size:34px">${r.emoji}</span><div class="grow" style="flex:1"><div style="font:800 17px var(--round);color:#3F2E14">${U.esc(r.title)}</div><div class="bar" style="height:8px;margin-top:6px"><i style="width:${Math.min(100, (st2.balance / r.cost) * 100)}%;background:linear-gradient(90deg,#F2C14E,#E58E3A)"></i></div></div>
-            <button class="btn sm ${st2.balance >= r.cost ? "primary" : ""}" ${st2.balance >= r.cost ? "" : "disabled"} data-act="redeem" data-id="${r.id}">${r.cost} ⭐</button></div>`).join("") || `<div class="reward kid-empty">Ask Mom or Dad to add a reward!</div>`}
-          <button class="btn sm kid-add" data-act="newReward" data-who="${kidId}" style="margin-top:4px">${I.plus} Add reward</button></div>
-        <div><div style="font:800 22px var(--round);color:#5A3E12;margin-bottom:12px">🏅 Milestones</div>
-          ${[10, 25, 50, 100, 250].map((n) => `<div class="reward" style="margin-bottom:10px;${st2.earned >= n ? "" : "opacity:.45"}"><span style="font-size:30px">${st2.earned >= n ? "🏅" : "🔒"}</span><div style="font:800 17px var(--round);color:#3F2E14">${n} stars earned</div><span style="margin-left:auto;font-weight:800;color:#B07A12">${st2.earned >= n ? "Unlocked!" : `${n - st2.earned} to go`}</span></div>`).join("")}
-          ${nextR ? `<p style="font:700 15px var(--round);color:#7A5A22">Only ${nextR.cost - st2.balance} more ⭐ until “${U.esc(nextR.title)}”!</p>` : ""}</div>
+          ${nextR ? `<p style="font:700 15px var(--round);color:#7A5A22;margin:0 0 10px">Only <b>${nextR.cost - st2.earned}</b> more ⭐ until ${nextR.emoji || "🎁"} <b>${U.esc(nextR.title)}</b>!</p>` : ""}
+          ${rewards.map((r) => {
+            const earned = st2.earned >= r.cost;
+            return `<div class="reward ${earned ? "earned" : ""}" style="margin-bottom:10px" ${earned ? `data-act="kidCelebrate" data-title="${U.esc(r.title)}" data-emoji="${U.esc(r.emoji || "🎁")}" data-cost="${r.cost}" role="button" tabindex="0"` : ""}>
+              <span style="font-size:34px">${r.emoji || "🎁"}</span>
+              <div class="grow" style="flex:1"><div style="font:800 17px var(--round);color:#3F2E14">${U.esc(r.title)}</div>
+                <div class="bar" style="height:8px;margin-top:6px"><i style="width:${Math.min(100, (st2.earned / r.cost) * 100)}%;background:${earned ? "linear-gradient(90deg,#4F8A5B,#7BB686)" : "linear-gradient(90deg,#F2C14E,#E58E3A)"}"></i></div>
+              </div>
+              <span class="kid-pill ${earned ? "done" : ""}">${earned ? "Earned! 🎉" : `${st2.earned}/${r.cost} ⭐`}</span>
+            </div>`;
+          }).join("") || `<div class="reward kid-empty">Mom and Dad are picking your next rewards!</div>`}
+        </div>
+        <div><div style="font:800 22px var(--round);color:#5A3E12;margin-bottom:12px">🏅 My Badges</div>
+          <div class="kid-badges">${badges.map((b) => `<button type="button" class="kid-badge ${b.unlocked ? "on" : ""}" ${b.unlocked ? `data-act="kidBadgeTap" data-title="${U.esc(b.title)}" data-emoji="${b.emoji}" data-desc="${U.esc(b.desc)}"` : "disabled"}>
+            <span class="kb-e">${b.unlocked ? b.emoji : "🔒"}</span>
+            <span class="kb-t">${U.esc(b.title)}</span>
+            <span class="kb-s">${U.esc(b.progress)}</span>
+          </button>`).join("")}</div>
+        </div>
       </div></div>`;
   };
+  H.act("kidCelebrate", (el) => { ui.confetti && ui.confetti(50); ui.celebrate(`${el.dataset.title}!`, el.dataset.emoji || "🎁", `You earned this at ${el.dataset.cost} ⭐!`); });
+  H.act("kidBadgeTap", (el) => { ui.confetti && ui.confetti(40); ui.toast(`${el.dataset.emoji} ${el.dataset.title} — ${el.dataset.desc}`); });
   H.act("redeem", async (el) => {
     const r = Store.get(el.dataset.id), bal = L.stars(r.who).balance;
     if (bal < r.cost) return;
@@ -228,7 +369,8 @@
     Store.put("redeem", { who: r.who, reward: r.id, title: r.title, cost: r.cost, at: Date.now() });
     ui.celebrate(`${r.title}!`, r.emoji, "Reward unlocked. Enjoy!");
   });
-  H.act("newReward", (el) => rewardForm({ who: el.dataset.who }));
+  H.act("newReward", (el) => rewardForm({ who: el.dataset.who || "levi" }));
+  H.act("editReward", (el) => rewardForm(Store.get(el.dataset.id)));
   const rewardForm = (r) => {
     ui.sheet({
       title: r.id ? "Edit reward" : "New reward",

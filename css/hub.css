@@ -1297,10 +1297,23 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 .rail .nav-kid .av { box-shadow: 0 0 0 2px var(--levi); }
 /* Kid board stays light in dark mode: keep its text dark */
 .kid .reward { color: #3F2E14; }
+.kid .reward.earned { background: linear-gradient(120deg, #F6FCEB, #FFF6D6); border: 2px solid #7BB686; cursor: pointer; }
+.kid .kid-pill { flex: none; font: 800 13px var(--round); padding: 6px 12px; border-radius: 999px; background: #FFF3D4; color: #9A6B12; }
+.kid .kid-pill.done { background: #4F8A5B; color: #fff; }
+.kid-bonus { display: flex; flex-direction: column; gap: 6px; margin: 0 0 16px; background: rgba(255,255,255,.82); border-radius: 18px; padding: 12px 16px; border: 1.5px solid #F2C14E; }
+.kid-bonus-row { display: flex; align-items: center; gap: 8px; font: 700 15px var(--round); color: #5A3E12; }
+.kid-badges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.kid-badge { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 12px 8px; border-radius: 18px; border: 1.5px solid #EBD6A6; background: rgba(255,255,255,.55); color: #7A5A22; opacity: .55; cursor: default; font-family: var(--round); min-height: 92px; }
+.kid-badge.on { opacity: 1; background: #fff; border-color: #F2C14E; box-shadow: var(--shadow-1); cursor: pointer; }
+.kid-badge.on:active { transform: scale(.96); }
+.kid-badge .kb-e { font-size: 30px; line-height: 1; }
+.kid-badge .kb-t { font: 800 13px/1.15 var(--round); color: #3F2E14; }
+.kid-badge .kb-s { font: 700 11px/1.1 var(--round); color: #9A7420; }
 .kid .kid-empty { color: #7A5A22; font: 700 16px var(--round); }
 .kid .kid-add { background: #fff; color: #7A5A22; border: 1px solid #EBD6A6; font-weight: 700; min-height: 44px; }
 .kid .empty { color: #7A5A22; }
-@media (max-width: 900px) { .lv-top, .lv-row { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .lv-top, .lv-row, .kid-two { grid-template-columns: 1fr !important; } }
+@media (max-width: 520px) { .kid-badges { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ---------- Levi's tab: fun page ---------- */
 .lv-hello { display: flex; align-items: center; gap: 16px; padding: 18px 22px; border-radius: var(--r-xl); background: linear-gradient(120deg, #FFE7A8, #FFC9A8 55%, #C9E7C3); color: #3F2E14; box-shadow: var(--shadow-1); overflow: hidden; position: relative; }
@@ -1406,6 +1419,18 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 .lv-bd { font: 800 14px var(--round); }
 .lv-bday-col.today .lv-bd { background: #E58E3A; color: #fff; border-radius: 99px; padding: 0 8px; }
 .lv-bday-col.future { opacity: .45; }
+.lv-snav { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.lv-sbtn { min-height: 36px; min-width: 36px; padding: 0 11px; border-radius: 99px; border: 1.5px solid #E5B94E; background: rgba(255,255,255,.75); color: #5A3E12; font: 800 13px var(--round); cursor: pointer; }
+.lv-sbtn.on { background: #E58E3A; color: #fff; border-color: #E58E3A; }
+.lv-mcal { margin: 10px 0 8px; }
+.lv-mhdr { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; font: 800 12px var(--round); color: #9A7420; margin-bottom: 6px; }
+.lv-mgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.lv-mday { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 46px; border-radius: 12px; border: 0; background: rgba(255,255,255,.45); color: #7A5A22; font-family: var(--round); cursor: default; padding: 4px 2px; }
+.lv-mday.has { background: #fff; box-shadow: var(--shadow-1); cursor: pointer; color: #3F2E14; }
+.lv-mday.today { outline: 2px solid #E58E3A; }
+.lv-mday.future { opacity: .4; }
+.lv-md { font: 800 13px/1 var(--round); }
+.lv-ms { font: 800 11px/1 var(--round); color: #B07A12; }
 .lv-opt-r { font: 800 14px var(--round); color: #B07A12; }
 .lv-none { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px; text-align: center; color: #3F2E14; }
 .lv-none span { font-size: 54px; } .lv-none b { font: 800 22px var(--round); }

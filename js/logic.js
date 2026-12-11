@@ -376,9 +376,43 @@
     return { byPerson, total: dones.length, expected, done, pct: expected ? Math.round((done / expected) * 100) : 0 };
   };
   L.stars = (who) => {
-    const earned = Store.all("done", (x) => x.by === who).reduce((s, x) => s + (x.stars || 0), 0);
+    const choreStars = Store.all("done", (x) => x.by === who).reduce((s, x) => s + (x.stars || 0), 0);
+    const bonusStars = Store.all("bonusstar", (x) => x.who === who).reduce((s, x) => s + (x.stars || 0), 0);
+    const earned = choreStars + bonusStars;
     const spent = Store.all("redeem", (x) => x.who === who).reduce((s, x) => s + (x.cost || 0), 0);
-    return { earned, spent, balance: earned - spent };
+    return { earned, choreStars, bonusStars, spent, balance: earned - spent };
+  };
+  L.kidStreak = (who) => {
+    const days = new Set(Store.all("done", (x) => x.by === who && (x.stars || 0) > 0).map((x) => {
+      const m = String(x.period || "").match(/^x?(\d{4}-\d{2}-\d{2})$/);
+      return m ? m[1] : U.iso(new Date(x.at));
+    }));
+    let cur = U.today(), streak = 0;
+    if (!days.has(U.iso(cur))) cur = U.addDays(cur, -1);
+    while (days.has(U.iso(cur))) { streak++; cur = U.addDays(cur, -1); }
+    return streak;
+  };
+  L.kidBadges = (who) => {
+    const st = L.stars(who);
+    const streak = L.kidStreak(who);
+    const bonusCount = Store.all("bonusstar", (x) => x.who === who).length;
+    const workoutCount = Store.all("workout", (w) => w.who === who).length;
+    const moodCount = Store.all("mood", (m) => m.who === who).length;
+    const bestGame = +(Store.local("levGameBest") || 0);
+    return [
+      { id: "first_star", emoji: "🌟", title: "First Star", desc: "Earn your very first star", unlocked: st.earned >= 1, progress: st.earned >= 1 ? "Unlocked!" : "1 star to go" },
+      { id: "stars_10", emoji: "🍪", title: "10-Star Club", desc: "Earn 10 stars", unlocked: st.earned >= 10, progress: st.earned >= 10 ? "Unlocked!" : `${10 - st.earned} ⭐ to go` },
+      { id: "stars_25", emoji: "🚀", title: "Rising Star", desc: "Earn 25 stars", unlocked: st.earned >= 25, progress: st.earned >= 25 ? "Unlocked!" : `${25 - st.earned} ⭐ to go` },
+      { id: "stars_50", emoji: "🏆", title: "Superstar", desc: "Earn 50 stars", unlocked: st.earned >= 50, progress: st.earned >= 50 ? "Unlocked!" : `${50 - st.earned} ⭐ to go` },
+      { id: "stars_100", emoji: "👑", title: "Star Legend", desc: "Earn 100 stars", unlocked: st.earned >= 100, progress: st.earned >= 100 ? "Unlocked!" : `${100 - st.earned} ⭐ to go` },
+      { id: "stars_250", emoji: "💎", title: "Mega Legend", desc: "Earn 250 stars", unlocked: st.earned >= 250, progress: st.earned >= 250 ? "Unlocked!" : `${250 - st.earned} ⭐ to go` },
+      { id: "streak_3", emoji: "🔥", title: "3-Day Streak", desc: "Do chores 3 days in a row", unlocked: streak >= 3, progress: streak >= 3 ? "Unlocked!" : `${streak}/3 days` },
+      { id: "streak_7", emoji: "⚡", title: "7-Day Streak", desc: "Do chores 7 days in a row", unlocked: streak >= 7, progress: streak >= 7 ? "Unlocked!" : `${streak}/7 days` },
+      { id: "helper", emoji: "💛", title: "Extra Helper", desc: "Earn a bonus star from Mom or Dad", unlocked: bonusCount >= 1, progress: bonusCount >= 1 ? "Unlocked!" : "Help out!" },
+      { id: "workouts_3", emoji: "💪", title: "Active Kid", desc: "Log 3 workouts", unlocked: workoutCount >= 3, progress: workoutCount >= 3 ? "Unlocked!" : `${workoutCount}/3 workouts` },
+      { id: "mood_5", emoji: "😊", title: "Feelings Pro", desc: "Share 5 mood check-ins", unlocked: moodCount >= 5, progress: moodCount >= 5 ? "Unlocked!" : `${moodCount}/5 check-ins` },
+      { id: "game_15", emoji: "🎯", title: "Star Catcher", desc: "Score 15+ in Star Catch", unlocked: bestGame >= 15, progress: bestGame >= 15 ? "Unlocked!" : `Best: ${bestGame}/15` },
+    ];
   };
 
   /* ==========================================================================
