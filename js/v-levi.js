@@ -733,33 +733,51 @@
   H.act("levWyr", (el) => { Store.local("levWyr_" + U.iso(U.today()), el.dataset.c); fx(25, "Haha, great pick! 😄"); H.render(); });
 
   const THEMES = [
-    ["sky", "🌤️", "Sky & Snow"],
-    ["space", "🚀", "Outer Space"],
-    ["dino", "🦕", "Dino Jungle"],
-    ["sports", "🏈", "Game Day"],
-    ["sunset", "🌅", "Sunset Beach"],
-    ["arcade", "⚡", "Neon Arcade"],
+    ["sky", "🌤️", "Sky & Snow", "linear-gradient(135deg,#BFE3F7,#FFF4D6)"],
+    ["space", "🚀", "Outer Space", "linear-gradient(135deg,#161B3A,#3A2B7A)"],
+    ["dino", "🦕", "Dino Jungle", "linear-gradient(135deg,#8ED89E,#E9F3BA)"],
+    ["sports", "🏈", "Game Day", "linear-gradient(135deg,#85CA7E,#FFE99C)"],
+    ["sunset", "🌅", "Sunset Beach", "linear-gradient(135deg,#FFA98F,#FFE7AE)"],
+    ["arcade", "⚡", "Neon Arcade", "linear-gradient(135deg,#7CE8E0,#D6B4FC)"],
   ];
   const STICKERS = ["", "🦖", "🚀", "🏈", "🦁", "⚡", "🎮", "❄️", "🌟", "🎸", "🏀"];
   H.act("levStyle", () => {
     const cfg = Store.settings(), curT = cfg.leviTheme || "sky", curS = cfg.leviSticker || "";
+    const applyLive = (theme, sticker) => {
+      const page = document.querySelector(".levi-tab");
+      if (page) {
+        THEMES.forEach(([k]) => page.classList.remove("lv-t-" + k));
+        page.classList.add("lv-t-" + (theme || "sky"));
+      }
+      const hi = document.querySelector(".lv-hello .lv-hi");
+      if (hi) {
+        const sp = hi.querySelector("span");
+        if (sp) sp.outerHTML = sticker ? `<span>${sticker}</span>` : `<span class="lv-wave" aria-hidden="true">👋</span>`;
+      }
+    };
     const s = ui.sheet({
-      title: "Customize My Page 🎨", eyebrow: "Pick your wallpaper & sticker",
+      title: "Customize My Page 🎨", eyebrow: "Tap any wallpaper or sticker to preview it live!",
       body: `<div class="field"><label>Wallpaper</label>
-        <div class="lv-theme-grid">${THEMES.map(([k, e, l]) => `<button type="button" class="lv-theme-b ${curT === k ? "on" : ""}" data-t="${k}"><span>${e}</span><b>${l}</b></button>`).join("")}</div></div>
+        <div class="lv-theme-grid">${THEMES.map(([k, e, l, grad]) => `<button type="button" class="lv-theme-b ${curT === k ? "on" : ""}" data-t="${k}" style="--tg:${grad}"><i class="lv-tswatch"></i><span>${e}</span><b>${l}</b></button>`).join("")}</div></div>
         <div class="field"><label>My Sticker</label>
         <div class="lv-chips">${STICKERS.map((st) => `<button type="button" class="lv-chip ${curS === st ? "on" : ""}" data-st="${st}">${st || "None"}</button>`).join("")}</div></div>`,
-      foot: `<div class="r"><button class="btn primary" data-close>Done</button></div>`,
+      foot: `<div class="r"><button class="btn primary" data-done-style>Done ✨</button></div>`,
       onMount: (box) => {
+        let selT = curT, selS = curS;
         box.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => {
-          Store.put("settings", Object.assign({}, Store.settings(), { leviTheme: b.dataset.t }));
+          selT = b.dataset.t;
+          Store.put("settings", Object.assign({}, Store.settings(), { leviTheme: selT }));
           box.querySelectorAll("[data-t]").forEach((x) => x.classList.remove("on")); b.classList.add("on");
-          fx(20, "New wallpaper! 🎨");
+          applyLive(selT, selS);
+          fx(20);
         }));
         box.querySelectorAll("[data-st]").forEach((b) => (b.onclick = () => {
-          Store.put("settings", Object.assign({}, Store.settings(), { leviSticker: b.dataset.st }));
+          selS = b.dataset.st;
+          Store.put("settings", Object.assign({}, Store.settings(), { leviSticker: selS }));
           box.querySelectorAll("[data-st]").forEach((x) => x.classList.remove("on")); b.classList.add("on");
+          applyLive(selT, selS);
         }));
+        box.querySelector("[data-done-style]").onclick = () => { s.close(); H.render(); };
       },
     });
   });
