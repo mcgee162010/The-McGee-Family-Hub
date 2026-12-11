@@ -471,29 +471,31 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
 /* ---------- Kid board: Daily Routines (self-care) vs Chores ---------- */
 .ch-title { display: flex; align-items: baseline; gap: 10px; font: 800 22px var(--round); color: #5A3E12; margin: 4px 0 12px; }
 .ch-title span { font: 700 14px var(--round); color: #9A7420; }
-.rt-wrap { margin: 0 0 22px; padding: 16px; border-radius: 24px; background: linear-gradient(135deg, #E7F3FF 0%, #F1E9FF 50%, #FFEAF4 100%); box-shadow: var(--shadow-1); border: 2px solid rgba(255,255,255,.8); }
+.rt-wrap { margin: 0 0 22px; padding: 16px; border-radius: 24px; background: linear-gradient(160deg, #E4F1FA 0%, #D3E6F4 100%); box-shadow: var(--shadow-1); border: 2px solid rgba(255,255,255,.85); }
 .rt-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.rt-h { font: 800 22px var(--round); color: #3D3A7A; }
-.rt-sub { font: 700 14px var(--round); color: #6E66B3; }
-.rt-count { font: 800 18px var(--round); color: #3D3A7A; background: rgba(255,255,255,.85); border-radius: 99px; padding: 6px 14px; }
+.rt-h { font: 800 22px var(--round); color: #1F4566; }
+.rt-sub { font: 700 14px var(--round); color: #4F7A9C; }
+.rt-count { font: 800 18px var(--round); color: #1F4566; background: rgba(255,255,255,.88); border-radius: 99px; padding: 6px 14px; }
 .rt-count b { font-size: 24px; }
 .rt-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-.rt-g { background: rgba(255,255,255,.78); border-radius: 18px; padding: 12px; transition: background .3s; }
-.rt-g.all { background: linear-gradient(135deg, #E3F7E8, #FFF7D6); }
-.rt-gh { display: flex; justify-content: space-between; align-items: center; font: 800 16px var(--round); color: #3D3A7A; margin-bottom: 8px; }
-.rt-gn { font: 800 13px var(--round); color: #6E66B3; }
+.rt-g { background: rgba(255,255,255,.8); border-radius: 18px; padding: 12px; transition: background .3s; }
+.rt-g.rt-morning { background: linear-gradient(160deg, #FFF6DD, #FFFFFF 70%); }
+.rt-g.rt-bedtime { background: linear-gradient(160deg, #E3E6F8, #FFFFFF 70%); }
+.rt-g.all { background: linear-gradient(160deg, #E3F4E8, #FFFFFF 70%); }
+.rt-gh { display: flex; justify-content: space-between; align-items: center; font: 800 16px var(--round); color: #1F4566; margin-bottom: 8px; }
+.rt-gn { font: 800 13px var(--round); color: #4F7A9C; }
 .rt-g.all .rt-gn { color: #2E7D4A; }
 .rt-list { display: flex; flex-direction: column; gap: 8px; }
-.rt-item { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border-radius: 16px; border: 2px solid #DCD6F5; background: #fff; color: #2E2A5C; font: 800 16px var(--round); cursor: pointer; text-align: left; transition: transform .2s var(--spring), background .25s, border-color .25s; }
+.rt-item { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border-radius: 16px; border: 2px solid #C9DCEB; background: #fff; color: #1F3A52; font: 800 16px var(--round); cursor: pointer; text-align: left; transition: transform .2s var(--spring), background .25s, border-color .25s; }
 .rt-item:active { transform: scale(.97); }
-.rt-check { flex: none; width: 30px; height: 30px; border-radius: 99px; border: 3px solid #B9B0EA; display: grid; place-items: center; color: #fff; font-size: 17px; transition: all .3s var(--spring); }
+.rt-check { flex: none; width: 30px; height: 30px; border-radius: 99px; border: 3px solid #9DBDD6; display: grid; place-items: center; color: #fff; font-size: 17px; transition: all .3s var(--spring); }
 .rt-e { font-size: 24px; line-height: 1; }
 .rt-t { flex: 1; }
 .rt-s { flex: none; font: 900 14px var(--round); color: #B07A12; }
 .rt-item.done { background: #F0FAF2; border-color: #9BD3A9; color: #2E6E42; }
 .rt-item.done .rt-check { background: #34A853; border-color: #34A853; transform: scale(1.08); }
 .rt-item.done .rt-t { text-decoration: line-through; text-decoration-thickness: 2px; opacity: .8; }
-.ctag-rt { font: 800 11px var(--round); padding: 2px 8px; border-radius: 99px; background: #EEE8FF; color: #5B3F86; vertical-align: middle; }
+.ctag-rt { font: 800 11px var(--round); padding: 2px 8px; border-radius: 99px; background: #DDEBF6; color: #1F4566; vertical-align: middle; }
 
 /* ---------- Kid reactions: fireworks, bubbles, star bursts, emoji rain ---------- */
 .fx-p, .fx-bub, .fx-emo, .fx-rain, .fx-plus { position: fixed; z-index: 9999; pointer-events: none; }

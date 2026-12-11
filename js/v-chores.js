@@ -141,7 +141,7 @@
       : ui.avatar(byM || m, 34);
     return `<div class="crow ${done ? "done" : ""}" style="--c:${U.esc(color)}">
       ${btn}
-      <button class="ctext" data-act="editChore" data-id="${c.id}"><span class="ct">${c.emoji ? c.emoji + " " : ""}${U.esc(c.title)}${c.type === "routine" ? ` <span class="ctag-rt">🌈 Routine</span>` : ""}${c.stars ? ` <span class="cstar">${c.stars}⭐</span>` : ""}</span><span class="cs">${sub}</span></button>
+      <button class="ctext" data-act="editChore" data-id="${c.id}"><span class="ct">${c.emoji ? c.emoji + " " : ""}${U.esc(c.title)}${c.type === "routine" ? ` <span class="ctag-rt">⏰ Routine</span>` : ""}${c.stars ? ` <span class="cstar">${c.stars}⭐</span>` : ""}</span><span class="cs">${sub}</span></button>
       ${right}</div>`;
   };
   const listFor = (kind, today) => {
@@ -466,7 +466,7 @@
         <span class="kfreq f-${c.freq} ${c.required ? "f-req" : ""}">${c.required ? "Must-do" : "Extra"} · ${freqLabel(c)}</span>
         <span class="ke">${c.emoji || "⭐"}</span>
         <span class="kt">${U.esc(c.title)}</span>
-        <div class="kfoot"><span class="kbox">${done ? "✓" : ""}</span><span class="kstar">${nStars > 1 ? `${nStars} ` : ""}⭐</span></div>
+        <div class="kfoot"><span class="kbox">${done ? "✓" : ""}</span><span class="kstar">${nStars}⭐</span></div>
       </button>`;
     };
     const routineSec = () => {
@@ -481,7 +481,7 @@
           <span class="rt-check">${done ? "✓" : ""}</span><span class="rt-e">${c.emoji || "✨"}</span><span class="rt-t">${U.esc(c.title)}</span>${c.stars ? `<span class="rt-s">${c.stars}⭐</span>` : ""}</button>`;
       };
       return `<section class="rt-wrap">
-        <div class="rt-head"><div><div class="rt-h">🌈 My Daily Routines</div><div class="rt-sub">Taking care of me</div></div>
+        <div class="rt-head"><div><div class="rt-h">⏰ My Daily Routines</div><div class="rt-sub">Taking care of me</div></div>
           <div class="rt-count"><b>${rDone}</b>/${routinesAll.length}</div></div>
         <div class="rt-groups">${groups.map((g) => {
           const gd = g.items.filter(isD).length, all = gd === g.items.length;
