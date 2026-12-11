@@ -283,6 +283,34 @@
       setTimeout(() => c.remove(), 4000);
     }
   };
+  /* Kid reactions: a different surprise each tap (fireworks, bubbles, star burst, emoji rain, confetti),
+     launched from the card that was tapped, plus a floating "+N ⭐". */
+  let lastFx = "";
+  const fxSpawn = (cls, x, y, txt, vars, life) => {
+    const p = document.createElement("i"); p.className = cls; p.setAttribute("aria-hidden", "true");
+    p.style.left = x + "px"; p.style.top = y + "px"; if (txt) p.textContent = txt;
+    for (const k in vars) p.style.setProperty(k, vars[k]);
+    document.body.appendChild(p); setTimeout(() => p.remove(), life);
+  };
+  const FX = {
+    fireworks: (x, y) => {
+      const cols = ["#FF453A", "#FFD60A", "#30D158", "#0A84FF", "#BF5AF2", "#FF9F0A"];
+      [[x, y], [x + (Math.random() * 260 - 130), y - 110 - Math.random() * 90], [x + (Math.random() * 260 - 130), y - 50 - Math.random() * 130]].forEach(([bx, by], bi) => setTimeout(() => {
+        for (let i = 0; i < 22; i++) { const a = (Math.PI * 2 * i) / 22, d = 70 + Math.random() * 60; fxSpawn("fx-p", bx, by, "", { "--dx": Math.cos(a) * d + "px", "--dy": Math.sin(a) * d + "px", "--c": i % 3 ? cols[(bi * 2) % 6] : cols[(bi * 2 + 1) % 6] }, 1200); }
+      }, bi * 230));
+    },
+    bubbles: (x, y) => { for (let i = 0; i < 18; i++) setTimeout(() => fxSpawn("fx-bub", x + (Math.random() * 170 - 85), y, "", { "--s": 14 + Math.random() * 30 + "px", "--dx": Math.random() * 120 - 60 + "px", "--dy": -(170 + Math.random() * 260) + "px", "--d": 1.4 + Math.random() + "s" }, 2700), i * 60); },
+    stars: (x, y) => { const e = ["⭐", "🌟", "✨", "💫"]; for (let i = 0; i < 16; i++) { const a = Math.random() * Math.PI * 2, d = 80 + Math.random() * 120; fxSpawn("fx-emo", x, y, e[i % 4], { "--dx": Math.cos(a) * d + "px", "--dy": Math.sin(a) * d - 40 + "px", "--s": 18 + Math.random() * 18 + "px", "--d": 0.9 + Math.random() * 0.5 + "s" }, 1600); } },
+    rain: (x, y, emo) => { const set = [emo || "⭐", "⭐", "🎉", emo || "🌟"]; for (let i = 0; i < 24; i++) setTimeout(() => fxSpawn("fx-rain", Math.random() * innerWidth, -40, set[i % 4], { "--s": 22 + Math.random() * 16 + "px", "--d": 1.6 + Math.random() * 1.2 + "s", "--rot": Math.random() * 720 - 360 + "deg" }, 3200), i * 45); },
+    confetti: () => ui.confetti(60),
+  };
+  ui.kidFx = ({ emoji, stars, at } = {}) => {
+    if (reduced()) return;
+    const r = at || window.H._fxAt, x = r ? r.left + r.width / 2 : innerWidth / 2, y = r ? r.top + r.height / 2 : innerHeight / 2;
+    const kinds = Object.keys(FX).filter((k) => k !== lastFx), k = kinds[Math.floor(Math.random() * kinds.length)]; lastFx = k;
+    FX[k](x, y, emoji);
+    if (stars) fxSpawn("fx-plus", x, y, `+${stars} ⭐`, {}, 1400);
+  };
   ui.celebrate = (title, emoji = "🎉", sub = "") => {
     ui.confetti();
     const el = document.createElement("div");

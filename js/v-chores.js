@@ -64,19 +64,22 @@
       const hitMilestone = H.checkLeviMilestones();
       if (!hitMilestone) {
         const mine = L.choresFor(c.who).filter((x) => x.freq === "daily" && L.isDueOn(x, d));
-        const req = mine.filter((x) => x.required);
-        if (c.required && req.length && req.every((x) => L.doneRec(x, d))) ui.celebrate("Must-do chores done!", "✅", "Great job, Levi! Every extra chore now earns bonus stars.");
+        const req = mine.filter((x) => x.required && x.type !== "routine");
+        const grp = c.type === "routine" ? mine.filter((x) => x.type === "routine" && (x.when || "morning") === (c.when || "morning")) : [];
+        if (grp.length > 1 && grp.every((x) => L.doneRec(x, d))) ui.celebrate(`${{ morning: "Morning", bedtime: "Bedtime", anytime: "Daily" }[c.when || "morning"]} routine done!`, c.when === "bedtime" ? "🌙" : "🌅", "You took great care of yourself today! 💛");
+        else if (c.required && c.type !== "routine" && req.length && req.every((x) => L.doneRec(x, d))) ui.celebrate("Must-do chores done!", "✅", "Great job, Levi! Every extra chore now earns bonus stars.");
         else if (mine.length && mine.every((x) => L.doneRec(x, d))) ui.celebrate("All done for today, Levi!", "🏆", `+${c.stars || 1} ⭐  You earned every star today.`);
-        else { ui.confetti(30); ui.toast(KID_CHEERS[Math.floor(Math.random() * KID_CHEERS.length)]); }
+        else { ui.kidFx({ emoji: c.emoji, stars: c.stars || 1 }); ui.toast(KID_CHEERS[Math.floor(Math.random() * KID_CHEERS.length)]); }
       }
     }
     else if (!left && all.length) ui.celebrate("Every chore is done today!", "🎉", "Look what we accomplished together.");
     else ui.toast(`${(H.member(who) || {}).name || "Someone"} finished “${c.title}”`);
   };
-  H.act("toggleChore", (el, e) => { e.preventDefault(); H.toggleChore(el.dataset.id, { by: el.dataset.by, date: el.dataset.date ? U.parse(el.dataset.date) : undefined }); });
+  H.act("toggleChore", (el, e) => { e.preventDefault(); H._fxAt = el.getBoundingClientRect ? el.getBoundingClientRect() : null; H.toggleChore(el.dataset.id, { by: el.dataset.by, date: el.dataset.date ? U.parse(el.dataset.date) : undefined }); });
   /* As-needed chores: every tap is a new completion ("Last done by Dad today"); undo from the toast */
   H.act("logChore", async (el, e) => {
     e && e.stopPropagation && e.stopPropagation();
+    if (el && el.getBoundingClientRect) H._fxAt = el.getBoundingClientRect();
     const c = Store.get(el.dataset.id); if (!c) return;
     let who = (el && el.dataset && el.dataset.by) || (c.who !== "family" ? c.who : null);
     if (!who) { const me = H.me(); who = me !== "family" ? me : await H.pickMe(); if (!who) return; }
@@ -90,7 +93,7 @@
     const rec = Store.put("done", { id: `done_${c.id}_x${Date.now()}`, chore: c.id, period: "x" + U.iso(U.today()), by: who, at: Date.now(), stars: c.stars || (c.kid ? 1 : 0) });
     if (c.kid || who === "levi") {
       if (!H.checkLeviMilestones()) {
-        ui.confetti && ui.confetti(30);
+        ui.kidFx({ emoji: c.emoji, stars: rec.stars });
         ui.toast(`${KID_CHEERS[Math.floor(Math.random() * KID_CHEERS.length)]} +${rec.stars} ⭐`, { undo: () => Store.del(rec.id) });
       }
     } else {
@@ -138,7 +141,7 @@
       : ui.avatar(byM || m, 34);
     return `<div class="crow ${done ? "done" : ""}" style="--c:${U.esc(color)}">
       ${btn}
-      <button class="ctext" data-act="editChore" data-id="${c.id}"><span class="ct">${c.emoji ? c.emoji + " " : ""}${U.esc(c.title)}${c.stars ? ` <span class="cstar">${c.stars}⭐</span>` : ""}</span><span class="cs">${sub}</span></button>
+      <button class="ctext" data-act="editChore" data-id="${c.id}"><span class="ct">${c.emoji ? c.emoji + " " : ""}${U.esc(c.title)}${c.type === "routine" ? ` <span class="ctag-rt">🌈 Routine</span>` : ""}${c.stars ? ` <span class="cstar">${c.stars}⭐</span>` : ""}</span><span class="cs">${sub}</span></button>
       ${right}</div>`;
   };
   const listFor = (kind, today) => {
@@ -422,9 +425,11 @@
     H.checkLeviMilestones({ quiet: true });
     const today = U.today();
     const allMine = L.choresFor(kidId);
-    const daily = allMine.filter((c) => c.freq === "daily" && L.isDueOn(c, today));
-    const weekly = allMine.filter((c) => c.freq === "weekly");
-    const extra = allMine.filter((c) => c.freq === "monthly" || c.freq === "asneeded");
+    const routinesAll = allMine.filter((c) => c.type === "routine" && (c.freq !== "daily" || L.isDueOn(c, today)));
+    const choreOnly = allMine.filter((c) => c.type !== "routine");
+    const daily = choreOnly.filter((c) => c.freq === "daily" && L.isDueOn(c, today));
+    const weekly = choreOnly.filter((c) => c.freq === "weekly");
+    const extra = choreOnly.filter((c) => c.freq === "monthly" || c.freq === "asneeded");
     const combined = [...daily, ...weekly, ...extra].sort((a, b) => (b.required ? 1 : 0) - (a.required ? 1 : 0));
     const isDoneNow = (c) => { if (c.freq === "asneeded") { const l = L.lastDone(c); return !!(l && U.sameDay(new Date(l.at), today)); } return !!L.doneRec(c, today); };
     const reqList = combined.filter((c) => c.required), reqDone = reqList.filter(isDoneNow).length;
@@ -464,10 +469,34 @@
         <div class="kfoot"><span class="kbox">${done ? "✓" : ""}</span><span class="kstar">${nStars > 1 ? `${nStars} ` : ""}⭐</span></div>
       </button>`;
     };
+    const routineSec = () => {
+      if (!routinesAll.length) return "";
+      const isD = (c) => (c.freq === "asneeded" ? (() => { const l = L.lastDone(c); return !!(l && U.sameDay(new Date(l.at), today)); })() : !!L.doneRec(c, today));
+      const groups = [["morning", "🌅", "Morning"], ["anytime", "☀️", "Anytime"], ["bedtime", "🌙", "Bedtime"]]
+        .map(([k, e, l]) => ({ k, e, l, items: routinesAll.filter((c) => (c.when || "morning") === k) })).filter((g) => g.items.length);
+      const rDone = routinesAll.filter(isD).length;
+      const pill = (c) => {
+        const done = isD(c);
+        return `<button type="button" class="rt-item ${done ? "done" : ""}" data-act="toggleChore" data-id="${c.id}" aria-pressed="${done}">
+          <span class="rt-check">${done ? "✓" : ""}</span><span class="rt-e">${c.emoji || "✨"}</span><span class="rt-t">${U.esc(c.title)}</span>${c.stars ? `<span class="rt-s">${c.stars}⭐</span>` : ""}</button>`;
+      };
+      return `<section class="rt-wrap">
+        <div class="rt-head"><div><div class="rt-h">🌈 My Daily Routines</div><div class="rt-sub">Taking care of me</div></div>
+          <div class="rt-count"><b>${rDone}</b>/${routinesAll.length}</div></div>
+        <div class="rt-groups">${groups.map((g) => {
+          const gd = g.items.filter(isD).length, all = gd === g.items.length;
+          return `<div class="rt-g rt-${g.k} ${all ? "all" : ""}">
+            <div class="rt-gh"><span>${g.e} ${g.l}</span><span class="rt-gn">${all ? "All done! 🎉" : `${gd}/${g.items.length}`}</span></div>
+            <div class="rt-list">${g.items.map(pill).join("")}</div></div>`;
+        }).join("")}</div>
+      </section>`;
+    };
     return `<div class="kid">
       <div class="kid-head">${ui.avatar(kid, 84)}<div><div class="hey">Hi ${U.esc(kid.name)}! 👋</div><div style="font:600 17px var(--round);color:#7A5A22">${side === "dad" ? "You’re at Dad’s this week. Your stars are waiting here for you! 💛" : dd === daily.length && daily.length ? "You did everything today. Amazing! 🏆" : "Let’s earn some stars today!"}</div></div>
         <div class="kid-stars">⭐ <span class="num">${st2.balance}</span></div></div>
       ${recentBonus.length ? `<div class="kid-bonus">${recentBonus.map((b) => { const by = H.member(b.by); return `<div class="kid-bonus-row"><span>💛</span><span><b>+${b.stars} bonus ${b.stars === 1 ? "star" : "stars"}</b> from ${U.esc((by && by.name) || "Mom & Dad")}${b.note ? ` — “${U.esc(b.note)}”` : ""}</span></div>`; }).join("")}</div>` : ""}
+      ${routineSec()}
+      <div class="ch-title">🧹 My Chores <span>Helping our family</span></div>
       ${reqList.length
         ? `<div class="kid-prog"><span style="font:800 18px var(--round);color:#7A5A22">✅ Must-do</span><div class="bar"><i style="width:${(reqDone / reqList.length) * 100}%"></i></div><span style="font:800 18px var(--round);color:#7A5A22" class="num">${reqDone}/${reqList.length}</span></div>
            <div class="small" style="font:700 14px var(--round);color:#7A5A22;margin:-10px 0 14px">${reqDone === reqList.length ? "Must-do chores done! Every extra chore earns bonus stars ⭐" : "Do your must-do chores first, then extras earn bonus stars ⭐"}</div>`
@@ -563,6 +592,8 @@
       title: isNew ? "New chore" : "Edit chore", eyebrow: c.demo ? "Sample chore" : "",
       body: `<form id="cf">
         <div class="field"><label>Chore</label><input class="input" name="title" required value="${U.esc(c.title || "")}" placeholder="Water the plants"></div>
+        <div class="field"><span class="lbl">Type <span class="faint">(routines are self-care like brushing teeth; they show in their own section)</span></span>${ui.textPicker("type", c.type === "routine" ? "routine" : "chore", [["chore", "🧹 Chore"], ["routine", "🌅 Daily routine"]])}</div>
+        <div class="field rwhen" ${c.type === "routine" ? "" : "hidden"}><span class="lbl">When</span>${ui.textPicker("when", c.when || "morning", [["morning", "🌅 Morning"], ["bedtime", "🌙 Bedtime"], ["anytime", "☀️ Anytime"]])}</div>
         <div class="field"><span class="lbl">Icon</span>${ui.emojiPicker("emoji", c.emoji || "🧹", EMO)}</div>
         <div class="field"><span class="lbl">Who</span>${ui.whoPicker("who", c.who || "family")}</div>
         <div class="field"><span class="lbl">How often</span>${ui.textPicker("freq", c.freq || "daily", Object.entries(L.FREQ))}</div>
@@ -579,11 +610,11 @@
       foot: `${!isNew ? `<button class="btn danger" data-del>${I.trash} Delete</button>` : ""}<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>${isNew ? "Add chore" : "Save"}</button></div>`,
       onMount: (el, s) => {
         const f = el.querySelector("#cf");
-        f.addEventListener("change", (e) => { if (e.target.name === "freq") { el.querySelector(".days").hidden = !["daily", "weekly"].includes(e.target.value); el.querySelector(".dom").hidden = e.target.value !== "monthly"; el.querySelector(".cad").hidden = e.target.value !== "asneeded"; } if (e.target.name === "who" && e.target.value && (H.member(e.target.value) || {}).kid) { f.kid.checked = true; if (!+f.stars.value) f.stars.value = 1; } });
+        f.addEventListener("change", (e) => { if (e.target.name === "type") { el.querySelector(".rwhen").hidden = e.target.value !== "routine"; if (e.target.value === "routine" && !f.title.value) f.title.placeholder = "Brush teeth"; } if (e.target.name === "freq") { el.querySelector(".days").hidden = !["daily", "weekly"].includes(e.target.value); el.querySelector(".dom").hidden = e.target.value !== "monthly"; el.querySelector(".cad").hidden = e.target.value !== "asneeded"; } if (e.target.name === "who" && e.target.value && (H.member(e.target.value) || {}).kid) { f.kid.checked = true; if (!+f.stars.value) f.stars.value = 1; } });
         el.querySelector("[data-save]").onclick = () => {
           if (!f.reportValidity()) return;
           const d = ui.formData(f);
-          Store.put("chore", Object.assign({}, c, { title: d.title, emoji: d.emoji, who: d.who || "family", freq: d.freq, days: d.days ? d.days.split(",").map(Number) : [], dom: +d.dom || 1, every: d.freq === "asneeded" ? (+d.every || 0) : 0, stars: +d.stars || 0, kid: !!f.kid.checked, required: !!f.required.checked, notes: d.notes, paused: f.paused ? f.paused.checked : false, demo: false, order: c.order ?? Store.all("chore").length }));
+          Store.put("chore", Object.assign({}, c, { title: d.title, emoji: d.emoji, who: d.who || "family", freq: d.freq, days: d.days ? d.days.split(",").map(Number) : [], dom: +d.dom || 1, every: d.freq === "asneeded" ? (+d.every || 0) : 0, stars: +d.stars || 0, kid: !!f.kid.checked, required: !!f.required.checked, type: d.type === "routine" ? "routine" : "chore", when: d.type === "routine" ? (d.when || "morning") : undefined, notes: d.notes, paused: f.paused ? f.paused.checked : false, demo: false, order: c.order ?? Store.all("chore").length }));
           s.close(); ui.toast(isNew ? "Chore added" : "Chore saved");
         };
         const del = el.querySelector("[data-del]");
