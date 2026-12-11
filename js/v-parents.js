@@ -1,0 +1,316 @@
+/* ==========================================================================
+   MOM & DAD — PIN-protected parent corner for Levi's emotional check-ins,
+   love notes & letters, check-in questions, rewards, and extra stars.
+   No PIN is ever stored in public code; parents set their own 4-digit PIN
+   on first open and a salted SHA-256 hash is synced in Store.settings().
+   ========================================================================== */
+(function () {
+  "use strict";
+  const H = window.H, U = H.U, Store = H.Store, L = H.L, ui = H.ui, I = H.icon;
+  const KID = "levi";
+  const st = { unlocked: false, buf: "", confirmBuf: "", step: "enter", err: "" };
+
+  /* Auto-lock whenever leaving #parents so the shared iPad stays private */
+  addEventListener("hashchange", () => {
+    if (!/^#parents(\/|$)/.test(location.hash)) { st.unlocked = false; st.buf = ""; st.confirmBuf = ""; st.step = "enter"; st.err = ""; }
+  });
+
+  /* Salted SHA-256 (with deterministic fallback if crypto.subtle is unavailable) */
+  const hashPin = async (pin, salt) => {
+    const text = salt + ":" + pin;
+    if (window.crypto && crypto.subtle) {
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+    let h = 2166136261;
+    for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return "f_" + (h >>> 0).toString(16);
+  };
+
+  /* ---------- PIN Pad UI ---------- */
+  const pinScreen = () => {
+    const hasPin = !!Store.settings().parentPinHash;
+    const title = !hasPin
+      ? (st.step === "confirm" ? "Confirm your 4-digit PIN" : "Create a Mom & Dad PIN")
+      : (st.step === "change_old" ? "Enter current PIN" : st.step === "change_new" ? "Enter new 4-digit PIN" : st.step === "change_confirm" ? "Confirm new 4-digit PIN" : "Mom & Dad");
+    const sub = !hasPin
+      ? (st.step === "confirm" ? "Enter the same 4 digits again." : "Pick a 4-digit PIN to keep Levi’s rewards, notes, and feelings private.")
+      : "Enter your 4-digit PIN to unlock.";
+    const dots = Array.from({ length: 4 }, (_, i) => `<span class="pin-dot ${i < st.buf.length ? "on" : ""}"></span>`).join("");
+    const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "⌫"];
+    return `<div class="pin-wrap">
+      <div class="card pin-card">
+        <div class="pin-ico">🔒</div>
+        <h1 class="h1" style="margin:6px 0 4px">${title}</h1>
+        <p class="small muted" style="margin:0 0 18px">${sub}</p>
+        <div class="pin-dots" aria-label="${st.buf.length} of 4 digits entered">${dots}</div>
+        ${st.err ? `<div class="pin-err">${U.esc(st.err)}</div>` : `<div class="pin-err"></div>`}
+        <div class="pin-pad">${keys.map((k) => `<button type="button" class="pin-key ${k === "C" || k === "⌫" ? "fn" : ""}" data-act="pinKey" data-k="${k}">${k}</button>`).join("")}</div>
+      </div>
+    </div>`;
+  };
+
+  H.act("pinKey", async (el) => {
+    const k = el.dataset.k;
+    st.err = "";
+    if (k === "C") { st.buf = ""; H.render(); return; }
+    if (k === "⌫") { st.buf = st.buf.slice(0, -1); H.render(); return; }
+    if (st.buf.length >= 4) return;
+    st.buf += k;
+    if (st.buf.length < 4) { H.render(); return; }
+
+    const s = Store.settings();
+    if (!s.parentPinHash || st.step === "change_new" || st.step === "confirm" || st.step === "change_confirm") {
+      if (st.step === "enter" || st.step === "change_new") {
+        st.confirmBuf = st.buf;
+        st.buf = "";
+        st.step = st.step === "change_new" ? "change_confirm" : "confirm";
+        H.render();
+        return;
+      }
+      if (st.buf !== st.confirmBuf) {
+        st.err = "Those PINs didn’t match. Try again.";
+        st.buf = ""; st.confirmBuf = "";
+        st.step = s.parentPinHash ? "change_new" : "enter";
+        H.render();
+        return;
+      }
+      const salt = U.uid() + Date.now().toString(36);
+      const hash = await hashPin(st.buf, salt);
+      Store.put("settings", Object.assign({}, s, { parentPinSalt: salt, parentPinHash: hash }));
+      st.buf = ""; st.confirmBuf = ""; st.step = "enter"; st.unlocked = true;
+      ui.toast("Mom & Dad PIN saved 🔒");
+      H.render();
+      return;
+    }
+
+    const hash = await hashPin(st.buf, s.parentPinSalt || "");
+    if (hash === s.parentPinHash) {
+      st.buf = "";
+      if (st.step === "change_old") { st.step = "change_new"; H.render(); return; }
+      st.unlocked = true;
+      H.render();
+    } else {
+      st.err = "Wrong PIN. Try again.";
+      st.buf = "";
+      H.render();
+    }
+  });
+
+  H.act("parentLock", () => { st.unlocked = false; st.buf = ""; st.step = "enter"; H.render(); });
+  H.act("parentChangePin", () => { st.unlocked = false; st.buf = ""; st.confirmBuf = ""; st.step = "change_old"; st.err = ""; H.render(); });
+
+  /* ---------- Moods & Check-Ins ---------- */
+  const MOOD_META = {
+    happy: ["😄", "Happy"], excited: ["🤩", "Excited"], calm: ["😌", "Calm"], tired: ["😴", "Tired"],
+    sad: ["😢", "Sad"], worried: ["😟", "Worried"], mad: ["😠", "Mad"], silly: ["🤪", "Silly"],
+  };
+  const moodsSection = () => {
+    const cut = Date.now() - 14 * 864e5;
+    const list = Store.all("mood", (x) => x.who === KID && x.at >= cut).sort((a, b) => b.at - a.at).slice(0, 20);
+    const urgent = list.filter((x) => (x.hug || x.talk || x.mood === "sad" || x.mood === "worried" || x.mood === "mad") && !x.seen);
+    return `<section class="card">
+      <div class="card-head">
+        <div><div class="eyebrow">Emotional Check-In</div><div class="h2">💛 How Levi Is Feeling</div></div>
+        <span class="chip">${list.length} in last 14 days</span>
+      </div>
+      ${urgent.length ? `<div class="gbanner warn" style="margin-bottom:14px"><span class="gb-i">🤗</span><div class="grow">
+        <div class="gb-h">Levi shared a big feeling${urgent.some((x) => x.hug || x.talk) ? " & asked for you" : ""}</div>
+        <div class="small muted">${urgent.map((x) => {
+          const m = MOOD_META[x.mood] || ["💛", x.mood];
+          const req = [x.hug && "asked for a hug 🤗", x.talk && "wants to talk 💬"].filter(Boolean).join(" & ");
+          return `${m[0]} ${m[1]}${x.why ? ` (${U.esc(x.why)})` : ""}${req ? ` · <b>${req}</b>` : ""}`;
+        }).join(" · ")}</div>
+      </div><button class="btn sm primary" data-act="parentMoodSeenAll">Got it ✓</button></div>` : ""}
+      <div class="list">${list.length ? list.map((x) => {
+        const m = MOOD_META[x.mood] || ["💛", x.mood];
+        const d = new Date(x.at);
+        const tags = [x.hug && "🤗 Hug", x.talk && "💬 Talk"].filter(Boolean).join(" · ");
+        return `<div class="item">
+          <span style="font-size:28px">${m[0]}</span>
+          <div class="grow">
+            <div class="title">${m[1]}${x.why ? ` · <span class="muted" style="font-weight:500">${U.esc(x.why)}</span>` : ""}</div>
+            ${x.note ? `<div class="small" style="margin:2px 0">“${U.esc(x.note)}”</div>` : ""}
+            <div class="small muted">${U.relDay(d)} at ${d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}${tags ? ` · <b style="color:var(--terra)">${tags}</b>` : ""}</div>
+          </div>
+          ${!x.seen && (x.hug || x.talk || x.mood === "sad" || x.mood === "worried" || x.mood === "mad") ? `<button class="btn sm" data-act="parentMoodSeen" data-id="${x.id}">Got it</button>` : x.seen ? `<span class="chip ok">Seen ✓</span>` : ""}
+        </div>`;
+      }).join("") : `<div class="empty" style="padding:16px">No mood check-ins yet. Levi can tap his feelings anytime on his page.</div>`}</div>
+    </section>`;
+  };
+  H.act("parentMoodSeen", (el) => Store.patch(el.dataset.id, { seen: Date.now() }));
+  H.act("parentMoodSeenAll", () => {
+    Store.all("mood", (x) => x.who === KID && !x.seen).forEach((x) => Store.patch(x.id, { seen: Date.now() }));
+    ui.toast("Marked as seen 💛");
+  });
+
+  /* ---------- Notes & Letters to Levi ---------- */
+  const NOTE_TEMPLATES = [
+    ["🌟", "So proud of you!", "I noticed how hard you tried today. You make our family brighter every single day!"],
+    ["💛", "Love you big!", "Just wanted to remind you that Mom and Dad love you no matter what. You’re amazing!"],
+    ["🦁", "Be brave today!", "Remember Joshua 1:9 — God is with you wherever you go, and we’re cheering for you!"],
+    ["🤗", "Sending a giant hug!", "Can’t wait to give you a huge squeeze and hear all about your day!"],
+  ];
+  const notesSection = () => {
+    const notes = Store.all("parentnote", (x) => x.who === KID).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.at - a.at).slice(0, 12);
+    return `<section class="card">
+      <div class="card-head">
+        <div><div class="eyebrow">Encourage &amp; Connect</div><div class="h2">💌 Notes &amp; Letters to Levi</div></div>
+        <button class="btn sm primary" data-act="newParentNote">${I.plus} Write note</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        ${NOTE_TEMPLATES.map(([e, t], i) => `<button type="button" class="btn sm ghost" data-act="quickParentNote" data-i="${i}">${e} ${U.esc(t)}</button>`).join("")}
+      </div>
+      <div class="list">${notes.length ? notes.map((n) => {
+        const by = H.member(n.by);
+        return `<div class="item tap" data-act="editParentNote" data-id="${n.id}">
+          <span style="font-size:28px">${n.emoji || "💌"}</span>
+          <div class="grow">
+            <div class="title">${U.esc(n.title || "Note to Levi")} ${n.pinned ? `<span class="chip">Pinned 📌</span>` : ""}</div>
+            <div class="small muted">${U.esc((n.body || "").slice(0, 90))}${(n.body || "").length > 90 ? "…" : ""}</div>
+            <div class="small muted" style="margin-top:2px">From ${U.esc((by && by.name) || "Mom/Dad")} · ${U.relDay(new Date(n.at))} · ${n.seenAt ? `<b style="color:var(--forest)">Read by Levi ✓</b>` : "Waiting for Levi 💌"}</div>
+          </div>
+        </div>`;
+      }).join("") : `<div class="empty" style="padding:16px">Send Levi a love note or letter—it pops up right at the top of his page!</div>`}</div>
+    </section>`;
+  };
+  const noteForm = (n = {}) => {
+    const isNew = !n.id, me = H.me(), defBy = n.by || (["ben", "brittney"].includes(me) ? me : "ben");
+    ui.sheet({
+      title: isNew ? "Write a note to Levi 💌" : "Edit note", eyebrow: "Appears on Levi’s page",
+      body: `<form id="pnf">
+        <div class="row2">
+          <div class="field"><label>From</label><select class="input" name="by"><option value="ben" ${defBy === "ben" ? "selected" : ""}>Dad</option><option value="brittney" ${defBy === "brittney" ? "selected" : ""}>Mom</option></select></div>
+          <div class="field"><label>Icon</label>${ui.emojiPicker("emoji", n.emoji || "💌", ["💌", "💛", "🌟", "🦁", "🙏", "🤗", "🎉", "🏆", "❤️", "🍪"])}</div>
+        </div>
+        <div class="field"><label>Title</label><input class="input" name="title" required maxlength="60" value="${U.esc(n.title || "")}" placeholder="A note from Dad…"></div>
+        <div class="field"><label>Your message or letter</label><textarea class="input" name="body" rows="4" required maxlength="600" placeholder="Write something encouraging, loving, or fun for Levi to read…">${U.esc(n.body || "")}</textarea></div>
+        <div class="field"><label style="display:flex;align-items:center;gap:10px"><input type="checkbox" class="check" name="pinned" ${n.pinned ? "checked" : ""}> Pin to top of Levi’s letters</label></div>
+      </form>`,
+      foot: `${!isNew ? `<button class="btn danger" data-del>${I.trash}</button>` : ""}<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Send to Levi 💌</button></div>`,
+      onMount: (el, s) => {
+        const f = el.querySelector("#pnf");
+        el.querySelector("[data-save]").onclick = () => {
+          if (!f.reportValidity()) return;
+          const d = ui.formData(f);
+          Store.put("parentnote", Object.assign({}, n, { who: KID, by: d.by || defBy, emoji: d.emoji || "💌", title: d.title.trim(), body: d.body.trim(), pinned: !!f.pinned.checked, at: n.at || Date.now() }));
+          s.close(); ui.toast("Sent to Levi’s page 💌");
+        };
+        const del = el.querySelector("[data-del]"); if (del) del.onclick = () => { s.close(); ui.softDelete(n.id, "Note removed"); };
+      },
+    });
+  };
+  H.act("newParentNote", () => noteForm({}));
+  H.act("editParentNote", (el) => noteForm(Store.get(el.dataset.id)));
+  H.act("quickParentNote", (el) => { const [emoji, title, body] = NOTE_TEMPLATES[+el.dataset.i] || NOTE_TEMPLATES[0]; noteForm({ emoji, title, body }); });
+
+  /* ---------- Check-in Questions for Levi ---------- */
+  const Q_PROMPTS = [
+    ["What was the best part of your day?", "Playing, Family time, School, Laughing, Something else"],
+    ["Did anything feel hard or tricky today?", "Schoolwork, A friend, Listening, Sharing, Nothing today!"],
+    ["What are you thankful for today?", "Family, Friends, Food, Playtime, Jesus"],
+    ["How can Mom or Dad help you today?", "A hug, Help with homework, Play together, Just listen"],
+  ];
+  const questionsSection = () => {
+    const qs = Store.all("parentq", (x) => x.who === KID).sort((a, b) => b.at - a.at).slice(0, 12);
+    return `<section class="card">
+      <div class="card-head">
+        <div><div class="eyebrow">Build Emotional Intelligence</div><div class="h2">💬 Questions for Levi</div></div>
+        <button class="btn sm primary" data-act="newParentQ">${I.plus} Ask question</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        ${Q_PROMPTS.map(([q], i) => `<button type="button" class="btn sm ghost" data-act="quickParentQ" data-i="${i}">💬 ${U.esc(q)}</button>`).join("")}
+      </div>
+      <div class="list">${qs.length ? qs.map((q) => {
+        const by = H.member(q.by);
+        return `<div class="item">
+          <span style="font-size:26px">${q.answer || q.answerChip ? "💛" : "💬"}</span>
+          <div class="grow">
+            <div class="title">${U.esc(q.question)}</div>
+            ${q.answer || q.answerChip ? `<div class="small" style="margin:3px 0;color:var(--forest);font-weight:600">Levi answered: ${q.answerChip ? `[${U.esc(q.answerChip)}] ` : ""}${U.esc(q.answer || "")}</div>`
+              : `<div class="small muted">Waiting for Levi’s answer…</div>`}
+            <div class="small muted">Asked by ${U.esc((by && by.name) || "Mom/Dad")} · ${U.relDay(new Date(q.at))}</div>
+          </div>
+          <button class="btn sm ghost" data-act="delParentQ" data-id="${q.id}" aria-label="Remove">${I.trash}</button>
+        </div>`;
+      }).join("") : `<div class="empty" style="padding:16px">Ask Levi a question! It shows up on his page with easy tap-to-answer choices.</div>`}</div>
+    </section>`;
+  };
+  const qForm = (q = {}) => {
+    const me = H.me(), defBy = q.by || (["ben", "brittney"].includes(me) ? me : "ben");
+    ui.sheet({
+      title: "Ask Levi a question 💬", eyebrow: "Shows on his page",
+      body: `<form id="pqf">
+        <div class="field"><label>From</label><select class="input" name="by"><option value="ben" ${defBy === "ben" ? "selected" : ""}>Dad</option><option value="brittney" ${defBy === "brittney" ? "selected" : ""}>Mom</option></select></div>
+        <div class="field"><label>Question</label><input class="input" name="question" required maxlength="120" value="${U.esc(q.question || "")}" placeholder="What made you smile today?"></div>
+        <div class="field"><label>Quick-pick choices (optional, comma-separated)</label><input class="input" name="chips" maxlength="160" value="${U.esc((q.chips || []).join(", "))}" placeholder="Playing, School, Family time, Something else"></div>
+      </form>`,
+      foot: `<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Ask Levi 💬</button></div>`,
+      onMount: (el, s) => {
+        const f = el.querySelector("#pqf");
+        el.querySelector("[data-save]").onclick = () => {
+          if (!f.reportValidity()) return;
+          const d = ui.formData(f);
+          const chips = (d.chips || "").split(",").map((x) => x.trim()).filter(Boolean).slice(0, 6);
+          Store.put("parentq", { who: KID, by: d.by || defBy, question: d.question.trim(), chips, at: Date.now() });
+          s.close(); ui.toast("Question posted to Levi’s page 💬");
+        };
+      },
+    });
+  };
+  H.act("newParentQ", () => qForm({}));
+  H.act("quickParentQ", (el) => { const [question, chips] = Q_PROMPTS[+el.dataset.i] || Q_PROMPTS[0]; qForm({ question, chips: chips.split(",").map((x) => x.trim()) }); });
+  H.act("delParentQ", (el) => ui.softDelete(el.dataset.id, "Question removed"));
+
+  /* ---------- Rewards & Extra Stars (moved from Chores) ---------- */
+  const rewardsSection = () => {
+    H.checkLeviMilestones && H.checkLeviMilestones({ quiet: true });
+    const st2 = L.stars(KID);
+    const rewards = Store.all("reward", (r) => r.who === KID).sort((a, b) => a.cost - b.cost);
+    const bonuses = Store.all("bonusstar", (x) => x.who === KID).sort((a, b) => b.at - a.at).slice(0, 6);
+    return `<section class="card">
+      <div class="card-head">
+        <div><div class="eyebrow">Rewards &amp; Milestones</div><div class="h2">🎁 Levi’s Rewards &amp; Extra Stars</div></div>
+        <div class="r"><span class="chip ok">⭐ ${st2.earned} earned</span><button class="btn sm" data-act="giveBonusStars">⭐ Give extra stars</button><button class="btn sm primary" data-act="newReward" data-who="levi">${I.plus} Add reward</button></div>
+      </div>
+      <div class="grid" style="grid-template-columns:1fr 1fr;align-items:start;gap:18px">
+        <div>
+          <div class="h3" style="margin:0 0 8px">🎁 Milestone Rewards</div>
+          <div class="list">${rewards.length ? rewards.map((r) => {
+            const hit = st2.earned >= r.cost;
+            return `<div class="item tap" data-act="editReward" data-id="${r.id}">
+              <span style="font-size:26px">${r.emoji || "🎁"}</span>
+              <div class="grow"><div class="title">${U.esc(r.title)}</div><div class="small muted">${r.cost} ⭐ milestone</div></div>
+              <span class="chip ${hit ? "ok" : ""}">${hit ? "Earned ✓" : `${r.cost - st2.earned} to go`}</span>
+            </div>`;
+          }).join("") : `<div class="empty" style="padding:14px">No rewards yet. Add one for Levi to work toward!</div>`}</div>
+        </div>
+        <div>
+          <div class="h3" style="margin:0 0 8px">💛 Recent Extra Stars</div>
+          <div class="list">${bonuses.length ? bonuses.map((b) => {
+            const by = H.member(b.by);
+            return `<div class="item">${ui.avatar(by, 34)}<div class="grow"><div class="title">+${b.stars} ⭐${b.note ? ` · ${U.esc(b.note)}` : ""}</div><div class="small muted">From ${U.esc((by && by.name) || "Mom/Dad")} · ${U.relDay(new Date(b.at))}</div></div><button class="btn sm ghost" data-act="undoBonusStar" data-id="${b.id}">Undo</button></div>`;
+          }).join("") : `<div class="empty" style="padding:14px">Reward helpfulness or a great attitude with extra stars + a note why.</div>`}</div>
+        </div>
+      </div>
+    </section>`;
+  };
+
+  /* ---------- Main Mom & Dad View ---------- */
+  H.view("parents", () => {
+    if (!st.unlocked) return pinScreen();
+    return `<div class="page-head">
+        <div><div class="eyebrow">Private · Mom &amp; Dad</div><h1 class="display">Levi’s Heart &amp; Rewards</h1></div>
+        <div class="actions">
+          <button class="btn" data-act="parentChangePin">🔑 Change PIN</button>
+          <button class="btn primary" data-act="parentLock">🔒 Lock</button>
+        </div>
+      </div>
+      <div class="stack" style="display:flex;flex-direction:column;gap:18px">
+        ${moodsSection()}
+        ${notesSection()}
+        ${questionsSection()}
+        ${rewardsSection()}
+      </div>`;
+  });
+})();

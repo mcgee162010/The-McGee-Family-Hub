@@ -139,7 +139,7 @@
     if (arg === "levi") st.tab = "levi"; else if (arg === "history") st.tab = "history"; else if (arg === "week") st.tab = "week"; else if (!arg) st.tab = ["levi", "history", "week"].includes(st.tab) ? st.tab : "all";
     const today = U.today(), wk = L.weekStats(st.tab === "week" ? st.monday : today);
     const head = `<div class="page-head"><div><div class="eyebrow">Chores</div><h1 class="display">Teamwork makes the dream work</h1></div>
-        <div class="actions"><button class="btn" data-act="giveBonusStars">⭐ Extra stars</button><button class="btn primary big" data-act="newChore">${I.plus} New chore</button></div></div>
+        <div class="actions"><button class="btn primary big" data-act="newChore">${I.plus} New chore</button></div></div>
       <div class="seg" style="margin-bottom:18px">${[["all", "All chores"], ["week", "📅 Week view"], ["levi", "⭐ Levi’s board"], ["history", "History"]].map(([k, l]) => `<button class="${st.tab === k ? "on" : ""}" data-act="choreTab" data-t="${k}">${l}</button>`).join("")}</div>`;
     if (st.tab === "levi") return head + H.kidBoard();
     if (st.tab === "history") return head + historyTab();
@@ -157,8 +157,7 @@
         return `<section class="card csec">
           <div class="csec-h"><span class="ce">${e}</span><h2 class="h2">${label}</h2>${kind === "asneeded" ? `<span class="chip">${list.length}</span>` : `<span class="chip ${left ? "" : "ok"}">${left ? `${left} to do` : "All done ✓"}</span>`}</div>
           ${list.length ? `<div class="clist">${list.map((c) => row(c, kind, today)).join("")}</div>` : `<div class="cempty">${kind === "asneeded" ? "Things you do whenever they come up (laundry, air filters) go here." : "Nothing here."} <button class="link" data-act="newChoreFreq" data-f="${kind === "today" ? "daily" : kind}">Add one</button></div>`}
-        </section>`; }).join("")}</div>
-      ${leviAdminCard()}`;
+        </section>`; }).join("")}</div>`;
   });
   H.act("choreTab", (el) => { if (el.dataset.t === "levi") { H.go("levi"); return; } st.tab = el.dataset.t; H.go(st.tab === "all" ? "chores" : "chores/" + st.tab); H.render(); });
   H.act("choreWeekNav", (el) => { const dir = +el.dataset.dir; st.monday = dir === 0 ? U.monday(U.today()) : U.addDays(st.monday, dir * 7); H.render(); });

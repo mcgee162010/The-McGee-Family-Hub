@@ -295,10 +295,13 @@
         </div>
         <div class="lv-breathe" hidden><div class="lv-bubble"></div><div class="lv-breathe-t">Breathe in…</div></div>
         <p class="lv-verse-s">“When I am afraid, I put my trust in you.” <span>Psalm 56:3</span></p>` : ""}
+        <div class="field" style="margin-top:14px"><label style="font:700 14px var(--round);color:#7A5A22">Want to tell Mom &amp; Dad anything else? (optional)</label><input class="input lv-in" id="moodNote" maxlength="140" placeholder="Type or use the mic 🎤…" autocomplete="off"></div>
       </div>`,
       foot: `<div class="r"><button class="btn primary" data-close>Done</button></div>`,
       onMount: (box) => {
         box.querySelectorAll("[data-why]").forEach((b) => (b.onclick = () => { box.querySelectorAll("[data-why]").forEach((x) => x.classList.remove("on")); b.classList.add("on"); Store.patch(rec.id, { why: b.dataset.why }); }));
+        const mn = box.querySelector("#moodNote");
+        if (mn) mn.addEventListener("change", () => { const v = mn.value.trim(); if (v) Store.patch(rec.id, { note: v }); });
         const ask = (what, b, msg) => { Store.patch(rec.id, { [what]: true }); b.classList.add("on"); b.querySelector("small").textContent = msg; };
         const hug = box.querySelector("[data-hug]"); if (hug) hug.onclick = () => ask("hug", hug, "Sent! A hug is on the way 💛");
         const talk = box.querySelector("[data-talk]"); if (talk) talk.onclick = () => ask("talk", talk, "Sent! We’ll come talk 💛");
@@ -464,6 +467,82 @@
     });
   });
 
+  /* ---------- Love Notes & Letters + Questions from Mom & Dad ---------- */
+  const notesCard = () => {
+    const cut = Date.now() - 10 * 864e5;
+    const notes = Store.all("parentnote", (x) => x.who === KID && (x.pinned || !x.seenAt || x.at >= cut)).sort((a, b) => (!a.seenAt ? 1 : 0) - (!b.seenAt ? 1 : 0) || (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.at - a.at).slice(0, 4);
+    if (!notes.length) return "";
+    const unread = notes.filter((n) => !n.seenAt).length;
+    return `<section class="lv-card lv-letters"><div class="grow">
+      <div class="lv-lt"><div class="lv-lbl">💌 Notes &amp; Letters from Mom &amp; Dad</div>${unread ? `<span class="lv-new-pill">${unread} new!</span>` : ""}</div>
+      <div class="lv-letter-list">${notes.map((n) => {
+        const by = H.member(n.by);
+        return `<button type="button" class="lv-letter ${n.seenAt ? "" : "unread"}" data-act="levOpenNote" data-id="${n.id}">
+          <span class="lv-le">${n.emoji || "💌"}</span>
+          <div class="grow"><div class="lv-lt-t">${U.esc(n.title || "A note for you")}</div><div class="lv-s" style="margin:2px 0 0">From ${U.esc((by && by.name) || "Mom & Dad")} · ${n.seenAt ? "Tap to read again" : "Tap to open! ✨"}</div></div>
+          <span class="lv-lgo">${n.seenAt ? "💛" : "Open →"}</span>
+        </button>`;
+      }).join("")}</div>
+    </div></section>`;
+  };
+  H.act("levOpenNote", (el) => {
+    const n = Store.get(el.dataset.id); if (!n) return;
+    const by = H.member(n.by);
+    ui.sheet({
+      title: `${n.emoji || "💌"} ${n.title || "A note for you"}`,
+      eyebrow: `From ${(by && by.name) || "Mom & Dad"}, with love`,
+      body: `<div class="lv-letter-body">${U.esc(n.body || "").replace(/\n/g, "<br>")}</div>`,
+      foot: `<div class="r"><button class="btn primary" data-hug-back>${n.seenAt ? "💛 Send another hug!" : "💛 I read it! Send a hug back"}</button></div>`,
+      onMount: (box, s) => {
+        box.querySelector("[data-hug-back]").onclick = () => {
+          Store.patch(n.id, { seenAt: n.seenAt || Date.now(), hugBack: Date.now() });
+          s.close();
+          fx(55, `Hug sent to ${(by && by.name) || "Mom & Dad"}! 💛`);
+        };
+      },
+    });
+  });
+
+  const questionsCard = () => {
+    const today = U.iso(U.today());
+    const qs = Store.all("parentq", (x) => x.who === KID && (!x.answer && !x.answerChip || U.iso(new Date(x.answeredAt || x.at)) === today)).sort((a, b) => (a.answer || a.answerChip ? 1 : 0) - (b.answer || b.answerChip ? 1 : 0) || b.at - a.at).slice(0, 3);
+    if (!qs.length) return "";
+    return `<section class="lv-card lv-qcard"><div class="grow">
+      <div class="lv-lt"><div class="lv-lbl">💬 Questions from Mom &amp; Dad</div></div>
+      ${qs.map((q) => {
+        const by = H.member(q.by), answered = !!(q.answer || q.answerChip);
+        return `<div class="lv-qitem">
+          <div class="lv-qh">${U.esc((by && by.name) || "Mom & Dad")} asks: <b>${U.esc(q.question)}</b></div>
+          ${answered ? `<div class="lv-qans">💛 You said: <b>${q.answerChip ? U.esc(q.answerChip) : ""}${q.answerChip && q.answer ? " — " : ""}${U.esc(q.answer || "")}</b></div>`
+            : `${q.chips && q.chips.length ? `<div class="lv-chips" style="margin:8px 0">${q.chips.map((c) => `<button type="button" class="lv-chip" data-act="levAnsChip" data-id="${q.id}" data-c="${U.esc(c)}">${U.esc(c)}</button>`).join("")}</div>` : ""}
+              <button type="button" class="lv-btn" style="margin-top:6px;min-height:44px;font-size:16px" data-act="levAnsWrite" data-id="${q.id}">💬 Answer in my own words</button>`}
+        </div>`;
+      }).join("")}
+    </div></section>`;
+  };
+  H.act("levAnsChip", (el) => {
+    const q = Store.get(el.dataset.id); if (!q) return;
+    Store.patch(q.id, { answerChip: el.dataset.c, answeredAt: Date.now() });
+    fx(35, "Sent to Mom & Dad! 💛");
+  });
+  H.act("levAnsWrite", (el) => {
+    const q = Store.get(el.dataset.id); if (!q) return;
+    const by = H.member(q.by);
+    const s = ui.sheet({
+      title: q.question, eyebrow: `${(by && by.name) || "Mom & Dad"} wants to know`,
+      body: `<form id="aqf"><textarea class="input lv-in" name="answer" rows="3" required maxlength="240" placeholder="Type or tap the mic 🎤 to share…"></textarea></form>`,
+      foot: `<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Send to Mom &amp; Dad 💛</button></div>`,
+      onMount: (box) => {
+        const f = box.querySelector("#aqf");
+        box.querySelector("[data-save]").onclick = () => {
+          if (!f.reportValidity()) return;
+          Store.patch(q.id, { answer: f.answer.value.trim(), answeredAt: Date.now() });
+          s.close(); fx(40, "Sent to Mom & Dad! 💛");
+        };
+      },
+    });
+  });
+
   H.view("levi", () => {
     const m = H.member(KID); if (!m) return `<div class="empty">Levi isn’t set up on this device yet.</div>`;
     const snow = U.today().getMonth() === 11 ? `<div class="lv-snowfall" aria-hidden="true">${Array.from({ length: 16 }, (_, i) => `<i style="--x:${(i * 6.3 + 2) % 100}%;--d:${7 + (i % 5) * 1.6}s;--w:${-(i % 7) * 1.3}s;--s:${12 + (i % 4) * 5}px">${i % 4 ? "❄" : "✦"}</i>`).join("")}</div>` : "";
@@ -475,6 +554,8 @@
       <div class="lv-hello">${ui.avatar(m, 72)}<div><div class="lv-hi">${hello}, ${U.esc(m.name)}! <span class="lv-wave" aria-hidden="true">👋</span></div><div class="lv-s">${U.fmtDate(U.today(), { weekday: "long", month: "long", day: "numeric" })}</div></div>
         <button type="button" class="lv-stars" data-act="levParty" aria-label="${stars} stars">⭐ <b class="num">${stars}</b></button></div>
       ${xmas()}
+      ${notesCard()}
+      ${questionsCard()}
       ${moodCard()}
       <div class="lv-grid">${myWeek()}${birthday()}${encourage()}${funRow()}${wordCard()}</div>
       ${rateCards()}

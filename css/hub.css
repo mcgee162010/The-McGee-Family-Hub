@@ -1512,3 +1512,31 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 .lv-wk span { opacity: .7; margin-left: 4px; }
 .lv-wsheet .input { font-size: 18px; }
 @media (max-width: 900px) { .lv-moves { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* ---------- Mom & Dad PIN + Levi's Letters & Questions ---------- */
+.pin-wrap { display: flex; justify-content: center; align-items: center; min-height: 68vh; padding: 12px; }
+.pin-card { max-width: 360px; width: 100%; text-align: center; padding: 28px 24px; }
+.pin-ico { font-size: 42px; line-height: 1; }
+.pin-dots { display: flex; justify-content: center; gap: 14px; margin: 8px 0 8px; }
+.pin-dot { width: 16px; height: 16px; border-radius: 99px; border: 2px solid var(--sage); background: transparent; transition: .15s; }
+.pin-dot.on { background: var(--forest); border-color: var(--forest); transform: scale(1.1); }
+.pin-err { min-height: 22px; font: 600 14px var(--sans); color: var(--terra); margin-bottom: 10px; }
+.pin-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 260px; margin: 0 auto; }
+.pin-key { min-height: 56px; border-radius: 16px; border: 1px solid var(--line); background: var(--card-solid); color: var(--ink); font: 700 22px var(--round); cursor: pointer; box-shadow: var(--shadow-1); }
+.pin-key:active { transform: scale(.95); }
+.pin-key.fn { background: var(--bg-2); font-size: 18px; color: var(--ink-2); }
+
+.lv-letters { background: linear-gradient(155deg, #FFE4EC, #FFF2DA); align-items: flex-start; }
+.lv-new-pill { background: #E04F6D; color: #fff; font: 800 12px var(--round); padding: 4px 10px; border-radius: 99px; }
+.lv-letter-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.lv-letter { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 14px 16px; border-radius: 18px; border: 1.5px solid #F3C4D0; background: rgba(255,255,255,.82); color: #3F2E14; cursor: pointer; font-family: var(--round); min-height: 56px; }
+.lv-letter.unread { background: #fff; border-color: #E58E3A; box-shadow: 0 4px 14px rgba(229,142,58,.18); }
+.lv-le { font-size: 32px; line-height: 1; flex: none; }
+.lv-lt-t { font: 800 18px/1.2 var(--round); color: #3F2E14; }
+.lv-lgo { flex: none; font: 800 14px var(--round); color: #C2536A; margin-left: auto; }
+.lv-letter-body { font: 600 19px/1.55 var(--round); color: var(--ink); background: var(--bg-2); border-radius: 18px; padding: 18px; }
+
+.lv-qcard { background: linear-gradient(155deg, #E2F1FA, #EAF6EA); align-items: flex-start; }
+.lv-qitem { background: rgba(255,255,255,.82); border-radius: 18px; padding: 14px 16px; margin-top: 10px; }
+.lv-qh { font: 700 17px/1.35 var(--round); color: #244052; }
+.lv-qans { margin-top: 6px; font: 700 15px var(--round); color: #2F6E42; }

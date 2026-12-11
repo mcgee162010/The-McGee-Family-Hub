@@ -26,7 +26,7 @@
   /* ---------- Navigation ---------- */
   const NAV = [
     ["home", "Home", I.home], ["levi", "Levi", I.star || I.home], ["calendar", "Calendar", I.cal], ["goals", "Goals", I.goal], ["meals", "Meals", I.meal],
-    ["grocery", "Grocery", I.cart], ["fitness", "Fitness", I.fit], ["chores", "Chores", I.chore], ["music", "Music", I.music], ["routines", "Routines", I.routine, true],
+    ["grocery", "Grocery", I.cart], ["fitness", "Fitness", I.fit], ["chores", "Chores", I.chore], ["music", "Music", I.music], ["parents", "Mom & Dad", I.heart], ["routines", "Routines", I.routine, true],
     ["memories", "Memories", I.memory, true], ["settings", "Settings", I.gear],
   ];
   /* iPhone tab bar: 5 tabs (HIG), the rest live under More */
