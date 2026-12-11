@@ -50,6 +50,8 @@
   };
 
   /* Toggle a chore for the current period (or a specific date). Records who + when. */
+  /* Completion time: now for today; a sensible time on that day for catch-up (morning 8 AM, bedtime 8 PM, else 5 PM) */
+  const stamp = (c, d) => (U.sameDay(d, U.today()) ? Date.now() : new Date(d.getFullYear(), d.getMonth(), d.getDate(), c.when === "morning" ? 8 : c.when === "bedtime" ? 20 : 17).getTime());
   H.toggleChore = async (choreId, { by, date } = {}) => {
     const c = Store.get(choreId); if (!c) return;
     if (c.freq === "asneeded") return H.actions.logChore({ dataset: { id: c.id } });
@@ -58,7 +60,7 @@
     let who = by || (c.who !== "family" ? c.who : null);
     if (!who) { const me = H.me(); who = me !== "family" ? me : await H.pickMe(); if (!who) return; }
     const per = L.period(c, d) || "x" + Date.now();
-    Store.put("done", { id: `done_${c.id}_${per}`, chore: c.id, period: per, by: who, at: Date.now(), stars: c.stars || (c.kid ? 1 : 0) });
+    Store.put("done", { id: `done_${c.id}_${per}`, chore: c.id, period: per, by: who, at: stamp(c, d), stars: c.stars || (c.kid ? 1 : 0) });
     const all = L.todayChores(d), left = all.filter((x) => !L.doneRec(x, d)).length;
     if (c.kid) {
       const hitMilestone = H.checkLeviMilestones();
@@ -121,7 +123,8 @@
   const dueIn = (c) => { if (!c.every) return null; const last = L.lastDone(c); if (!last) return 0; return c.every - U.daysBetween(new Date(last.at), U.today()); };
   H.choreDueIn = dueIn; H.choreCadence = cadLabel;
   /* A chore row: big check / Done button on the left-most tap area, name opens edit */
-  const row = (c, kind, today) => {
+  const row = (c, kind, today, dIso) => {
+    const dAttr = dIso ? ` data-date="${dIso}"` : "";
     const m = H.member(c.who), last = L.lastDone(c);
     const done = kind === "asneeded" ? (last && U.sameDay(new Date(last.at), today) ? last : null) : L.doneRec(c, today);
     const shared = c.who === "family", adults = H.members().filter((x) => !x.baby && !x.kid);
@@ -135,9 +138,9 @@
     const color = (byM || m) ? (byM || m).color : "#3E5E4A";
     const btn = kind === "asneeded"
       ? `<button class="cbtn log ${done ? "on" : ""}" data-act="logChore" data-id="${c.id}" aria-label="Log ${U.esc(c.title)}">${done ? "✓" : "Done"}</button>`
-      : `<button class="cbtn ${done ? "on" : ""}" data-act="toggleChore" data-id="${c.id}" aria-pressed="${!!done}" aria-label="${done ? "Undo" : "Mark done"}: ${U.esc(c.title)}" style="--c:${U.esc(color)}">${done ? "✓" : ""}</button>`;
+      : `<button class="cbtn ${done ? "on" : ""}" data-act="toggleChore" data-id="${c.id}"${dAttr} aria-pressed="${!!done}" aria-label="${done ? "Undo" : "Mark done"}: ${U.esc(c.title)}" style="--c:${U.esc(color)}">${done ? "✓" : ""}</button>`;
     const right = shared && (!done || kind === "asneeded")
-      ? `<div class="cwho">${adults.map((a) => `<button type="button" class="cwho-b" data-act="${kind === "asneeded" ? "logChore" : "toggleChore"}" data-id="${c.id}" data-by="${a.id}" style="--c:${U.esc(a.color)}" title="${U.esc(a.name)} did this">${ui.avatar(a, 24)}<span>${U.esc(a.name)}</span></button>`).join("")}</div>`
+      ? `<div class="cwho">${adults.map((a) => `<button type="button" class="cwho-b" data-act="${kind === "asneeded" ? "logChore" : "toggleChore"}" data-id="${c.id}"${kind === "asneeded" ? "" : dAttr} data-by="${a.id}" style="--c:${U.esc(a.color)}" title="${U.esc(a.name)} did this">${ui.avatar(a, 24)}<span>${U.esc(a.name)}</span></button>`).join("")}</div>`
       : ui.avatar(byM || m, 34);
     return `<div class="crow ${done ? "done" : ""}" style="--c:${U.esc(color)}">
       ${btn}
@@ -152,81 +155,112 @@
     const due = (c) => (kind === "asneeded" ? (dueIn(c) ?? 999) : 0);
     return list.sort((a, b) => isDone(a) - isDone(b) || due(a) - due(b) || (a.order ?? 99) - (b.order ?? 99) || a.title.localeCompare(b.title));
   };
-  const sameName = () => { const seen = {}; Store.all("chore", (c) => !c.paused).forEach((c) => { const k = c.title.trim().toLowerCase(); seen[k] = (seen[k] || 0) + 1; }); return Object.entries(seen).filter(([, n]) => n > 1).map(([k]) => k); };
+  const sameName = () => { const seen = {}; Store.all("chore", (c) => !c.paused).forEach((c) => { const k = [c.title.trim().toLowerCase(), c.who, c.type === "routine" ? c.when || "morning" : "", c.freq].join("|"); seen[k] = (seen[k] || 0) + 1; }); return Object.entries(seen).filter(([, n]) => n > 1).map(([k]) => k.split("|")[0]); };
 
+  const WHEN = { morning: "🌅 Morning routine", anytime: "☀️ Daily routine", bedtime: "🌙 Bedtime routine" };
   H.view("chores", (arg) => {
-    if (arg === "levi") st.tab = "levi"; else if (arg === "history") st.tab = "history"; else if (arg === "week") st.tab = "week"; else if (!arg) st.tab = ["levi", "history", "week"].includes(st.tab) ? st.tab : "all";
-    const today = U.today(), wk = L.weekStats(st.tab === "week" ? st.monday : today);
-    const head = `<div class="page-head"><div><div class="eyebrow">Chores</div><h1 class="display">Teamwork makes the dream work</h1></div>
-        <div class="actions"><button class="btn primary big" data-act="newChore">${I.plus} New chore</button></div></div>
-      <div class="seg" style="margin-bottom:18px">${[["all", "All chores"], ["week", "📅 Week view"], ["levi", "⭐ Levi’s board"], ["history", "History"]].map(([k, l]) => `<button class="${st.tab === k ? "on" : ""}" data-act="choreTab" data-t="${k}">${l}</button>`).join("")}</div>`;
-    if (st.tab === "levi") return head + H.kidBoard();
-    if (st.tab === "history") return head + historyTab();
-    if (st.tab === "week") return head + weekTab(today);
+    st.tab = arg === "today" ? "today" : arg === "history" ? "history" : "week";
+    const today = U.today();
+    const tabs = [["week", "✅ This week"], ["today", "☀️ Today"], ["history", "🕘 History"], ["levi", "⭐ Levi’s board"]];
+    const head = `<div class="page-head ch-head"><div><div class="eyebrow">Teamwork makes the dream work</div><h1 class="display">Chores</h1></div>
+        <div class="actions"><button class="btn primary" data-act="newChore">${I.plus} New chore</button></div></div>
+      <div class="seg ch-tabs" role="tablist">${tabs.map(([k, l]) => `<button role="tab" class="${st.tab === k ? "on" : ""}" aria-selected="${st.tab === k}" data-act="choreTab" data-t="${k}">${l}</button>`).join("")}</div>`;
     const dupes = sameName();
-    const people = H.members().filter((m) => !m.baby);
-    return head + `
-      <div class="chips-sum">
-        <div class="sum-pill"><div class="ring" style="--p:${wk.pct};--s:46px"><span class="num" style="font-size:12px">${wk.pct}%</span></div><div><b>This week</b><div class="small muted">${wk.done} of ${wk.expected} done</div></div></div>
-        ${people.map((m) => `<div class="sum-pill" style="--c:${U.esc(m.color)}">${ui.avatar(m, 40)}<div><b>${U.esc(m.name)}</b><div class="small muted">${wk.byPerson[m.id] || 0} this week${m.kid ? ` · ⭐ ${L.stars(m.id).balance}` : ""}</div></div></div>`).join("")}
-      </div>
-      ${dupes.length ? `<div class="gbanner warn"><span class="gb-i">🧹</span><div class="grow"><div class="gb-h">Some chores are listed twice</div><div class="small muted">${dupes.map((d) => `“${U.esc(d)}”`).join(", ")}. Tap one to edit or delete the extra.</div></div></div>` : ""}
-      <div class="csecs">${SEC.map(([kind, label, e]) => {
-        const list = listFor(kind, today), left = kind === "asneeded" ? list.length : list.filter((c) => !L.doneRec(c, today)).length;
-        return ui.fold("chores_" + kind,
-          `<span class="ce">${e}</span><h2 class="h2">${label}</h2>${kind === "asneeded" ? `<span class="chip">${list.length}</span>` : `<span class="chip ${left ? "" : "ok"}">${left ? `${left} to do` : "All done ✓"}</span>`}`,
-          list.length ? `<div class="clist">${list.map((c) => row(c, kind, today)).join("")}</div>` : `<div class="cempty">${kind === "asneeded" ? "Things you do whenever they come up (laundry, air filters) go here." : "Nothing here."} <button class="link" data-act="newChoreFreq" data-f="${kind === "today" ? "daily" : kind}">Add one</button></div>`,
-          { cls: "card csec", max: "min(60vh, 520px)" }); }).join("")}</div>`;
+    const warn = dupes.length ? `<div class="gbanner warn"><span class="gb-i">🧹</span><div class="grow"><div class="gb-h">Some chores are listed twice</div><div class="small muted">${dupes.map((d) => `“${U.esc(d)}”`).join(", ")}. Tap one to edit or delete the extra.</div></div></div>` : "";
+    if (st.tab === "history") return head + historyTab();
+    if (st.tab === "today") return head + warn + todayList(today);
+    return head + warn + weekGrid(today);
   });
-  H.act("choreTab", (el) => { if (el.dataset.t === "levi") { H.go("levi"); return; } st.tab = el.dataset.t; H.go(st.tab === "all" ? "chores" : "chores/" + st.tab); H.render(); });
+  H.act("choreTab", (el) => { const t = el.dataset.t; if (t === "levi") { H.go("levi"); return; } H.go(t === "week" ? "chores" : "chores/" + t); });
   H.act("choreWeekNav", (el) => { const dir = +el.dataset.dir; st.monday = dir === 0 ? U.monday(U.today()) : U.addDays(st.monday, dir * 7); H.render(); });
+  H.act("choreWho", (el) => { Store.local("choreWho", el.dataset.w); H.render(); });
   H.act("newChoreFreq", (el) => H.choreForm({ freq: el.dataset.f }));
 
-  const weekTab = (today) => {
-    const mon = st.monday, sun = U.addDays(mon, 6), all = Store.all("chore", (c) => !c.paused && c.freq !== "asneeded");
-    const fmt = (d) => d.toLocaleDateString([], { month: "short", day: "numeric" });
-    const days = Array.from({ length: 7 }, (_, i) => U.addDays(mon, i));
-    const dueOn = (d) => all.filter((c) => {
-      if (c.freq === "daily") return L.isDueOn(c, d);
-      if (c.freq === "weekly") return c.days && c.days.length && c.days.includes(d.getDay());
-      if (c.freq === "monthly") return L.isDueOn(c, d);
-      return false;
-    }).sort((a, b) => (!!L.doneRec(a, d)) - (!!L.doneRec(b, d)) || (a.order ?? 99) - (b.order ?? 99) || a.title.localeCompare(b.title));
-    const flex = all.filter((c) => L.anyDay(c)).sort((a, b) => (!!L.doneRec(a, mon)) - (!!L.doneRec(b, mon)) || (a.order ?? 99) - (b.order ?? 99) || a.title.localeCompare(b.title));
-    return `
-      <div class="cweek-bar">
-        <div class="cweek-nav">
-          <button class="btn icon" data-act="choreWeekNav" data-dir="-1" aria-label="Previous week">‹</button>
-          <button class="btn" data-act="choreWeekNav" data-dir="0">This week</button>
-          <button class="btn icon" data-act="choreWeekNav" data-dir="1" aria-label="Next week">›</button>
-          <span class="h2" style="margin:0 0 0 6px">${fmt(mon)} – ${fmt(sun)}</span>
-        </div>
-      </div>
-      <div class="cweek-grid">${days.map((d) => {
-        const isToday = U.sameDay(d, today), list = dueOn(d), doneN = list.filter((c) => L.doneRec(c, d)).length;
-        const iso = U.iso(d);
-        return `<section class="card cday ${isToday ? "today" : ""}">
-          <div class="cday-h">
-            <div><div class="cday-w">${d.toLocaleDateString([], { weekday: "short" })}</div><div class="cday-d">${d.getDate()}</div></div>
-            ${isToday ? `<span class="chip ok">Today</span>` : list.length ? `<span class="chip ${doneN === list.length ? "ok" : ""}">${doneN}/${list.length}</span>` : ""}
-          </div>
-          <div class="cday-list scrollbox" data-keep-scroll="cday_${iso}" style="--max:420px">${list.length ? list.map((c) => {
-            const done = L.doneRec(c, d), m = H.member(c.who), byM = done ? H.member(done.by) : null;
-            const color = (byM || m) ? (byM || m).color : "#3E5E4A";
-            return `<div class="cw-item ${done ? "done" : ""}" style="--c:${U.esc(color)}">
-              <button type="button" class="cw-btn ${done ? "on" : ""}" data-act="toggleChore" data-id="${c.id}" data-date="${iso}" aria-pressed="${!!done}" aria-label="${done ? "Undo" : "Mark done"}: ${U.esc(c.title)}">${done ? "✓" : ""}</button>
-              <button type="button" class="cw-text" data-act="editChore" data-id="${c.id}">
-                <span class="cw-t">${c.emoji ? c.emoji + " " : ""}${U.esc(c.title)}</span>
-                <span class="cw-s">${done ? `✓ ${U.esc(whoName(done.by))}` : (m && m.id !== "family" ? U.esc(m.name) : "Everyone")}</span>
-              </button>
-            </div>`;
-          }).join("") : `<div class="cday-empty">Nothing scheduled</div>`}</div>
-        </section>`;
-      }).join("")}</div>
-      ${flex.length ? (() => { const fl = flex.filter((c) => !L.doneRec(c, mon)).length;
-        return `<div style="margin-top:var(--gap)">${ui.fold("chores_flex", `<span class="ce">📅</span><h2 class="h2">Flexible this week</h2><span class="chip ${fl ? "" : "ok"}">${fl ? `${fl} to do` : "All done ✓"}</span>`,
-          `<div class="clist">${flex.map((c) => row(c, "weekly", mon)).join("")}</div>`, { cls: "card csec", max: "min(60vh, 520px)" })}</div>`; })() : ""}`;
+  /* ---------- Today: today's list on the left, everything else stacked on the right (no ragged gaps) ---------- */
+  const secCard = (kind, label, e, today) => {
+    const list = listFor(kind, today), left = kind === "asneeded" ? list.length : list.filter((c) => !L.doneRec(c, today)).length;
+    return ui.fold("chores_" + kind,
+      `<span class="ce">${e}</span><h2 class="h2">${label}</h2>${kind === "asneeded" ? `<span class="chip">${list.length}</span>` : `<span class="chip ${left ? "" : "ok"}">${left ? `${left} to do` : "All done ✓"}</span>`}`,
+      list.length ? `<div class="clist">${list.map((c) => row(c, kind, today)).join("")}</div>` : `<div class="cempty">${kind === "asneeded" ? "Things you do whenever they come up (laundry, air filters) go here." : "Nothing here."} <button class="link" data-act="newChoreFreq" data-f="${kind === "today" ? "daily" : kind}">Add one</button></div>`,
+      { cls: "card csec", max: "min(62vh, 560px)" });
   };
+  const todayList = (today) => `<div class="csecs">
+      <div>${secCard("today", "Today", "☀️", today)}</div>
+      <div class="csecs-r">${SEC.slice(1).map(([k, l, e]) => secCard(k, l, e, today)).join("")}</div>
+    </div>`;
+
+  /* ---------- This week: one checklist. Rows = chores, columns = days. Tap any past day to check it off (or undo). ---------- */
+  const weekGrid = (today) => {
+    const mon = st.monday, sun = U.addDays(mon, 6), days = Array.from({ length: 7 }, (_, i) => U.addDays(mon, i));
+    const isThisWeek = U.sameDay(mon, U.monday(today));
+    const people = H.members().filter((m) => !m.baby);
+    const who = Store.local("choreWho") || "all";
+    const all = Store.all("chore", (c) => !c.paused && (who === "all" || c.who === who));
+    const daily = all.filter((c) => c.freq === "daily").sort((a, b) => (a.order ?? 99) - (b.order ?? 99) || a.title.localeCompare(b.title));
+    const groups = ["morning", "anytime", "bedtime"].map((w) => [WHEN[w], daily.filter((c) => c.type === "routine" && (c.when || "morning") === w)])
+      .concat([["🧹 Every-day chores", daily.filter((c) => c.type !== "routine")]]).filter(([, l]) => l.length);
+    const fmt = (d) => d.toLocaleDateString([], { month: "short", day: "numeric" });
+    let exp = 0, got = 0;
+    daily.forEach((c) => days.forEach((d) => { if (d <= today && L.isDueOn(c, d)) { exp++; if (L.doneRec(c, d)) got++; } }));
+    const pct = exp ? Math.round((got / exp) * 100) : 0;
+    const cell = (c, d) => {
+      const tod = U.sameDay(d, today) ? " tod" : "";
+      if (d > today) return `<td class="gc fut${tod}"><span class="gdot" aria-hidden="true"></span></td>`;
+      const done = L.doneRec(c, d), due = L.isDueOn(c, d), byM = done ? H.member(done.by) : null, m = H.member(c.who);
+      return `<td class="gc${tod}"><button class="gcell ${done ? "on" : ""} ${due ? "" : "off"}" style="--c:${U.esc((byM || m || {}).color || "#3E5E4A")}" data-act="toggleChore" data-id="${c.id}" data-date="${U.iso(d)}"${c.who !== "family" ? ` data-by="${c.who}"` : ""} aria-pressed="${!!done}" aria-label="${U.esc(c.title)}, ${U.fmtDate(d, { weekday: "long" })}: ${done ? "done, tap to undo" : "not done"}">${done ? "✓" : ""}</button></td>`;
+    };
+    const gRow = (c) => {
+      const past = days.filter((d) => d <= today && L.isDueOn(c, d)), doneN = past.filter((d) => L.doneRec(c, d)).length, left = past.length - doneN, m = H.member(c.who);
+      return `<tr>
+        <th scope="row" class="gname"><button class="gname-b" data-act="editChore" data-id="${c.id}" aria-label="Edit ${U.esc(c.title)}">${who === "all" ? ui.avatar(m, 26) : ""}<span class="gn"><span class="gn-t">${c.emoji ? c.emoji + " " : ""}${U.esc(c.title)}</span><span class="gn-s">${doneN}/${past.length} days${c.stars ? ` · ${c.stars}⭐ each` : ""}</span></span></button></th>
+        ${days.map((d) => cell(c, d)).join("")}
+        <td class="gfill">${left ? `<button class="gfill-b" data-act="choreFillWeek" data-id="${c.id}" aria-label="Mark every day so far done: ${U.esc(c.title)}">✓ All</button>` : past.length ? `<span class="gfill-ok" role="img" aria-label="Every day done">🎉</span>` : ""}</td>
+      </tr>`;
+    };
+    const weekly = all.filter((c) => c.freq === "weekly"), monthly = all.filter((c) => c.freq === "monthly"), asn = all.filter((c) => c.freq === "asneeded");
+    const refDay = isThisWeek ? today : sun;
+    const sub = (key, e, label, list, kind, d, dIso, chip) => ui.fold(key, `<span class="ce">${e}</span><h2 class="h3">${label}</h2><span class="chip ${chip ? "" : "ok"}">${chip || "✓"}</span>`, `<div class="clist">${list.map((c) => row(c, kind, d, dIso)).join("")}</div>`, { cls: "card csec", max: "min(50vh, 420px)" });
+    const more = [
+      weekly.length && sub("cw_weekly", "📅", "Once a week", weekly, "weekly", mon, U.iso(mon), weekly.filter((c) => !L.doneRec(c, mon)).length),
+      monthly.length && sub("cw_monthly", "🗓️", "Once a month", monthly, "monthly", refDay, U.iso(refDay), monthly.filter((c) => !L.doneRec(c, refDay)).length),
+      isThisWeek && asn.length && sub("cw_asneeded", "🔁", "As needed", asn, "asneeded", today, "", asn.length),
+    ].filter(Boolean);
+    const filters = [["all", "Everyone", null], ...people.map((m) => [m.id, m.name, m]), ["family", "Shared", null]];
+    return `
+      <div class="gbar">
+        <div class="gnav">
+          <button class="btn icon" data-act="choreWeekNav" data-dir="-1" aria-label="Previous week">‹</button>
+          <div class="gnav-t"><b>${isThisWeek ? "This week" : fmt(mon) + " – " + fmt(sun)}</b><span class="small muted">${isThisWeek ? fmt(mon) + " – " + fmt(sun) : `<button class="link" data-act="choreWeekNav" data-dir="0">Back to this week</button>`}</span></div>
+          <button class="btn icon" data-act="choreWeekNav" data-dir="1" aria-label="Next week" ${isThisWeek ? "disabled" : ""}>›</button>
+        </div>
+        <div class="gprog"><div class="ring" style="--p:${pct};--s:44px;--t:6px"><span class="num" style="font-size:11px">${pct}%</span></div><span class="small"><b>${got} of ${exp}</b> done so far</span></div>
+      </div>
+      <div class="gwho" role="tablist" aria-label="Whose chores">${filters.map(([k, l, m]) => `<button role="tab" class="gwho-b ${who === k ? "on" : ""}" aria-selected="${who === k}" data-act="choreWho" data-w="${k}">${m ? ui.avatar(m, 28) : `<span class="gwho-e">${k === "all" ? "👪" : "🏡"}</span>`}<span>${U.esc(l)}</span>${m && m.kid ? `<span class="gwho-star">⭐ ${L.stars(m.id).balance}</span>` : ""}</button>`).join("")}</div>
+      <section class="card gcard">
+        ${groups.length ? `<div class="gscroll" data-keep-scroll="gscroll"><table class="gtable">
+          <thead><tr><th class="gname-h" scope="col">Chore</th>${days.map((d) => `<th scope="col" class="gday${U.sameDay(d, today) ? " tod" : ""}${d > today ? " fut" : ""}"><span>${U.dayName(d)}</span><b>${d.getDate()}</b></th>`).join("")}<th class="gfill-h" scope="col"><span class="sr">Fill the week</span></th></tr></thead>
+          <tbody>${groups.map(([label, list]) => `<tr class="ggroup"><th colspan="9" scope="rowgroup">${label}</th></tr>${list.map(gRow).join("")}`).join("")}</tbody>
+        </table></div>
+        <div class="ghint small muted">Tap a box to check off that day · tap again to undo · <b>✓ All</b> fills every day so far · tap a name to edit</div>`
+        : `<div class="empty"><div class="art">✨</div>No every-day chores ${who === "all" ? "yet" : "for " + U.esc((H.member(who) || { name: "Shared" }).name)}. <button class="link" data-act="newChoreFreq" data-f="daily">Add one</button></div>`}
+      </section>
+      ${more.length ? `<div class="gmore">${more.join("")}</div>` : ""}`;
+  };
+  /* "✓ All": check off every due day so far this week, with one Undo */
+  /* From Levi's board: open the week checklist filtered to him */
+  H.act("kidCatchUp", (el) => { Store.local("choreWho", el.dataset.w || "levi"); st.monday = U.monday(U.today()); H.go("chores"); });
+  H.act("choreFillWeek", async (el) => {
+    const c = Store.get(el.dataset.id); if (!c) return;
+    const today = U.today(), days = Array.from({ length: 7 }, (_, i) => U.addDays(st.monday, i)).filter((d) => d <= today && L.isDueOn(c, d) && !L.doneRec(c, d));
+    if (!days.length) return;
+    let who = c.who !== "family" ? c.who : null;
+    if (!who) { const me = H.me(); who = me !== "family" ? me : await H.pickMe(); if (!who) return; }
+    H._fxAt = el.getBoundingClientRect();
+    const ids = days.map((d) => Store.put("done", { id: `done_${c.id}_${L.period(c, d)}`, chore: c.id, period: L.period(c, d), by: who, at: stamp(c, d), stars: c.stars || (c.kid ? 1 : 0) }).id);
+    const stars = days.reduce((n) => n + (c.stars || (c.kid ? 1 : 0)), 0);
+    ui.toast(`✓ ${c.title}: ${U.plural(days.length, "day")} checked off${stars ? ` · +${stars} ⭐` : ""}`, { undo: () => ids.forEach((id) => Store.del(id)) });
+    if (c.kid && !H.checkLeviMilestones()) ui.kidFx && ui.kidFx({ emoji: c.emoji, stars });
+  });
 
   const todayTab = (today) => {
     const list = L.todayChores(today), left = list.filter((c) => !L.doneRec(c, today)), done = list.filter((c) => L.doneRec(c, today));
@@ -491,6 +525,7 @@
     return `<div class="kid">
       <div class="kid-head">${ui.avatar(kid, 84)}<div><div class="hey">Hi ${U.esc(kid.name)}! 👋</div><div style="font:600 17px var(--round);color:#7A5A22">${side === "dad" ? "You’re at Dad’s this week. Your stars are waiting here for you! 💛" : dd === daily.length && daily.length ? "You did everything today. Amazing! 🏆" : "Let’s earn some stars today!"}</div></div>
         <div class="kid-stars">⭐ <span class="num">${st2.balance}</span></div></div>
+      <button type="button" class="kid-catchup" data-act="kidCatchUp" data-w="${kidId}">🗓️ Grown-ups: catch up past days <span aria-hidden="true">›</span></button>
       ${recentBonus.length ? `<div class="kid-bonus">${recentBonus.map((b) => { const by = H.member(b.by); return `<div class="kid-bonus-row"><span>💛</span><span><b>+${b.stars} bonus ${b.stars === 1 ? "star" : "stars"}</b> from ${U.esc((by && by.name) || "Mom & Dad")}${b.note ? ` — “${U.esc(b.note)}”` : ""}</span></div>`; }).join("")}</div>` : ""}
       ${routineSec()}
       ${ui.fold("kid_chores", `<div class="ch-title">🧹 My Chores <span>Helping our family</span></div><span class="chip kc-count">${combined.filter(isDoneNow).length}/${combined.length}</span>`, `
