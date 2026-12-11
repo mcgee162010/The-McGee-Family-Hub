@@ -116,20 +116,36 @@
     /* Updates: a new version installs in the background; a banner offers "Refresh". Checks on open,
        every 30 minutes, and whenever the hub comes back to the screen. */
     /* Settings → "Check for update": asks the server now; shows the banner, or says it's up to date */
+    /* Settings → "Check for update": reads the live version number straight from the server (bypassing every cache),
+       then installs and applies it. Falls back to a clean reload if the background updater is slow. */
+    const liveVersion = async () => {
+      const r = await fetch(`./index.html?check=${Date.now()}`, { cache: "no-store" });
+      const vs = ((await r.text()).match(/[?&]v=(\d+)/g) || []).map((x) => +x.replace(/\D/g, ""));
+      return vs.length ? Math.max(...vs) : 0;
+    };
+    const hardReload = async () => {
+      try { const ks = await caches.keys(); await Promise.all(ks.filter((k) => !k.includes("cloud-photos")).map((k) => caches.delete(k))); } catch (e) {}
+      location.reload();
+    };
     H.checkForUpdate = async () => {
-      if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) { ui.toast("Updates check only on the live site"); return; }
+      if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) { ui.toast("Updates check only on the live site (hub.mcgeefamily2025.com)"); return; }
+      ui.toast("Checking for an update…", { ms: 2500 });
+      let live = 0;
+      try { live = await liveVersion(); } catch (e) { ui.toast("Couldn’t reach the hub to check. Are you online?"); return; }
+      const mine = +H.version || 0;
+      if (live && live <= mine) { ui.toast(`You’re up to date (version ${mine})`); return; }
+      ui.toast(`Updating to version ${live || "new"}…`, { ms: 8000 });
+      let done = false;
+      const apply = (w) => { if (done || !w) return; done = true; w.postMessage("skipWaiting"); };   // controllerchange → reload
       try {
         const reg = await navigator.serviceWorker.getRegistration();
-        if (!reg) { ui.toast("Reloading to get the latest version…"); setTimeout(() => location.reload(), 600); return; }
-        if (reg.waiting) { H.offerUpdate && H.offerUpdate(reg.waiting); return; }
-        await reg.update();
+        if (!reg) return hardReload();
+        if (reg.waiting) return apply(reg.waiting);
+        await reg.update().catch(() => {});
         const nw = reg.installing || reg.waiting;
-        if (nw) {
-          ui.toast("Downloading the new version…");
-          if (nw.state === "installed") H.offerUpdate && H.offerUpdate(nw);
-          else nw.addEventListener("statechange", () => { if (nw.state === "installed") H.offerUpdate && H.offerUpdate(nw); });
-        } else ui.toast(`You’re up to date (version ${H.version})`);
-      } catch (e) { ui.toast("Couldn’t reach the hub to check. Are you online?"); }
+        if (nw) { if (nw.state === "installed") apply(nw); else nw.addEventListener("statechange", () => { if (nw.state === "installed") apply(nw); }); }
+      } catch (e) {}
+      setTimeout(hardReload, 10000);   // safety net: if the page hasn't reloaded itself by now, do a clean reload
     };
     if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
       const offer = (w) => {
