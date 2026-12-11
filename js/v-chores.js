@@ -79,7 +79,14 @@
     let who = (el && el.dataset && el.dataset.by) || (c.who !== "family" ? c.who : null);
     if (!who) { const me = H.me(); who = me !== "family" ? me : await H.pickMe(); if (!who) return; }
     const rec = Store.put("done", { id: `done_${c.id}_x${Date.now()}`, chore: c.id, period: "x" + U.iso(U.today()), by: who, at: Date.now(), stars: c.stars || (c.kid ? 1 : 0) });
-    ui.toast(`${(H.member(who) || {}).name || "Someone"} did “${c.title}”`, { undo: () => Store.del(rec.id) });
+    if (c.kid || who === "levi") {
+      if (!H.checkLeviMilestones()) {
+        ui.confetti && ui.confetti(30);
+        ui.toast(`${KID_CHEERS[Math.floor(Math.random() * KID_CHEERS.length)]} +${rec.stars} ⭐`, { undo: () => Store.del(rec.id) });
+      }
+    } else {
+      ui.toast(`${(H.member(who) || {}).name || "Someone"} did “${c.title}”`, { undo: () => Store.del(rec.id) });
+    }
   });
 
   H.choreRow = (c, d = U.today()) => {
@@ -318,8 +325,10 @@
     const kid = H.member(kidId); if (!kid) return "";
     H.checkLeviMilestones({ quiet: true });
     const today = U.today();
-    const daily = L.choresFor(kidId).filter((c) => c.freq === "daily" && L.isDueOn(c, today));
-    const weekly = L.choresFor(kidId).filter((c) => c.freq === "weekly");
+    const allMine = L.choresFor(kidId);
+    const daily = allMine.filter((c) => c.freq === "daily" && L.isDueOn(c, today));
+    const weekly = allMine.filter((c) => c.freq === "weekly");
+    const extra = allMine.filter((c) => c.freq === "monthly" || c.freq === "asneeded");
     const dd = daily.filter((c) => L.doneRec(c, today)).length;
     const st2 = L.stars(kidId), rewards = Store.all("reward", (r) => r.who === kidId).sort((a, b) => a.cost - b.cost);
     const nextR = rewards.find((r) => st2.earned < r.cost);
@@ -327,8 +336,13 @@
     const cut = Date.now() - 7 * 864e5;
     const recentBonus = Store.all("bonusstar", (x) => x.who === kidId && x.at >= cut).sort((a, b) => b.at - a.at).slice(0, 3);
     const side = L.sideNow();
-    const card = (c) => { const done = L.doneRec(c, today); return `<button class="kcard ${done ? "done" : ""}" data-act="toggleChore" data-id="${c.id}" aria-pressed="${!!done}">
-      <span class="ke">${c.emoji || "⭐"}</span><span class="kt">${U.esc(c.title)}</span><span class="kbox">${done ? "✓" : ""}</span><span class="tiny" style="font-weight:800;color:#B07A12">${"⭐".repeat(c.stars || 1)}</span></button>`; };
+    const card = (c) => {
+      const asN = c.freq === "asneeded";
+      const last = asN ? L.lastDone(c) : null;
+      const done = asN ? (last && U.sameDay(new Date(last.at), today)) : L.doneRec(c, today);
+      return `<button class="kcard ${done ? "done" : ""}" data-act="toggleChore" data-id="${c.id}" aria-pressed="${!!done}">
+        <span class="ke">${c.emoji || "⭐"}</span><span class="kt">${U.esc(c.title)}</span><span class="kbox">${done ? "✓" : ""}</span><span class="tiny" style="font-weight:800;color:#B07A12">${"⭐".repeat(c.stars || 1)}</span></button>`;
+    };
     return `<div class="kid">
       <div class="kid-head">${ui.avatar(kid, 84)}<div><div class="hey">Hi ${U.esc(kid.name)}! 👋</div><div style="font:600 17px var(--round);color:#7A5A22">${side === "dad" ? "You’re at Dad’s this week. Your stars are waiting here for you! 💛" : dd === daily.length && daily.length ? "You did everything today. Amazing! 🏆" : "Let’s earn some stars today!"}</div></div>
         <div class="kid-stars">⭐ <span class="num">${st2.earned}</span></div></div>
@@ -336,6 +350,7 @@
       <div class="kid-prog"><span style="font:800 18px var(--round);color:#7A5A22">Today</span><div class="bar"><i style="width:${daily.length ? (dd / daily.length) * 100 : 0}%"></i></div><span style="font:800 18px var(--round);color:#7A5A22" class="num">${dd}/${daily.length}</span></div>
       <div class="kid-grid">${daily.map(card).join("") || `<div class="empty">No chores today. Go play! 🎈</div>`}</div>
       ${weekly.length ? `<div style="font:800 22px var(--round);color:#5A3E12;margin:26px 0 12px">This week</div><div class="kid-grid">${weekly.map(card).join("")}</div>` : ""}
+      ${extra.length ? `<div style="font:800 22px var(--round);color:#5A3E12;margin:26px 0 12px">Anytime &amp; Extra Chores</div><div class="kid-grid">${extra.map(card).join("")}</div>` : ""}
       <div class="kid-two" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:26px">
         <div><div style="font:800 22px var(--round);color:#5A3E12;margin-bottom:12px">🎁 Rewards</div>
           ${nextR ? `<p style="font:700 15px var(--round);color:#7A5A22;margin:0 0 10px">Only <b>${nextR.cost - st2.earned}</b> more ⭐ until ${nextR.emoji || "🎁"} <b>${U.esc(nextR.title)}</b>!</p>` : ""}
