@@ -571,21 +571,219 @@
     });
   });
 
+  /* ---------- Levi's Goals (check off daily devotionals, streaks, create own + age-7 suggestions) ---------- */
+  const GOAL_SUGGESTIONS = [
+    { title: "Daily devotional", emoji: "🙏", type: "habit", perWeek: 7, cat: "faith" },
+    { title: "Read 15 minutes", emoji: "📚", type: "habit", perWeek: 7, cat: "learning" },
+    { title: "Play outside or sports", emoji: "⚽", type: "habit", perWeek: 5, cat: "health" },
+    { title: "Do 1 kind thing", emoji: "💛", type: "habit", perWeek: 7, cat: "faith" },
+    { title: "Practice music", emoji: "🎵", type: "habit", perWeek: 5, cat: "learning" },
+    { title: "Read 10 books", emoji: "📖", type: "number", start: 0, target: 10, unit: "books", cat: "learning" },
+  ];
+  const STREAK_MILES = [3, 7, 14, 30];
+  const goalChecksFor = (g) => {
+    const wl = g.who || [];
+    if (wl.length <= 1) return g.checks || [];
+    return (g.checksBy && g.checksBy[KID]) || [];
+  };
+  const goalStreak = (g) => {
+    let d = U.today(), n = 0;
+    const c = new Set(goalChecksFor(g));
+    if (!c.has(U.iso(d))) d = U.addDays(d, -1);
+    while (c.has(U.iso(d))) { n++; d = U.addDays(d, -1); }
+    return n;
+  };
+  const goalsCard = () => {
+    const today = U.iso(U.today());
+    const goals = Store.all("goal", (g) => !g.done && ((g.who || []).includes(KID) || ((g.who || []).includes("family") && g.type === "habit")));
+    return `<section class="lv-card lv-goals"><div class="grow">
+      <div class="lv-lt"><div class="lv-lbl">🎯 My Goals</div><span class="lv-count">${goals.length}</span>
+        <button type="button" class="lv-btn" style="margin-left:auto;min-height:40px;font-size:15px;padding:0 14px" data-act="levGoalAdd">+ New goal</button></div>
+      ${goals.length ? `<div class="lv-goal-list">${goals.map((g) => {
+        if (g.type === "habit") {
+          const checks = goalChecksFor(g), doneToday = checks.includes(today), streak = goalStreak(g);
+          const nextMile = STREAK_MILES.find((m) => m > streak);
+          return `<div class="lv-goal-item">
+            <div class="lv-gi-top">
+              <span class="lv-gi-e">${g.emoji || "🎯"}</span>
+              <div class="grow"><div class="lv-gi-t">${U.esc(g.title)}</div>
+                <div class="lv-gi-sub">${streak ? `🔥 <b>${streak}-day streak!</b>` : "Start your streak today!"}${nextMile ? ` · ${nextMile - streak}d to ${nextMile}-day badge` : " · 🏆 30-day champ!"}</div>
+              </div>
+              <button type="button" class="lv-gcheck ${doneToday ? "done" : ""}" data-act="levGoalCheck" data-id="${g.id}">${doneToday ? "✓ Done!" : "Check off"}</button>
+            </div>
+            <div class="lv-streaks">${STREAK_MILES.map((m) => `<span class="lv-st-pill ${streak >= m ? "on" : ""}">${streak >= m ? "🔥" : "🔒"} ${m}d</span>`).join("")}</div>
+          </div>`;
+        }
+        if (g.type === "number") {
+          const log = g.log || [], cur = log.length ? +log[log.length - 1].v : (+g.start || 0), tgt = +g.target || 1;
+          const pct = U.clamp(Math.round(((cur - (+g.start || 0)) / Math.max(1, tgt - (+g.start || 0))) * 100), 0, 100);
+          return `<div class="lv-goal-item">
+            <div class="lv-gi-top">
+              <span class="lv-gi-e">${g.emoji || "🎯"}</span>
+              <div class="grow"><div class="lv-gi-t">${U.esc(g.title)}</div>
+                <div class="lv-gi-sub">${cur} of ${tgt}${g.unit ? " " + U.esc(g.unit) : ""} (${pct}%)</div>
+                <div class="bar" style="height:8px;margin-top:6px"><i style="width:${pct}%;background:linear-gradient(90deg,#4F8A5B,#7BB686)"></i></div>
+              </div>
+              <button type="button" class="lv-gcheck" data-act="levGoalPlus" data-id="${g.id}">+1</button>
+            </div>
+          </div>`;
+        }
+        const items = g.items || [], doneN = items.filter((x) => x.done).length;
+        return `<div class="lv-goal-item">
+          <div class="lv-gi-top"><span class="lv-gi-e">${g.emoji || "🎯"}</span><div class="grow"><div class="lv-gi-t">${U.esc(g.title)}</div><div class="lv-gi-sub">${doneN} of ${items.length} steps</div></div></div>
+          ${items.length ? `<div class="lv-chips" style="margin-top:8px">${items.map((x, idx) => `<button type="button" class="lv-chip ${x.done ? "on" : ""}" data-act="levGoalStep" data-id="${g.id}" data-i="${idx}">${x.done ? "✓ " : ""}${U.esc(x.text || x.title || "Step")}</button>`).join("")}</div>` : ""}
+        </div>`;
+      }).join("")}</div>`
+        : `<div class="lv-s" style="margin-top:8px">Tap <b>+ New goal</b> to pick a fun goal like daily devotionals or reading! 🎯</div>`}
+    </div></section>`;
+  };
+
+  H.act("levGoalCheck", (el) => {
+    const g = Store.get(el.dataset.id); if (!g) return;
+    const today = U.iso(U.today()), multi = (g.who || []).length > 1;
+    const list = goalChecksFor(g).slice();
+    const idx = list.indexOf(today);
+    if (idx >= 0) list.splice(idx, 1); else list.push(today);
+    if (multi) {
+      const cb = Object.assign({}, g.checksBy || {}, { [KID]: list });
+      Store.patch(g.id, { checksBy: cb });
+    } else {
+      Store.patch(g.id, { checks: list });
+    }
+    if (idx < 0) {
+      const updated = Store.get(g.id), streak = goalStreak(updated);
+      if (STREAK_MILES.includes(streak)) {
+        ui.confetti && ui.confetti(65);
+        ui.celebrate(`${streak}-Day Streak! 🔥`, g.emoji || "🎯", `Way to stick with “${g.title}”, Levi!`);
+      } else {
+        fx(35, streak > 1 ? `🔥 ${streak}-day streak on ${g.title}!` : `Awesome! Checked off ${g.title}! 🌟`);
+      }
+    }
+  });
+  H.act("levGoalPlus", (el) => {
+    const g = Store.get(el.dataset.id); if (!g) return;
+    const log = (g.log || []).slice(), cur = log.length ? +log[log.length - 1].v : (+g.start || 0), next = cur + 1;
+    log.push({ d: U.iso(U.today()), v: next });
+    const done = next >= (+g.target || 1);
+    Store.patch(g.id, { log, done, doneAt: done ? U.iso(U.today()) : undefined });
+    if (done) { ui.confetti && ui.confetti(65); ui.celebrate(`Goal Complete! 🎉`, g.emoji || "🏆", `You finished “${g.title}”!`); }
+    else fx(30, `${next} of ${g.target}! Keep going! 🌟`);
+  });
+  H.act("levGoalStep", (el) => {
+    const g = Store.get(el.dataset.id); if (!g) return;
+    const items = (g.items || []).map((x, i) => i === +el.dataset.i ? Object.assign({}, x, { done: !x.done }) : x);
+    const done = items.length && items.every((x) => x.done);
+    Store.patch(g.id, { items, done, doneAt: done ? U.iso(U.today()) : undefined });
+    if (done) { ui.confetti && ui.confetti(60); ui.celebrate(`Goal Complete! 🎉`, g.emoji || "🏆", `You finished “${g.title}”!`); }
+    else fx(20);
+  });
+  H.act("levGoalAdd", () => {
+    const s = ui.sheet({
+      title: "Add a Goal 🎯", eyebrow: "Pick a suggestion or make your own",
+      body: `<div style="margin-bottom:14px"><div class="small muted" style="font-weight:700;margin-bottom:8px">Great goals for age 7 (tap to add):</div>
+        <div class="lv-chips">${GOAL_SUGGESTIONS.map((sg, i) => `<button type="button" class="lv-chip" data-pick-goal="${i}">${sg.emoji} ${U.esc(sg.title)}</button>`).join("")}</div></div>
+        <form id="lgf" style="border-top:1px solid var(--line);padding-top:12px">
+          <div class="field"><label>Or write your own goal</label><input class="input lv-in" name="title" required maxlength="60" placeholder="Learn 5 new Bible verses…"></div>
+          <div class="row2">
+            <div class="field"><label>Type</label><select class="input" name="type"><option value="habit">Every day (streak)</option><option value="number">Count up (target number)</option></select></div>
+            <div class="field"><label>Target (for Count up)</label><input class="input" type="number" name="target" min="1" value="10"></div>
+          </div>
+          <div class="field"><label>Icon</label>${ui.emojiPicker("emoji", "🎯", ["🎯", "🙏", "📖", "📚", "⚽", "🎵", "💛", "🧱", "🏃", "🌟"])}</div>
+        </form>`,
+      foot: `<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Create Goal 🎯</button></div>`,
+      onMount: (box) => {
+        box.querySelectorAll("[data-pick-goal]").forEach((b) => (b.onclick = () => {
+          const sg = GOAL_SUGGESTIONS[+b.dataset.pickGoal];
+          Store.put("goal", Object.assign({ who: [KID], created: U.iso(U.today()), checks: [], log: [] }, sg));
+          s.close(); fx(40, `Added goal: ${sg.emoji} ${sg.title}! 🎯`);
+        }));
+        const f = box.querySelector("#lgf");
+        box.querySelector("[data-save]").onclick = () => {
+          if (!f.reportValidity()) return;
+          const d = ui.formData(f);
+          Store.put("goal", { who: [KID], title: d.title.trim(), emoji: d.emoji || "🎯", type: d.type, perWeek: 7, start: 0, target: Math.max(1, +d.target || 10), unit: "", cat: "learning", created: U.iso(U.today()), checks: [], log: [] });
+          s.close(); fx(40, `Added goal: ${d.title.trim()}! 🎯`);
+        };
+      },
+    });
+  });
+
+  /* ---------- Would You Rather (fun daily game) + Page Customizer ---------- */
+  const WYR = [
+    ["Have a pet dinosaur 🦕", "Fly a rocket ship 🚀"],
+    ["Eat only pizza for a week 🍕", "Eat only ice cream for a week 🍦"],
+    ["Be able to breathe underwater 🐠", "Be able to fly like an eagle 🦅"],
+    ["Live in a giant treehouse 🌳", "Live in a snow castle 🏰"],
+    ["Have super speed ⚡", "Be able to turn invisible 👻"],
+    ["Play in the NFL 🏈", "Be an astronaut 🧑‍🚀"],
+    ["Talk to dogs 🐶", "Talk to dolphins 🐬"],
+  ];
+  const wyrCard = () => {
+    const [a, b] = WYR[dayIdx(WYR.length)];
+    const picked = Store.local("levWyr_" + U.iso(U.today()));
+    return `<section class="lv-card lv-wyr"><div class="grow">
+      <div class="lv-lbl">🤔 Would you rather…</div>
+      <div class="lv-wyr-row">
+        <button type="button" class="lv-wyr-b ${picked === "a" ? "on" : ""}" data-act="levWyr" data-c="a">${a}</button>
+        <span class="lv-wyr-or">OR</span>
+        <button type="button" class="lv-wyr-b ${picked === "b" ? "on" : ""}" data-act="levWyr" data-c="b">${b}</button>
+      </div>
+    </div></section>`;
+  };
+  H.act("levWyr", (el) => { Store.local("levWyr_" + U.iso(U.today()), el.dataset.c); fx(25, "Haha, great pick! 😄"); H.render(); });
+
+  const THEMES = [
+    ["sky", "🌤️", "Sky & Snow"],
+    ["space", "🚀", "Outer Space"],
+    ["dino", "🦕", "Dino Jungle"],
+    ["sports", "🏈", "Game Day"],
+    ["sunset", "🌅", "Sunset Beach"],
+    ["arcade", "⚡", "Neon Arcade"],
+  ];
+  const STICKERS = ["", "🦖", "🚀", "🏈", "🦁", "⚡", "🎮", "❄️", "🌟", "🎸", "🏀"];
+  H.act("levStyle", () => {
+    const cfg = Store.settings(), curT = cfg.leviTheme || "sky", curS = cfg.leviSticker || "";
+    const s = ui.sheet({
+      title: "Customize My Page 🎨", eyebrow: "Pick your wallpaper & sticker",
+      body: `<div class="field"><label>Wallpaper</label>
+        <div class="lv-theme-grid">${THEMES.map(([k, e, l]) => `<button type="button" class="lv-theme-b ${curT === k ? "on" : ""}" data-t="${k}"><span>${e}</span><b>${l}</b></button>`).join("")}</div></div>
+        <div class="field"><label>My Sticker</label>
+        <div class="lv-chips">${STICKERS.map((st) => `<button type="button" class="lv-chip ${curS === st ? "on" : ""}" data-st="${st}">${st || "None"}</button>`).join("")}</div></div>`,
+      foot: `<div class="r"><button class="btn primary" data-close>Done</button></div>`,
+      onMount: (box) => {
+        box.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => {
+          Store.put("settings", Object.assign({}, Store.settings(), { leviTheme: b.dataset.t }));
+          box.querySelectorAll("[data-t]").forEach((x) => x.classList.remove("on")); b.classList.add("on");
+          fx(20, "New wallpaper! 🎨");
+        }));
+        box.querySelectorAll("[data-st]").forEach((b) => (b.onclick = () => {
+          Store.put("settings", Object.assign({}, Store.settings(), { leviSticker: b.dataset.st }));
+          box.querySelectorAll("[data-st]").forEach((x) => x.classList.remove("on")); b.classList.add("on");
+        }));
+      },
+    });
+  });
+
   H.view("levi", () => {
     const m = H.member(KID); if (!m) return `<div class="empty">Levi isn’t set up on this device yet.</div>`;
-    const snow = U.today().getMonth() === 11 ? `<div class="lv-snowfall" aria-hidden="true">${Array.from({ length: 16 }, (_, i) => `<i style="--x:${(i * 6.3 + 2) % 100}%;--d:${7 + (i % 5) * 1.6}s;--w:${-(i % 7) * 1.3}s;--s:${12 + (i % 4) * 5}px">${i % 4 ? "❄" : "✦"}</i>`).join("")}</div>` : "";
+    const cfg = Store.settings(), theme = cfg.leviTheme || "sky", sticker = cfg.leviSticker || "";
+    const snow = (theme === "sky" && U.today().getMonth() === 11) ? `<div class="lv-snowfall" aria-hidden="true">${Array.from({ length: 16 }, (_, i) => `<i style="--x:${(i * 6.3 + 2) % 100}%;--d:${7 + (i % 5) * 1.6}s;--w:${-(i % 7) * 1.3}s;--s:${12 + (i % 4) * 5}px">${i % 4 ? "❄" : "✦"}</i>`).join("")}</div>` : "";
     const stars = L.stars(KID).earned;
     const hr = new Date().getHours(), hello = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
     const cls = enter ? "enter" : ""; enter = false;
-    return `<div class="levi-tab ${cls}">
+    return `<div class="levi-tab lv-t-${U.esc(theme)} ${cls}">
       ${snow}
-      <div class="lv-hello">${ui.avatar(m, 72)}<div><div class="lv-hi">${hello}, ${U.esc(m.name)}! <span class="lv-wave" aria-hidden="true">👋</span></div><div class="lv-s">${U.fmtDate(U.today(), { weekday: "long", month: "long", day: "numeric" })}</div></div>
-        <button type="button" class="lv-stars" data-act="levParty" aria-label="${stars} stars">⭐ <b class="num">${stars}</b></button></div>
+      <div class="lv-hello">${ui.avatar(m, 72)}<div><div class="lv-hi">${hello}, ${U.esc(m.name)}! ${sticker ? `<span>${sticker}</span>` : `<span class="lv-wave" aria-hidden="true">👋</span>`}</div><div class="lv-s">${U.fmtDate(U.today(), { weekday: "long", month: "long", day: "numeric" })}</div></div>
+        <div style="margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button type="button" class="lv-style-btn" data-act="levStyle" aria-label="Customize my page">🎨 Style</button>
+          <button type="button" class="lv-stars" data-act="levParty" aria-label="${stars} stars">⭐ <b class="num">${stars}</b></button>
+        </div></div>
       ${xmas()}
       ${notesCard()}
       ${questionsCard()}
       ${moodCard()}
-      <div class="lv-grid">${myWeek()}${birthday()}${encourage()}${funRow()}${wordCard()}</div>
+      ${goalsCard()}
+      <div class="lv-grid">${myWeek()}${birthday()}${encourage()}${funRow()}${wordCard()}${wyrCard()}</div>
       ${rateCards()}
       ${workoutCard()}
       ${gameCard()}

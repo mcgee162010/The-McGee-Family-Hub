@@ -1540,3 +1540,36 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 .lv-qitem { background: rgba(255,255,255,.82); border-radius: 18px; padding: 14px 16px; margin-top: 10px; }
 .lv-qh { font: 700 17px/1.35 var(--round); color: #244052; }
 .lv-qans { margin-top: 6px; font: 700 15px var(--round); color: #2F6E42; }
+
+/* ---------- Levi's Goals, Would You Rather & Custom Wallpapers ---------- */
+.lv-style-btn { min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1.5px solid rgba(90,62,18,.2); background: rgba(255,255,255,.85); color: #3F2E14; font: 800 15px var(--round); cursor: pointer; box-shadow: var(--shadow-1); }
+.lv-theme-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.lv-theme-b { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 14px; border-radius: 16px; border: 2px solid var(--line); background: var(--card-solid); color: var(--ink); font: 700 15px var(--round); cursor: pointer; }
+.lv-theme-b span { font-size: 24px; }
+.lv-theme-b.on { border-color: var(--forest); background: var(--sage-pale); }
+
+.levi-tab.lv-t-space { background: radial-gradient(circle at 20% 15%, rgba(167,139,250,.35), transparent 45%), radial-gradient(circle at 80% 30%, rgba(56,189,248,.28), transparent 40%), linear-gradient(180deg, #161B3A 0%, #262152 55%, #1D2E4F 100%); }
+.levi-tab.lv-t-dino { background: linear-gradient(180deg, #B8E8C2 0%, #D9F2D0 45%, #F2F5C8 100%); }
+.levi-tab.lv-t-sports { background: linear-gradient(180deg, #B7DFB0 0%, #E2F2D5 45%, #FFF2C2 100%); }
+.levi-tab.lv-t-sunset { background: linear-gradient(180deg, #FFBFA8 0%, #FFE0B8 45%, #FFF2D6 100%); }
+.levi-tab.lv-t-arcade { background: linear-gradient(180deg, #B9F0EC 0%, #D7DBFA 50%, #F5D5F2 100%); }
+
+.lv-goals { background: linear-gradient(160deg, #E8F5E9, #FFF7DF); align-items: flex-start; }
+.lv-goal-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.lv-goal-item { background: rgba(255,255,255,.86); border-radius: 18px; padding: 14px 16px; box-shadow: var(--shadow-1); }
+.lv-gi-top { display: flex; align-items: center; gap: 12px; }
+.lv-gi-e { font-size: 32px; line-height: 1; flex: none; }
+.lv-gi-t { font: 800 18px/1.2 var(--round); color: #24452F; }
+.lv-gi-sub { font: 700 14px var(--round); color: #5C7A65; margin-top: 2px; }
+.lv-gcheck { flex: none; min-height: 46px; padding: 0 16px; border-radius: 14px; border: 0; background: #E58E3A; color: #fff; font: 800 15px var(--round); cursor: pointer; box-shadow: 0 3px 0 #B8661F; }
+.lv-gcheck.done { background: #3E8E55; box-shadow: 0 3px 0 #266037; }
+.lv-gcheck:active { transform: translateY(2px); }
+.lv-streaks { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.lv-st-pill { font: 800 12px var(--round); padding: 4px 10px; border-radius: 99px; background: rgba(90,62,18,.08); color: #7A5A22; }
+.lv-st-pill.on { background: #FFE3A3; color: #8A4F0A; }
+
+.lv-wyr { background: linear-gradient(160deg, #EFE2FA, #FCE4EC); align-items: flex-start; }
+.lv-wyr-row { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.lv-wyr-b { flex: 1; min-width: 120px; min-height: 54px; padding: 10px 12px; border-radius: 16px; border: 2px solid rgba(110,60,150,.18); background: rgba(255,255,255,.85); color: #3F2357; font: 800 15px/1.25 var(--round); cursor: pointer; }
+.lv-wyr-b.on { background: #7E4BB8; color: #fff; border-color: #7E4BB8; }
+.lv-wyr-or { font: 900 12px var(--round); color: #7E4BB8; }
