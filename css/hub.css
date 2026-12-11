@@ -1853,3 +1853,46 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 .store-item.ready .si-t { color: #2E2414; }
 .store-item.ready .si-price { background: #FFE9AE; color: #7A5410; }
 .si-ready { font: 800 13px var(--round); color: #2E7D4A; text-align: center; margin: 2px 0 8px; }
+
+/* ---------- v158: Goals & Milestones ---------- */
+.gm-head { margin-bottom: 14px; }
+.gm-head .display { font-size: clamp(32px, 3.4vw, 44px); }
+.gm-tabs { margin-bottom: 16px; }
+.gm-stats { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.gm-stat { display: inline-flex; align-items: baseline; gap: 6px; min-height: 40px; padding: 8px 14px; border-radius: 99px; background: var(--card-solid); box-shadow: 0 0 0 1px var(--hair); font: 500 14px var(--sans); color: var(--ink-2); }
+.gm-stat b { font: 700 17px var(--round); color: var(--ink); }
+.gm-stat.warn { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--warn) 60%, transparent); }
+.ms-who { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 12px; scrollbar-width: none; }
+.ms-who::-webkit-scrollbar { display: none; }
+.ms-who-b { flex: none; display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 18px 8px 8px; border-radius: 20px; border: 1.5px solid var(--hair-2); background: var(--card-solid); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: box-shadow .2s, border-color .2s; }
+.ms-who-b > span { display: flex; flex-direction: column; } .ms-who-b b { font-size: 17px; } .ms-who-b .small { color: var(--ink-3); }
+.ms-who-b.on { border-color: var(--c); box-shadow: 0 0 0 2px var(--c), var(--shadow-1); }
+.ms-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 14px; }
+.ms-ring { display: flex; align-items: center; gap: 12px; padding: 8px 18px 8px 8px; border-radius: 22px; background: var(--card-solid); box-shadow: 0 0 0 1px var(--hair); }
+.ms-ring .ring > .num { font-size: 20px; }
+.ms-hl { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 18px; background: color-mix(in srgb, var(--wheat-pale) 70%, var(--card-solid)); box-shadow: 0 0 0 1px var(--hair); min-width: 180px; }
+.ms-hl.soft { background: var(--card-solid); }
+.ms-hl .eyebrow { margin: 0 0 2px; }
+.ms-hl-e { font-size: 30px; }
+.ms-add { margin-left: auto; }
+.ms-show { margin-bottom: 14px; max-width: 100%; overflow-x: auto; }
+.ms-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); align-items: start; }
+.ms-card { padding: 8px 14px; }
+.ms-list { display: flex; flex-direction: column; }
+.ms-grp { font: 700 12px var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin: 12px 4px 2px; }
+.ms-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 6px; border: 0; border-top: 1px solid var(--hair); background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; border-radius: 12px; }
+.ms-list .ms-item:first-child, .ms-grp + .ms-list .ms-item:first-child { border-top: 0; }
+.ms-item:active { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.ms-e { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 24px; background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.ms-item.done .ms-e { background: color-mix(in srgb, #E8A93A 18%, transparent); }
+.ms-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ms-t b { font: 600 16px/1.25 var(--sans); }
+.ms-s { font-size: 13px; color: var(--ink-3); }
+.ms-n { font: italic 500 13px/1.35 var(--sans); color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-ph { flex: none; width: 48px; height: 48px; border-radius: 10px; object-fit: cover; }
+.ms-chk { flex: none; width: 30px; height: 30px; border-radius: 99px; border: 2px solid var(--hair-2); display: grid; place-items: center; color: #fff; font-weight: 800; }
+.ms-item.done .ms-chk { background: var(--good); border-color: var(--good); }
+.ms-date { display: flex; gap: 8px; align-items: center; } .ms-date .input { flex: 1; }
+.ms-photo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .ms-photo img { width: 96px; height: 72px; object-fit: cover; border-radius: 12px; }
+@media (max-width: 900px) { .ms-grid { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .ms-add { margin-left: 0; width: 100%; } .ms-hl { flex: 1 1 100%; } }

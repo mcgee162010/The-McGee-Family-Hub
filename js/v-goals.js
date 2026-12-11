@@ -8,7 +8,7 @@
 (function () {
   "use strict";
   const H = window.H, U = H.U, Store = H.Store, ui = H.ui, I = H.icon;
-  const st = { who: "all", show: "active" };
+  const st = { who: "all", show: "active", tab: "goals" };
   const CATS = [["faith", "🙏 Faith"], ["family", "🏡 Family"], ["health", "💪 Health"], ["money", "💰 Money"], ["learning", "📚 Learning"], ["home", "🔨 Home"], ["fun", "🎉 Fun"]];
   const EMO = ["🎯", "🙏", "📖", "💪", "🏃", "🥗", "💰", "🏡", "🔨", "📚", "🎓", "✈️", "⛺", "❤️", "🌱", "⭐"];
   const today = () => U.iso(U.today());
@@ -48,7 +48,11 @@
   };
 
   /* ---------- view ---------- */
-  H.view("goals", () => {
+  H.view("goals", (arg) => {
+    if (arg === "milestones") st.tab = "milestones"; else if (arg === "list") st.tab = "goals";
+    const tabs = `<div class="seg gm-tabs" role="tablist">${[["goals", "🎯 Goals"], ["milestones", "👣 Milestones"]].map(([k, l]) => `<button role="tab" class="${st.tab === k ? "on" : ""}" aria-selected="${st.tab === k}" data-act="gmTab" data-t="${k}">${l}</button>`).join("")}</div>`;
+    const head = (btn) => `<div class="page-head gm-head"><div><div class="eyebrow">Growing together</div><h1 class="display">Goals &amp; Milestones</h1></div><div class="actions">${btn}</div></div>${tabs}`;
+    if (st.tab === "milestones") return head("") + (H.milestonesView ? H.milestonesView() : "");
     const all = Store.all("goal").sort((a, b) => (a.done - b.done) || ((a.due || "9") > (b.due || "9") ? 1 : -1));
     const list = all.filter((g) => (st.show === "active" ? !g.done : g.done)).filter((g) => st.who === "all" || (g.who || []).includes(st.who));
     const active = all.filter((g) => !g.done), fam = active.filter((g) => (g.who || []).includes("family"));
@@ -56,14 +60,12 @@
     const doneYear = all.filter((g) => g.done && (g.doneAt || "").slice(0, 4) === String(U.today().getFullYear())).length;
     const filters = [["all", "Everyone"], ["family", "🏡 Family"], ...H.members().map((m) => [m.id, U.esc(m.name)])];
     return `
-      <div class="page-head"><div><div class="eyebrow">Goals &amp; Vision</div><h1 class="display">Where we’re headed</h1></div>
-        <div class="actions"><button class="btn primary" data-act="newGoal">${I.plus} New goal</button></div></div>
-
-      <div class="grid fit-kpis">
-        ${kpi("🎯", "Active goals", active.length, `${fam.length} family · ${active.length - fam.length} personal`)}
-        ${kpi("📈", "Average progress", avg + "%", active.length ? "across active goals" : "Add a goal to start")}
-        ${kpi("⏰", "Need attention", active.filter((g) => ["bad", "warn"].includes(status(g)[1])).length, "behind or past due")}
-        ${kpi("🏆", `Done in ${U.today().getFullYear()}`, doneYear, doneYear ? "Keep it going!" : "Your first win is coming")}
+      ${head(`<button class="btn primary" data-act="newGoal">${I.plus} New goal</button>`)}
+      <div class="gm-stats">
+        <span class="gm-stat"><b class="num">${active.length}</b> active <span class="faint">· ${fam.length} family</span></span>
+        <span class="gm-stat"><b class="num">${avg}%</b> average progress</span>
+        ${(() => { const n = active.filter((g) => ["bad", "warn"].includes(status(g)[1])).length; return n ? `<span class="gm-stat warn"><b class="num">${n}</b> need attention</span>` : ""; })()}
+        <span class="gm-stat"><b class="num">${doneYear}</b> done in ${U.today().getFullYear()} 🏆</span>
       </div>
 
       <div class="fit-bar">
@@ -189,6 +191,7 @@
   H.goalProgress = progress;
   H.act("newGoal", () => goalForm({ who: st.who !== "all" ? [st.who] : ["family"] }));
   H.act("openGoal", (el) => openGoal(el.dataset.id));
+  H.act("gmTab", (el) => { st.tab = el.dataset.t; H.go(st.tab === "milestones" ? "goals/milestones" : "goals"); });
   H.act("goalWho", (el) => { st.who = el.dataset.w; H.render(); });
   H.act("goalShow", (el) => { st.show = el.dataset.s; H.render(); });
   H.act("goalLog", (el) => logForm(Store.get(el.dataset.id)));
