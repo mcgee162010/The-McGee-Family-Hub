@@ -344,10 +344,11 @@
   });
 
   /* ---------- Star Catch: a quick tapping game (30 seconds) ---------- */
+  const starBest = () => Math.max(+(Store.get("starcatch_levi")?.best || 0), +(Store.local("starCatchBest") || 0));
   const gameCard = () => {
-    const best = +(Store.local("starCatchBest") || 0);
+    const best = starBest();
     return `<section class="lv-card lv-game"><div class="grow">
-      <div class="lv-lt"><div class="lv-lbl">🎮 Star Catch</div><span class="lv-s" style="margin:0">Best: <b>${best}</b></span></div>
+      <div class="lv-lt"><div class="lv-lbl">🎮 Star Catch</div><span class="lv-s" style="margin:0">Top Score: <b>${best}</b></span></div>
       <div class="lv-arena" id="arena"><div class="lv-arena-msg"><div class="lv-h">Tap the stars before they float away!</div><div class="lv-s">⭐ = 1 point · 🌟 = 3 points · 30 seconds</div><button type="button" class="lv-btn" data-act="levGame">▶ Play</button></div></div>
     </div></section>`;
   };
@@ -370,7 +371,11 @@
       left--; tEl.textContent = left;
       if (left <= 0) {
         alive = false; clearInterval(sp); clearInterval(tk);
-        const best = +(Store.local("starCatchBest") || 0), rec = score > best; if (rec) Store.local("starCatchBest", score);
+        const best = starBest(), rec = score > best;
+        if (rec) {
+          Store.local("starCatchBest", score);
+          Store.put("gamescore", { id: "starcatch_levi", who: KID, game: "starcatch", best: score, at: Date.now() });
+        }
         arena.querySelectorAll(".lv-target").forEach((x) => x.remove());
         arena.insertAdjacentHTML("beforeend", `<div class="lv-arena-msg"><div class="lv-big">${rec ? "🏆" : "🎉"}</div><div class="lv-h">${score} points!${rec ? " New best!" : ""}</div><button type="button" class="lv-btn" data-act="levGame">▶ Play again</button></div>`);
         if (rec) ui.confetti && ui.confetti(60);

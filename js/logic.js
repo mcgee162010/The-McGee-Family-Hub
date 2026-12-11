@@ -398,7 +398,7 @@
     const bonusCount = Store.all("bonusstar", (x) => x.who === who).length;
     const workoutCount = Store.all("workout", (w) => w.who === who).length;
     const moodCount = Store.all("mood", (m) => m.who === who).length;
-    const bestGame = +(Store.local("levGameBest") || 0);
+    const bestGame = Math.max(+((Store.get("starcatch_" + who) || {}).best || 0), +(Store.local("starCatchBest") || 0));
     return [
       { id: "first_star", emoji: "🌟", title: "First Star", desc: "Earn your very first star", unlocked: st.earned >= 1, progress: st.earned >= 1 ? "Unlocked!" : "1 star to go" },
       { id: "stars_10", emoji: "🍪", title: "10-Star Club", desc: "Earn 10 stars", unlocked: st.earned >= 10, progress: st.earned >= 10 ? "Unlocked!" : `${10 - st.earned} ⭐ to go` },
