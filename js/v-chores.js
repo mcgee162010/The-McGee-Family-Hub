@@ -515,7 +515,10 @@
         const t = x.type === "deduct" ? `Deduction${by ? ` (${by.name})` : ""}: ${x.title}` : x.title;
         return { at: x.at, sortAt: x.at, amt: x.cost, dir: "debit", emo: x.emoji || (x.type === "deduct" ? "⚠️" : "🛍️"), title: t || "Spent stars" };
       }),
-    ].sort((a, b) => b.at - a.at || b.sortAt - a.sortAt).slice(0, 12);
+    ].sort((a, b) => a.at - b.at || a.sortAt - b.sortAt);
+    let run = 0; ledger.forEach((tx) => { run += tx.dir === "credit" ? tx.amt : -tx.amt; tx.bal = run; });
+    ledger.reverse();   // newest first, every transaction (the table scrolls)
+    const recon = run === st2.balance;
     const side = L.sideNow();
     const card = (c) => {
       const asN = c.freq === "asneeded";
@@ -524,10 +527,13 @@
       const nStars = c.stars || 1;
       const locked = done && (c.freq === "weekly" || c.freq === "monthly");
       const per = c.freq === "weekly" ? "week" : "month";
+      const lastAny = c.freq !== "daily" ? L.lastDone(c) : null;
+      const lastTxt = lastAny && !locked ? `<span class="klast">Last done: ${U.esc(U.relDay(new Date(lastAny.at)))}</span>` : c.freq !== "daily" && !lastAny ? `<span class="klast">Not done yet</span>` : "";
       return `<button class="kcard ${done ? "done" : ""} ${locked ? "locked" : ""} ${c.required ? "req" : ""}" data-act="${locked ? "kidDoneFor" : "toggleChore"}" data-id="${c.id}" aria-pressed="${!!done}" ${locked ? `aria-label="${U.esc(c.title)}: done for this ${per}"` : ""}>
         <span class="kfreq f-${c.freq} ${c.required ? "f-req" : ""}">${c.required ? "Must-do" : "Extra"} · ${freqLabel(c)}</span>
         <span class="ke">${c.emoji || "⭐"}</span>
         <span class="kt">${U.esc(c.title)}</span>
+        ${lastTxt}
         ${locked ? `<span class="kdone-for">✓ Done this ${per} · ${U.esc(U.dayName(new Date(done.at)))}</span>` : `<div class="kfoot"><span class="kbox">${done ? "✓" : ""}</span><span class="kstar">${nStars}⭐</span></div>`}
       </button>`;
     };
@@ -600,14 +606,18 @@
           ${(() => {
             const rows = bankFilter.dir === "all" ? ledger : ledger.filter((tx) => tx.dir === bankFilter.dir);
             return rows.length ? `<div class="bank-tbl-wrap"><table class="bank-tbl">
-              <thead><tr><th>Date</th><th>Description</th><th>Type</th><th class="num">Amount</th></tr></thead>
+              <thead><tr><th>Date</th><th>Description</th><th>Type</th><th class="num">Amount</th><th class="num">Balance</th></tr></thead>
               <tbody>${rows.map((tx) => `<tr class="${tx.dir}">
                 <td class="bt-d">${U.relDay(new Date(tx.at))}</td>
                 <td><span class="bt-e">${tx.emo}</span>${U.esc(tx.title)}</td>
                 <td><span class="bt-type ${tx.dir}">${tx.dir === "credit" ? "Deposit" : "Debit"}</span></td>
                 <td class="bt-a">${tx.dir === "credit" ? "+" : "−"}${tx.amt} ⭐</td>
+                <td class="bt-b">${tx.bal} ⭐</td>
               </tr>`).join("")}</tbody>
-            </table></div>` : `<div class="reward kid-empty">No ${bankFilter.dir === "credit" ? "deposits" : bankFilter.dir === "debit" ? "withdrawals" : "transactions"} yet!</div>`;
+            </table></div>
+            <div class="bank-recon ${recon ? "ok" : "bad"}">${recon
+              ? `✓ Balanced: <b>+${st2.earned}</b> deposits − <b>${st2.spent}</b> withdrawals = <b>⭐ ${st2.balance}</b>`
+              : `⚠️ Doesn’t add up: activity totals ⭐ ${run}, balance shows ⭐ ${st2.balance}. Tell Dad.`}</div>` : `<div class="reward kid-empty">No ${bankFilter.dir === "credit" ? "deposits" : bankFilter.dir === "debit" ? "withdrawals" : "transactions"} yet!</div>`;
           })()}
         </div>
         <div><div style="font:800 22px var(--round);color:#5A3E12;margin-bottom:12px">🏅 My Badges</div>

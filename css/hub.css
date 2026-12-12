@@ -1902,3 +1902,12 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 .kcard.locked .kt { color: #2E6E42; }
 .kcard.locked .ke { filter: saturate(.85); }
 .kdone-for { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; margin-top: 2px; padding: 0 12px; border-radius: 99px; background: #34A853; color: #fff; font: 800 13px var(--round); }
+
+/* ---------- v160: Levi's bank (running balance + reconciliation) and "last done" on cards ---------- */
+.bank-tbl .bt-b { text-align: right; font: 800 13px var(--round); color: #7A5A22; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bank-tbl-wrap { max-height: 300px; }
+.bank-recon { margin-top: 8px; padding: 8px 12px; border-radius: 12px; font: 700 13px var(--round); }
+.bank-recon.ok { background: #E3F4E8; color: #2E6E42; }
+.bank-recon.bad { background: #FCE8E4; color: #A33A2A; }
+.klast { font: 700 12px var(--round); color: #9A7420; margin-top: -2px; }
+.kcard.locked .klast { color: #2E6E42; }
