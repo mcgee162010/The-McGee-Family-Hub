@@ -288,6 +288,12 @@
       },
     });
   });
+  /* Levi's board: a weekly / monthly chore can only be done once per week / month */
+  H.act("kidDoneFor", (el) => {
+    const c = Store.get(el.dataset.id); if (!c) return;
+    const next = c.freq === "weekly" ? U.fmtDate(U.addDays(U.monday(U.today()), 7), { weekday: "long" }) : "next month";
+    ui.toast(`“${c.title}” is already done this ${c.freq === "weekly" ? "week" : "month"}! ✓ You can do it again ${c.freq === "weekly" ? "on " + next : next}.`);
+  });
   /* From Levi's board: open the week checklist filtered to him */
   H.act("kidCatchUp", (el) => { Store.local("choreWho", el.dataset.w || "levi"); st.monday = U.monday(U.today()); H.go("chores"); });
   H.act("choreFillWeek", async (el) => {
@@ -453,16 +459,7 @@
               : `<div class="si-need">Save ${r.cost - bal} more ⭐</div>`}
           </div>`;
         }).join("") : `<div class="empty" style="grid-column:1/-1;padding:20px">Mom and Dad are stocking the store soon!</div>`}</div>
-        ${bal >= 1 ? `<details class="store-custom"><summary>🛍️ Buying something else? (with Mom &amp; Dad’s OK)</summary>
-          <form id="scf" style="margin-top:12px">
-            <div class="field"><label>What are you buying?</label><input class="input lv-in" name="title" required maxlength="60" placeholder="Toy, treat, game time…"></div>
-            <div class="row2">
-              <div class="field"><label>How many stars?</label><input class="input" type="number" name="cost" min="1" max="${bal}" value="1" required></div>
-              <div class="field"><label>Icon</label>${ui.emojiPicker("emoji", "🛍️", ["🛍️", "🍦", "🎮", "🧸", "🍕", "🎬", "🎨", "⚽", "🎁"])}</div>
-            </div>
-            <button type="button" class="btn primary" data-buy-custom>Buy Custom Item ⭐</button>
-          </form>
-        </details>` : ""}`,
+`,
       foot: `<div class="r"><button class="btn" data-close>Close</button></div>`,
       onMount: (el) => {
         el.querySelectorAll("[data-buy]").forEach((b) => (b.onclick = async () => {
@@ -474,20 +471,9 @@
           ui.confetti && ui.confetti(65);
           ui.celebrate(`${r.title}!`, r.emoji || "🎁", `Bought for ${r.cost} ⭐ · ${curBal - r.cost} ⭐ left!`);
         }));
-        const bc = el.querySelector("[data-buy-custom]");
-        if (bc) bc.onclick = () => {
-          const f = el.querySelector("#scf");
-          if (!f.reportValidity()) return;
-          const d = ui.formData(f), curBal = L.stars("levi").balance, cost = Math.max(1, Math.min(curBal, +d.cost || 1));
-          Store.put("redeem", { who: "levi", title: d.title.trim(), cost, emoji: d.emoji || "🛍️", type: "custom", at: Date.now() });
-          s.close();
-          ui.confetti && ui.confetti(50);
-          ui.celebrate(`Bought ${d.title.trim()}!`, d.emoji || "🛍️", `Spent ${cost} ⭐ · ${curBal - cost} ⭐ left!`);
-        };
       },
     });
   };
-  H.act("spendCustom", openStore);
   H.act("openStore", openStore);
 
   const bankFilter = { dir: "all" };
@@ -536,11 +522,13 @@
       const last = asN ? L.lastDone(c) : null;
       const done = asN ? (last && U.sameDay(new Date(last.at), today)) : L.doneRec(c, today);
       const nStars = c.stars || 1;
-      return `<button class="kcard ${done ? "done" : ""} ${c.required ? "req" : ""}" data-act="toggleChore" data-id="${c.id}" aria-pressed="${!!done}">
+      const locked = done && (c.freq === "weekly" || c.freq === "monthly");
+      const per = c.freq === "weekly" ? "week" : "month";
+      return `<button class="kcard ${done ? "done" : ""} ${locked ? "locked" : ""} ${c.required ? "req" : ""}" data-act="${locked ? "kidDoneFor" : "toggleChore"}" data-id="${c.id}" aria-pressed="${!!done}" ${locked ? `aria-label="${U.esc(c.title)}: done for this ${per}"` : ""}>
         <span class="kfreq f-${c.freq} ${c.required ? "f-req" : ""}">${c.required ? "Must-do" : "Extra"} · ${freqLabel(c)}</span>
         <span class="ke">${c.emoji || "⭐"}</span>
         <span class="kt">${U.esc(c.title)}</span>
-        <div class="kfoot"><span class="kbox">${done ? "✓" : ""}</span><span class="kstar">${nStars}⭐</span></div>
+        ${locked ? `<span class="kdone-for">✓ Done this ${per} · ${U.esc(U.dayName(new Date(done.at)))}</span>` : `<div class="kfoot"><span class="kbox">${done ? "✓" : ""}</span><span class="kstar">${nStars}⭐</span></div>`}
       </button>`;
     };
     const routineSec = () => {

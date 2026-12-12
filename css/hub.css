@@ -1896,3 +1896,9 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 .ms-photo { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; } .ms-photo img { width: 96px; height: 72px; object-fit: cover; border-radius: 12px; }
 @media (max-width: 900px) { .ms-grid { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .ms-add { margin-left: 0; width: 100%; } .ms-hl { flex: 1 1 100%; } }
+
+/* ---------- v159: Levi's weekly / monthly chores lock once done for the period ---------- */
+.kcard.locked { cursor: default; background: linear-gradient(160deg, #EAF6EC, #F7FBF3); border-color: #9BD3A9; box-shadow: 0 3px 0 #BFE2C6, var(--shadow-1); }
+.kcard.locked .kt { color: #2E6E42; }
+.kcard.locked .ke { filter: saturate(.85); }
+.kdone-for { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; margin-top: 2px; padding: 0 12px; border-radius: 99px; background: #34A853; color: #fff; font: 800 13px var(--round); }
