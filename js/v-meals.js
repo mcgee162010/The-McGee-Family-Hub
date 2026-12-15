@@ -76,7 +76,7 @@
           const pickupDate = el.querySelector("#pd").value || today, pickupTime = pt.value || "";
           const meals = L.tripMeals(trip);
           Store.put("trip", Object.assign({}, rec, { id: "trip_" + trip, start: trip, at: rec.at || Date.now(), by: rec.by || H.me(), meals: rec.meals || meals.map((p) => p.id), recipes: rec.recipes || L.snapshot(trip), pickupDate, pickupTime }));
-          if (!rec.at) H.groceryItems(U.parse(trip)).forEach((g) => (g.source === "plan" ? savePlanItem(g, { got: true }) : Store.patch(g.id, { got: true, gotAt: Date.now() })));
+          if (!rec.at) H.groceryItems(U.parse(trip)).forEach((g) => { if (g.source === "plan") savePlanItem(g, { got: true }); else { Store.patch(g.id, { got: true, gotAt: Date.now() }); if (g.stockId && Store.get(g.stockId)) Store.patch(g.stockId, { lastBoughtAt: Date.now() }); } });
           const [h, m] = (pickupTime || "00:00").split(":").map(Number);
           Store.put("event", { id: "ev_pickup_" + trip, title: "Fry’s grocery pickup", emoji: "🛒", date: pickupDate, allDay: !pickupTime, start: pickupTime, endTime: pickupTime ? `${U.pad(Math.min(23, h + 1))}:${U.pad(m)}` : "", who: ["family"], category: "meal", notes: "Groceries for " + md(trip) + " – " + md(t.end) });
           s.close(); ui.toast(rec.at ? "Pickup updated" : "Order saved · pickup is on the calendar");
@@ -744,16 +744,30 @@
   /* ==========================================================================
      GROCERY
      ========================================================================== */
-  const gst = { monday: L.tripStart(U.today()), show: "all" };
+  const gst = { monday: L.tripStart(U.today()), show: "all", hcEdit: false };
+  const planId = (monday, g) => `gp_${U.iso(monday)}_${(g.name + "|" + g.unit).toLowerCase().replace(/[^a-z0-9|]+/g, "-")}`;
   const fromPlan = (monday) => {
     return L.combine(monday, 7).map((g) => {
-      const id = `gp_${U.iso(monday)}_${(g.name + "|" + g.unit).toLowerCase().replace(/[^a-z0-9|]+/g, "-")}`;
+      const id = planId(monday, g);
       const sv = Store.get(id) || {};
-      return { id, name: g.name, qty: g.qty, unit: g.unit, buy: L.buyText(g.name, g.qty, g.unit), cat: g.cat, staple: g.staple, meals: g.meals, source: "plan", week: U.iso(monday), got: !!sv.got, gotAt: sv.gotAt || 0, gotBy: sv.gotBy || "", hidden: !!sv.hidden, note: sv.note || "", who: sv.who || "", adj: sv.adj || 0 };
-    }).filter((g) => !g.hidden);
+      return { id, name: g.name, qty: g.qty, unit: g.unit, buy: L.buyText(g.name, g.qty, g.unit), cat: g.cat, staple: g.staple, need: !!sv.need, meals: g.meals, source: "plan", week: U.iso(monday), got: !!sv.got, gotAt: sv.gotAt || 0, gotBy: sv.gotBy || "", hidden: !!sv.hidden, note: sv.note || "", who: sv.who || "", adj: sv.adj || 0 };
+    }).filter((g) => !g.hidden && (!g.staple || g.need));
   };
-  const manual = () => Store.all("grocery").filter((g) => !g.hidden && (!g.trip || g.trip <= U.iso(U.addDays(gst.monday, 6))));
-  H.groceryItems = (monday = gst.monday) => [...fromPlan(monday), ...manual()];
+  const planStaples = (monday = gst.monday) => {
+    return L.combine(monday, 7).filter((g) => g.staple).map((g) => {
+      const id = planId(monday, g), sv = Store.get(id) || {};
+      return { id, name: g.name, unit: g.unit, cat: g.cat, staple: true, need: !!sv.need, meals: g.meals, source: "plan", week: U.iso(monday) };
+    });
+  };
+  const manual = (monday = gst.monday) => {
+    const tripIso = U.iso(monday), curIso = L.trip().start;
+    return Store.all("grocery").filter((g) => {
+      if (g.hidden) return false;
+      if (g.trip) return g.trip === tripIso || (!g.got && g.trip < tripIso && tripIso >= curIso);
+      return !g.got || tripIso === curIso;
+    });
+  };
+  H.groceryItems = (monday = gst.monday) => [...fromPlan(monday), ...manual(monday)];
 
   /* That week's dinners, swipeable, at the top of the grocery screen */
   const menuStrip = () => {
@@ -798,98 +812,211 @@
     return `<button type="button" class="g-cd ${due ? "due" : soon ? "soon" : ""}" data-act="gJumpTrip" data-trip="${U.iso(target)}"><span class="g-cd-n num">${big}</span><span><b>${lbl}</b><span class="small muted">${sub}</span></span></button>`;
   };
 
-  const HOUSEHOLD_CHECK = [
+  const DEFAULT_STOCK = [
     ["tp", "🧻", "Toilet paper", "household"],
     ["pt", "🧻", "Paper towels", "household"],
-    ["clean", "🧽", "Cleaning supplies (spray, wipes, dish soap)", "household"],
+    ["wipes", "🧽", "Disinfecting wipes & spray", "household"],
+    ["dish", "🧴", "Dish soap", "household"],
+    ["pods", "🫧", "Dishwasher pods", "household"],
+    ["hand", "🧼", "Hand soap", "household"],
     ["trash", "🗑️", "Trash bags", "household"],
     ["laundry", "🧺", "Laundry detergent", "household"],
-    ["soap", "🧼", "Hand soap & dishwasher pods", "household"],
-    ["baby", "🍼", "Diapers & wipes", "baby"],
+    ["diapers", "🍼", "Diapers", "baby"],
+    ["babywipes", "🧻", "Baby wipes", "baby"],
   ];
-  const householdCheck = (t) => {
-    const trip = t.start;
-    const rows = HOUSEHOLD_CHECK.map(([k, e, name, cat]) => {
-      const rec = Store.get(`hc_${trip}_${k}`), st = rec ? rec.status : "";
+  const ensureStock = () => {
+    if (Store.meta.stockSeeded) return;
+    if (!Store.all("stockitem").length) {
+      DEFAULT_STOCK.forEach(([k, emoji, name, cat], i) => Store.put("stockitem", { id: "si_" + k, emoji, name, cat, order: i }));
+    }
+    Store.meta.stockSeeded = true;
+  };
+  const stockList = () => {
+    ensureStock();
+    return Store.all("stockitem").sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || (a.createdAt || 0) - (b.createdAt || 0));
+  };
+  const stockKey = (it) => (it.id || "").replace(/^si_/, "");
+  const shortDate = (ms) => (ms ? U.fmtDate(new Date(ms), { month: "short", day: "numeric" }) : "");
+  const stockMeta = (it) => {
+    const bits = [];
+    if (it.lastBoughtAt) bits.push(`Bought ${shortDate(it.lastBoughtAt)}`);
+    else if (it.lastCheckedAt) bits.push(`Checked ${shortDate(it.lastCheckedAt)}`);
+    if (it.note) bits.push(it.note);
+    return bits.length ? bits.join(" · ") : "Tap to add note (how much is left)";
+  };
+  const pantryCheck = (t) => {
+    const trip = t.start, stock = stockList(), staples = planStaples(gst.monday);
+    const rows = stock.map((it) => {
+      const k = stockKey(it), rec = Store.get(`hc_${trip}_${k}`), st = rec ? rec.status : "";
       return `<div class="hc-row ${st ? "done" : ""}">
-        <span class="hc-e">${e}</span>
-        <span class="hc-n">${U.esc(name)}</span>
+        <span class="hc-e">${it.emoji || "📦"}</span>
+        <button type="button" class="hc-main" data-act="hcNote" data-id="${it.id}" data-trip="${trip}">
+          <span class="hc-n">${U.esc(it.name)}</span>
+          <span class="hc-sub">${U.esc(stockMeta(it))}</span>
+        </button>
         <div class="hc-acts">
-          ${st === "added" ? `<button type="button" class="btn sm soft" data-act="hcReset" data-trip="${trip}" data-k="${k}">Added to list ✓</button>`
+          ${gst.hcEdit ? `<button type="button" class="btn sm icon ghost" data-act="hcDel" data-id="${it.id}" aria-label="Remove ${U.esc(it.name)}">${I.trash}</button>`
+            : st === "added" ? `<button type="button" class="btn sm soft" data-act="hcReset" data-trip="${trip}" data-k="${k}">Added ✓</button>`
             : st === "ok" ? `<button type="button" class="btn sm soft" style="color:var(--good)" data-act="hcReset" data-trip="${trip}" data-k="${k}">✓ Have enough</button>`
-            : `<button type="button" class="btn sm" data-act="hcOk" data-trip="${trip}" data-k="${k}">✓ Good</button><button type="button" class="btn sm soft" data-act="hcAdd" data-trip="${trip}" data-k="${k}" data-name="${U.esc(name)}" data-cat="${cat}">+ Add</button>`}
+            : st === "skipped" ? `<button type="button" class="btn sm soft" data-act="hcReset" data-trip="${trip}" data-k="${k}">Skipped</button>`
+            : `<button type="button" class="btn sm" data-act="hcOk" data-trip="${trip}" data-k="${k}" data-id="${it.id}">✓ Good</button><button type="button" class="btn sm soft" data-act="hcAdd" data-trip="${trip}" data-k="${k}" data-id="${it.id}">+ Add</button>`}
         </div>
       </div>`;
     });
-    const checked = HOUSEHOLD_CHECK.filter(([k]) => Store.get(`hc_${trip}_${k}`)).length;
-    const allDone = checked === HOUSEHOLD_CHECK.length;
-    return `<details class="card hc-card" ${allDone ? "" : "open"}>
-      <summary class="card-head" style="cursor:pointer;list-style:none;margin-bottom:${allDone ? "0" : "10px"}"><div class="h2"><span class="ico">🧻</span>Weekly household check</div><span class="chip ${allDone ? "ok" : ""}">${allDone ? "All checked ✓" : `${checked} of ${HOUSEHOLD_CHECK.length} checked`}</span></summary>
-      <div class="hc-list scrollbox" data-keep-scroll="hc_list" style="--max:min(50vh, 420px)">${rows.join("")}</div>
+    const checked = stock.filter((it) => Store.get(`hc_${trip}_${stockKey(it)}`)).length;
+    const allDone = stock.length > 0 && checked === stock.length;
+    const stapleChips = staples.map((s) => `<button type="button" class="hc-staple ${s.need ? "on" : ""}" data-act="stToggle" data-id="${s.id}"><span>${s.need ? "✓ Added:" : "+ Need"} <b>${U.esc(s.name)}</b></span><span class="tiny">${U.esc(s.meals.join(", "))}</span></button>`).join("");
+    return `<details class="card hc-card" ${allDone && !gst.hcEdit ? "" : "open"}>
+      <summary class="card-head" style="cursor:pointer;list-style:none;margin-bottom:${allDone && !gst.hcEdit ? "0" : "8px"}"><div><div class="h2"><span class="ico">🧻</span>Pantry &amp; weekly check</div><div class="small muted">Outside the recipes — make sure we have enough</div></div><span class="chip ${allDone ? "ok" : ""}">${allDone ? "All checked ✓" : `${checked} of ${stock.length} checked`}</span></summary>
+      <div class="hc-bar">
+        ${!allDone && !gst.hcEdit ? `<button type="button" class="btn sm soft" data-act="hcRestOk" data-trip="${trip}">✓ Rest are good</button>` : ""}
+        <button type="button" class="btn sm soft" data-act="hcNew">${I.plus} Add to check</button>
+        <button type="button" class="btn sm ghost" data-act="hcManage">${gst.hcEdit ? "Done editing" : "Edit list"}</button>
+      </div>
+      <div class="hc-list scrollbox" data-keep-scroll="hc_list" style="--max:min(50vh, 420px)">${rows.length ? rows.join("") : `<div class="small muted" style="padding:10px 2px">No weekly items yet. Tap “Add to check” to add one.</div>`}</div>
+      ${staples.length ? `<div class="hc-staples"><div class="hc-st-h">🧂 Recipe pantry staples <span class="muted">(assumed on hand — tap if you’re out)</span></div><div class="hc-st-list">${stapleChips}</div></div>` : ""}
     </details>`;
   };
 
   H.view("grocery", () => {
     const t = tripState(U.iso(gst.monday)), items = H.groceryItems();
     const left = items.filter((g) => !g.got), got = items.filter((g) => g.got);
-    const shown = gst.show === "got" ? got : gst.show === "left" ? left : items;
+    const mealItems = items.filter((g) => g.source === "plan"), otherItems = items.filter((g) => g.source !== "plan");
+    const shown = gst.show === "got" ? got : gst.show === "left" ? left : gst.show === "meals" ? mealItems : gst.show === "other" ? otherItems : items;
     const byCat = (list) => L.AISLES.map(([k, l, e]) => [k, l, e, list.filter((g) => g.cat === k)]).filter((x) => x[3].length);
     const ordered = t.step >= 3;
+    const leftMeals = left.filter((g) => g.source === "plan").length, leftOther = left.length - leftMeals;
+    const leftSum = left.length ? [leftMeals ? `${leftMeals} for meals` : "", leftOther ? `${leftOther} other` : ""].filter(Boolean).join(" · ") + " · tap to check off" : "All checked off";
     return `
       <div class="page-head"><div><div class="eyebrow">Groceries</div><h1 class="display">${t.step === 4 ? "All set this week" : t.step === 3 ? "Ready for pickup" : "Let’s get groceries"}</h1></div>${orderCountdown()}</div>
       ${weekSwitch()}
       ${menuStrip()}
       ${steps(t, items)}
-      ${householdCheck(t)}
+      ${pantryCheck(t)}
       ${ordered ? `<details class="card ordered-list"><summary class="h3">📦 What we ordered <span class="chip">${items.length}</span></summary><div style="margin-top:12px">${byCat(items).map(([k, l, e, list]) => `<div class="gcat"><div class="gcat-h"><span class="e">${e}</span><div class="h3">${l}</div></div>${list.map((g) => gRow(g, true)).join("")}</div>`).join("")}</div></details>
-          <div class="small muted" style="margin:12px 4px">Need something extra? Add it to next week’s list.</div>`
-      : `<div class="sec-h"><h2 class="h2">Shopping list</h2><span class="small muted">${left.length ? `${U.plural(left.length, "item")} left · tap to check off` : "All checked off"}</span></div>
-      ${items.length ? `<div class="seg gshow" role="tablist" aria-label="Show">${[["all", `All ${items.length}`], ["left", `To get ${left.length}`], ["got", `Checked ${got.length}`]].map(([k, l]) => `<button role="tab" class="${gst.show === k ? "on" : ""}" aria-selected="${gst.show === k}" data-act="gShow" data-s="${k}">${l}</button>`).join("")}</div>` : ""}
-      <form class="add-bar" id="gadd" autocomplete="off"><input class="input big" name="name" placeholder="Add something… (diapers, 2 lb grapes)" aria-label="Add grocery item"><button class="btn primary big">${I.plus} Add</button></form>
-      ${shown.length ? `<div class="gcats">${byCat(shown).map(([k, l, e, list]) => { const n = list.filter((g) => !g.got).length; return ui.fold("gcat_" + k, `<span class="e">${e}</span><div class="h3">${l}</div><span class="chip ${n ? "" : "ok"}">${n ? n : "✓"}</span>`, list.map((g) => gRow(g)).join(""), { cls: "gcat", max: "min(55vh, 460px)", open: n > 0 }); }).join("")}</div>` : `<div class="card empty"><div class="art">🧺</div>${!items.length ? "No groceries yet. Pick some dinners and the list fills in." : gst.show === "got" ? "Nothing checked off yet." : "Everything’s checked off. 🎉"}</div>`}
+          <div class="small muted" style="margin:12px 4px">Need something extra? Switch to next week to add it.</div>`
+      : `<div class="sec-h"><h2 class="h2">Shopping list</h2><span class="small muted">${leftSum}</span></div>
+      ${items.length ? `<div class="seg gshow" role="tablist" aria-label="Show">${[["all", `All ${items.length}`], ["left", `To get ${left.length}`], ["meals", `For meals ${mealItems.length}`], ["other", `Other ${otherItems.length}`], ["got", `Checked ${got.length}`]].map(([k, l]) => `<button role="tab" class="${gst.show === k ? "on" : ""}" aria-selected="${gst.show === k}" data-act="gShow" data-s="${k}">${l}</button>`).join("")}</div>` : ""}
+      <form class="add-bar" id="gadd" autocomplete="off"><input class="input big" name="name" placeholder="Add a one-time item… (2 lb grapes, birthday candles)" aria-label="Add one-time grocery item"><button class="btn primary big">${I.plus} Add</button></form>
+      ${shown.length ? `<div class="gcats">${byCat(shown).map(([k, l, e, list]) => { const n = list.filter((g) => !g.got).length; return ui.fold("gcat_" + k, `<span class="e">${e}</span><div class="h3">${l}</div><span class="chip ${n ? "" : "ok"}">${n ? n : "✓"}</span>`, list.map((g) => gRow(g)).join(""), { cls: "gcat", max: "min(55vh, 460px)", open: n > 0 }); }).join("")}</div>` : `<div class="card empty"><div class="art">🧺</div>${!items.length ? "No groceries yet. Pick some dinners and the list fills in." : gst.show === "got" ? "Nothing checked off yet." : gst.show === "other" ? "No other items added this week." : gst.show === "meals" ? "No meal items on the list." : "Everything’s checked off. 🎉"}</div>`}
             <p class="small muted" style="margin:18px 4px">Shopping in the store instead? <button class="link" data-act="shopMode" ${left.length ? "" : "disabled"}>Open the big-button store list</button></p>`}`;
   });
   H.act("gSkipPlan", (el) => orderPlaced(el.dataset.trip));
   H.act("gShow", (el) => { gst.show = el.dataset.s; H.render(); });
   H.act("gJumpTrip", (el) => { gst.monday = U.parse(el.dataset.trip); H.render(); });
-  H.act("hcOk", (el) => Store.put("tripcheck", { id: `hc_${el.dataset.trip}_${el.dataset.k}`, trip: el.dataset.trip, key: el.dataset.k, status: "ok" }));
-  H.act("hcAdd", (el) => {
-    Store.put("tripcheck", { id: `hc_${el.dataset.trip}_${el.dataset.k}`, trip: el.dataset.trip, key: el.dataset.k, status: "added" });
-    Store.put("grocery", { name: el.dataset.name, qty: 1, unit: "", cat: el.dataset.cat || "household", trip: el.dataset.trip, source: "manual", got: false });
-    ui.toast(`Added ${el.dataset.name} to list`);
+  H.act("hcOk", (el) => {
+    Store.put("tripcheck", { id: `hc_${el.dataset.trip}_${el.dataset.k}`, trip: el.dataset.trip, key: el.dataset.k, status: "ok" });
+    if (el.dataset.id && Store.get(el.dataset.id)) Store.patch(el.dataset.id, { lastCheckedAt: Date.now() });
   });
-  H.act("hcReset", (el) => Store.del(`hc_${el.dataset.trip}_${el.dataset.k}`));
+  H.act("hcAdd", (el) => {
+    const it = el.dataset.id && Store.get(el.dataset.id); if (!it) return;
+    Store.put("tripcheck", { id: `hc_${el.dataset.trip}_${el.dataset.k}`, trip: el.dataset.trip, key: el.dataset.k, status: "added" });
+    Store.put("grocery", { name: it.name, qty: 1, unit: "", cat: it.cat || "household", trip: el.dataset.trip, stockId: it.id, stockKey: el.dataset.k, source: "manual", got: false });
+    ui.toast(`Added ${it.name} to list`);
+  });
+  H.act("hcReset", (el) => {
+    const k = el.dataset.k, trip = el.dataset.trip;
+    Store.del(`hc_${trip}_${k}`);
+    Store.all("grocery", (g) => g.trip === trip && g.stockKey === k).forEach((g) => Store.del(g.id));
+  });
+  H.act("hcRestOk", (el) => {
+    const trip = el.dataset.trip, now = Date.now();
+    let n = 0;
+    stockList().forEach((it) => {
+      const k = stockKey(it);
+      if (Store.get(`hc_${trip}_${k}`)) return;
+      Store.put("tripcheck", { id: `hc_${trip}_${k}`, trip, key: k, status: "ok" });
+      Store.patch(it.id, { lastCheckedAt: now });
+      n++;
+    });
+    if (n) ui.toast(`Marked ${U.plural(n, "item")} as good`);
+  });
+  H.act("hcManage", () => { gst.hcEdit = !gst.hcEdit; H.render(); });
+  H.act("hcDel", async (el) => {
+    const it = Store.get(el.dataset.id); if (!it) return;
+    if (!(await ui.confirm(`Remove “${it.name}” from weekly check?`, { ok: "Remove", detail: "It won’t show up in your weekly pantry check anymore." }))) return;
+    Store.del(it.id);
+    ui.toast(`Removed ${it.name}`);
+  });
+  H.act("hcNew", () => {
+    ui.sheet({
+      title: "Add to weekly check", eyebrow: "Recurring pantry & household item",
+      body: `<form id="hcn"><div class="row2"><div class="field" style="flex:0 0 84px"><label>Icon</label><input class="input big" name="emoji" value="📦" style="text-align:center"></div><div class="field" style="flex:1"><label>Item name</label><input class="input big" name="name" required placeholder="Dog food, Coffee, Paper plates…"></div></div>
+        <div class="field"><label>Aisle (when added to list)</label><select class="input" name="cat">${L.AISLES.map(([k, l]) => `<option value="${k}" ${k === "household" ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+        <div class="field"><label>Current stock note <span class="faint">(optional)</span></label><input class="input" name="note" placeholder="Half bag left, 2 boxes in garage…"></div></form>`,
+      foot: `<button class="btn" data-close>Cancel</button><div class="r"><button class="btn primary" data-save>${I.plus} Save</button></div>`,
+      onMount: (el, s) => el.querySelector("[data-save]").onclick = () => {
+        const f = el.querySelector("#hcn"); if (!f.reportValidity()) return;
+        const d = ui.formData(f), cat = d.cat || guessCat(d.name) || "household";
+        Store.put("stockitem", { emoji: (d.emoji || "📦").trim(), name: d.name.trim(), cat, note: (d.note || "").trim(), order: stockList().length });
+        s.close(); ui.toast(`Added ${d.name.trim()} to weekly check`);
+      },
+    });
+  });
+  H.act("hcNote", (el) => {
+    const it = Store.get(el.dataset.id); if (!it) return;
+    const trip = el.dataset.trip, k = stockKey(it), rec = Store.get(`hc_${trip}_${k}`);
+    ui.sheet({
+      title: `${it.emoji || "📦"} ${it.name}`, eyebrow: it.lastBoughtAt ? `Last bought ${shortDate(it.lastBoughtAt)}` : it.lastCheckedAt ? `Last checked ${shortDate(it.lastCheckedAt)}` : "Weekly pantry check",
+      body: `<form id="hcnote"><div class="field"><label>How much do we have?</label><input class="input big" name="note" value="${U.esc(it.note || "")}" placeholder="e.g. ~4 rolls left, half bottle, 2 packs"></div></form>`,
+      foot: `${!rec ? `<button type="button" class="btn ghost" data-skip>Skip this week</button>` : ""}<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>Save note</button></div>`,
+      onMount: (el2, s) => {
+        const f = el2.querySelector("#hcnote");
+        el2.querySelector("[data-save]").onclick = () => { const d = ui.formData(f); Store.patch(it.id, { note: (d.note || "").trim() }); s.close(); ui.toast("Saved"); };
+        const sk = el2.querySelector("[data-skip]");
+        if (sk) sk.onclick = () => { Store.put("tripcheck", { id: `hc_${trip}_${k}`, trip, key: k, status: "skipped" }); s.close(); ui.toast(`Skipped ${it.name} this week`); };
+      },
+    });
+  });
+  H.act("stToggle", (el) => {
+    const g = planStaples(gst.monday).find((x) => x.id === el.dataset.id); if (!g) return;
+    const next = !g.need;
+    savePlanItem(g, { need: next, got: false, hidden: false });
+    ui.toast(next ? `Added ${g.name} to list` : `Removed ${g.name} from list`);
+  });
+  H.act("gHave", (el) => {
+    const g = findItem(el.dataset.id); if (!g) return;
+    if (g.source === "plan") {
+      savePlanItem(g, { hidden: true });
+      ui.toast(`Off the list — we have ${g.name}`, { undo: () => savePlanItem(g, { hidden: false }) });
+    } else {
+      if (g.stockKey && g.trip) Store.del(`hc_${g.trip}_${g.stockKey}`);
+      ui.softDelete(g.id, `Off the list — we have ${g.name}`);
+    }
+  });
   H.views.grocery.after = (root) => {
     const f = root.querySelector("#gadd");
-    if (f) f.onsubmit = (e) => { e.preventDefault(); const d = ui.formData(f); if (!d.name) return; addManual(d.name, ""); f.name.value = ""; f.name.focus(); };
+    if (f) f.onsubmit = (e) => { e.preventDefault(); const d = ui.formData(f); if (!d.name) return; addManual(d.name, "", U.iso(gst.monday)); f.name.value = ""; f.name.focus(); };
   };
   const parseItem = (txt) => { const m = txt.match(/^\s*(\d+(?:\.\d+)?|\d+\/\d+)\s*([a-zA-Z]+\.?)?\s+(.+)$/); if (!m) return { name: txt.trim(), qty: 1, unit: "" }; const units = ["lb", "lbs", "oz", "cup", "cups", "bag", "bags", "box", "boxes", "can", "cans", "jar", "jars", "pack", "packs", "dozen", "gal", "bunch", "head", "heads", "loaf"]; const q = m[1].includes("/") ? m[1].split("/").reduce((a, b) => a / b) : +m[1]; if (m[2] && units.includes(m[2].toLowerCase().replace(".", ""))) return { name: m[3].trim(), qty: q, unit: m[2].toLowerCase() }; return { name: ((m[2] || "") + " " + m[3]).trim(), qty: q, unit: "" }; };
   const guessCat = (n) => { n = n.toLowerCase(); const map = [["baby", /diaper|wipe|formula|baby|pacifier/], ["household", /paper|towel|soap|detergent|trash bag|foil|cleaner|tissue/], ["beverages", /water|juice|coffee|tea|soda|milk(?!.*almond)/], ["produce", /apple|banana|berr|grape|lettuce|spinach|onion|tomato|potato|carrot|pepper|avocado|lemon|lime|herb|cilantro|broccoli|zucchini|cucumber/], ["meat", /chicken|beef|turkey|pork|salmon|fish|shrimp|steak|bacon|sausage/], ["dairy", /egg|cheese|yogurt|butter|cream|milk/], ["bakery", /bread|bun|bagel|tortilla|muffin/], ["frozen", /frozen|ice cream/], ["snacks", /chip|cracker|cookie|bar|popcorn|pretzel/]]; const hit = map.find(([, re]) => re.test(n)); return hit ? hit[0] : null; };
-  const addManual = (txt, cat) => { const p = parseItem(txt); const c = cat && cat !== "other" ? cat : guessCat(p.name) || cat || "other"; Store.put("grocery", { name: p.name, qty: p.qty, unit: p.unit, cat: c, source: "manual", got: false }); ui.toast(`Added ${p.name}`); };
+  const addManual = (txt, cat, trip = U.iso(gst.monday)) => { const p = parseItem(txt); const c = cat && cat !== "other" ? cat : guessCat(p.name) || cat || "other"; Store.put("grocery", { name: p.name, qty: p.qty, unit: p.unit, cat: c, trip, source: "manual", got: false }); ui.toast(`Added ${p.name}`); };
   H.groceryAdd = () => {
     ui.sheet({
-      title: "Add groceries", body: `<form id="ga"><div class="field"><label>Items <span class="faint">(one per line)</span></label><textarea class="input" name="items" rows="5" placeholder="Bananas&#10;2 lb grapes&#10;Diapers size 2"></textarea></div>
+      title: "Add one-time groceries", eyebrow: "For this week’s list", body: `<form id="ga"><div class="field"><label>Items <span class="faint">(one per line)</span></label><textarea class="input" name="items" rows="5" placeholder="Bananas&#10;2 lb grapes&#10;Diapers size 2"></textarea></div>
         <div class="field"><span class="lbl">Who’s shopping?</span>${ui.whoPicker("who", "family")}</div></form>`,
       foot: `<button class="btn" data-close>Cancel</button><div class="r"><button class="btn primary" data-save>Add to list</button></div>`,
-      onMount: (el, s) => el.querySelector("[data-save]").onclick = () => { const f = el.querySelector("#ga"), d = ui.formData(f); const lines = d.items.split("\n").map((x) => x.trim()).filter(Boolean); lines.forEach((t) => { const p = parseItem(t); Store.put("grocery", { name: p.name, qty: p.qty, unit: p.unit, cat: guessCat(p.name) || "other", who: d.who === "family" ? "" : d.who, source: "manual", got: false }); }); s.close(); ui.toast(`Added ${U.plural(lines.length, "item")}`); },
+      onMount: (el, s) => el.querySelector("[data-save]").onclick = () => { const f = el.querySelector("#ga"), d = ui.formData(f); const lines = d.items.split("\n").map((x) => x.trim()).filter(Boolean); const trip = L.trip().start; lines.forEach((t) => { const p = parseItem(t); Store.put("grocery", { name: p.name, qty: p.qty, unit: p.unit, cat: guessCat(p.name) || "other", trip, who: d.who === "family" ? "" : d.who, source: "manual", got: false }); }); s.close(); ui.toast(`Added ${U.plural(lines.length, "item")}`); },
     });
   };
-  const qtyLabel = (g) => { const q = (g.qty || 0) + (g.adj || 0); if (g.staple) return "Check the pantry"; const need = L.qtyText(q || null, g.unit); const buy = !g.adj && g.buy; return buy ? `Buy ${buy}` : need; };
+  const qtyLabel = (g) => { const q = (g.qty || 0) + (g.adj || 0); if (g.staple) return g.need ? "Restock pantry" : "Check the pantry"; const need = L.qtyText(q || null, g.unit); const buy = !g.adj && g.buy; return buy ? `Buy ${buy}` : need; };
   const gotLine = (g) => { const who = g.gotBy && g.gotBy !== "family" && H.member(g.gotBy); const at = g.gotAt ? new Date(g.gotAt) : null;
     const when = at ? (U.iso(at) === U.iso(U.today()) ? U.fmtTime(at) : U.fmtDate(at, { weekday: "short" }) + " " + U.fmtTime(at)) : "";
     return `<div class="g-got">✓ Checked${who ? ` by ${U.esc(who.name)}` : ""}${when ? ` · ${when}` : ""}</div>`; };
-  const usedFor = (g) => (g.meals && g.meals.length ? `<div class="g-for">For ${g.meals.map((m) => U.esc(m)).join(" · ")}</div>` : "");
+  const usedFor = (g) => (g.meals && g.meals.length ? `<div class="g-for">For ${g.meals.map((m) => U.esc(m)).join(" · ")}</div>` : `<div class="g-for">${g.stockId ? "From weekly check" : "One-time item"}</div>`);
   const gRow = (g, ro) => `<div class="gitem ${g.got ? "got" : ""}">
       ${ro ? "" : `<input type="checkbox" class="check" ${g.got ? "checked" : ""} data-act="gToggle" data-id="${g.id}" aria-label="${U.esc(g.name)}">`}
       <div class="grow" ${ro ? "" : `data-act="gToggle" data-id="${g.id}" role="button"`}><div class="title">${U.esc(g.name)}</div><div class="sub">${U.esc(qtyLabel(g))}${g.note ? ` · ${U.esc(g.note)}` : ""}</div>${usedFor(g)}${!ro && g.got ? gotLine(g) : ""}</div>
       ${ro ? "" : `<a class="btn sm icon ghost" href="${frysSearch(g.name)}" target="_blank" rel="noopener" aria-label="Find ${U.esc(g.name)} on Fry’s" title="Find on Fry’s">🔍</a>
+      <button class="btn sm icon ghost" data-act="gHave" data-id="${g.id}" aria-label="We have ${U.esc(g.name)}" title="We have it">🏠</button>
       <button class="btn sm icon ghost" data-act="gEdit" data-id="${g.id}" aria-label="Change ${U.esc(g.name)}">${I.edit}</button>`}</div>`;
   const findItem = (id) => H.groceryItems().find((g) => g.id === id) || H.groceryItems(U.addDays(gst.monday, -7)).find((g) => g.id === id);
-  const savePlanItem = (g, patch) => Store.put("gstate", Object.assign({ id: g.id, week: g.week, got: g.got, note: g.note, who: g.who, adj: g.adj }, patch));
+  const savePlanItem = (g, patch) => Store.put("gstate", Object.assign({ id: g.id, week: g.week, got: g.got, note: g.note, who: g.who, adj: g.adj, need: g.need }, patch));
   const upd = (g, patch) => (g.source === "plan" ? savePlanItem(g, patch) : Store.patch(g.id, patch));
   H.act("gToggle", (el) => {
     const g = findItem(el.dataset.id); if (!g) return;
     const was = g.got; upd(g, { got: !was, gotAt: Date.now(), gotBy: was ? null : H.me() });
+    if (!was && g.stockId && Store.get(g.stockId)) Store.patch(g.stockId, { lastBoughtAt: Date.now() });
     if (!was) ui.toast(`Checked off ${g.name}`, { undo: () => { const x = findItem(g.id); if (x) upd(x, { got: false }); } });
   });
   H.act("gQty", (el) => { const g = findItem(el.dataset.id); if (!g) return; const d = +el.dataset.d; if (g.source === "plan") savePlanItem(g, { adj: Math.max(-(g.qty || 0), (g.adj || 0) + d) }); else Store.patch(g.id, { qty: Math.max(0, (g.qty || 0) + d) }); });

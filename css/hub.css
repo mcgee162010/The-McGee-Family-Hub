@@ -822,13 +822,22 @@ button, .kcard, .shop-item, .mcard, .rail a, .person, .quick button, .seg button
 .g-cd.due { border-color: color-mix(in srgb, var(--bad) 35%, transparent); }
 .g-cd.due .g-cd-n { background: var(--bad); color: #fff; }
 .hc-card { margin-bottom: var(--gap); }
+.hc-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .hc-list { display: flex; flex-direction: column; }
-.hc-row { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-top: 1px solid var(--hair); min-height: 52px; }
+.hc-row { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-top: 1px solid var(--hair); min-height: 56px; }
 .hc-row:first-child { border-top: 0; }
 .hc-e { font-size: 20px; width: 28px; text-align: center; flex: none; }
-.hc-n { flex: 1; font-weight: 600; font-size: 15px; }
+.hc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; background: none; border: 0; padding: 6px 0; min-height: 44px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.hc-n { font-weight: 600; font-size: 15px; line-height: 1.25; }
+.hc-sub { font-size: 12px; color: var(--ink-3); line-height: 1.25; }
 .hc-row.done .hc-n { color: var(--ink-3); }
 .hc-acts { display: flex; gap: 6px; flex: none; } .hc-acts .btn { min-height: 44px; }
+.hc-staples { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair); }
+.hc-st-h { font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+.hc-st-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.hc-staple { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 44px; padding: 7px 12px; border-radius: 12px; border: 1px solid var(--hair); background: var(--card-solid); color: var(--ink); font: 13px/1.25 var(--sans); cursor: pointer; text-align: left; }
+.hc-staple.on { background: var(--sage-pale); border-color: color-mix(in srgb, var(--forest) 35%, transparent); color: var(--forest); }
+.gshow { flex-wrap: wrap; }
 .gbanner.warn { border-left-color: var(--warn); background: color-mix(in srgb, var(--warn) 8%, var(--card-solid)); }
 .gbanner.bad { border-left-color: var(--bad); background: color-mix(in srgb, var(--bad) 7%, var(--card-solid)); }
 .gbanner.compact { margin: 0 0 12px; padding: 10px 14px; box-shadow: none; }
