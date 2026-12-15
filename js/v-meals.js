@@ -6,7 +6,7 @@
   "use strict";
   const H = window.H, U = H.U, Store = H.Store, L = H.L, ui = H.ui, I = H.icon;
   /* Meals and Grocery share one week: the Wednesday → Tuesday shopping week. */
-  const mst = { tab: "week", full: false, get monday() { return gst.monday; }, set monday(v) { gst.monday = v; } };
+  const mst = { tab: "week", full: true, get monday() { return gst.monday; }, set monday(v) { gst.monday = v; } };
 
   const photo = (r, big) => r.photo ? `<img src="${U.esc(r.photo)}" alt="">` : `<span>${r.emoji || "🍽️"}</span>`;
 
@@ -198,7 +198,7 @@
               ${r ? `<button class="tb-meal" data-act="openPlan" data-id="${p.id}"><span>${r.emoji || "🎒"}</span><span class="tb-mt">${U.esc(r.name)}</span></button>` : `<button class="tb-meal empty" data-act="planSlot" data-date="${iso}" data-slot="school">${I.plus} Pick lunch</button>`}</div>`;
           }).join("")}</div></section>`;
       })()}
-      <button class="more-toggle" data-act="mealsFull" aria-expanded="${mst.full}">${mst.full ? "▾" : "▸"} Breakfast, lunch &amp; snacks <span class="small muted">(${Object.values(plans).flat().filter((p) => p.slot !== "dinner").length} planned)</span></button>
+      <button class="more-toggle" data-act="mealsFull" aria-expanded="${mst.full}">${mst.full ? "▾" : "▸"} Full week: Breakfast, lunch &amp; snacks <span class="small muted">(${Object.values(plans).flat().filter((p) => p.slot !== "dinner").length} planned)</span></button>
       ${mst.full ? fullWeek(start, days, plans, today) : ""}`;
   });
   /* Eating-out KPI: this week, last 30 days, and the skipped dinners (groceries bought, food not cooked) */
