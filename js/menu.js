@@ -43,7 +43,7 @@
     ["eggsnack", "Hard-boiled eggs & baby carrots", "🥚", 4, 2, 12, ["snack", "make-ahead"], [[8, "", "Eggs", "dairy"], [1, "lb", "Baby carrots", "produce"]], "Boil 10–12 minutes, ice bath, peel. Keeps 5 days."],
     ["cheese", "String cheese & almonds", "🧀", 4, 1, 0, ["snack"], [[4, "", "String cheese", "dairy"], [0.5, "cups", "Almonds", "pantry"]], "Grab and go."],
     ["hummus", "Hummus & veggies", "🥕", 4, 5, 0, ["snack"], [[0.5, "tubs", "Hummus (10 oz)", "pantry"], [1, "", "Cucumbers", "produce"], [1, "", "Bell peppers", "produce"]], "Slice veggies for dipping."],
-    ["bites", "Oat energy bites", "🍪", 8, 15, 0, ["snack", "make-ahead"], [[1, "cups", "Old-fashioned oats", "pantry"], [0.5, "cups", "Peanut butter", "pantry"], [2, "tbsp", "Chia seeds", "pantry"]], "Stir oats, peanut butter, chia and 2 tbsp honey. Roll into 16 balls. Chill. Keeps 1 week."],
+    ["bites", "Oat energy bites", "🍪", 8, 15, 0, ["snack", "make-ahead"], [[1, "cups", "Old-fashioned oats", "pantry"], [0.5, "cups", "Peanut butter", "pantry"], [2, "tbsp", "Chia seeds", "pantry"], [2, "tbsp", "Honey", "pantry"]], "Stir oats, peanut butter, chia and 2 tbsp honey. Roll into 16 balls. Chill. Keeps 1 week."],
   ];
   /* Peanut butter appears in tbsp and cups; normalise to tbsp for one grocery line. */
   RECIPES.forEach((r) => r[7].forEach((g) => { if (g[2] === "Peanut butter" && g[1] === "cups") { g[0] *= 16; g[1] = "tbsp"; } }));
@@ -200,5 +200,17 @@
       L.syncLeftovers(before, Store.get(p.id));
     });
     Store.meta.packs = Object.assign({}, Store.meta.packs, { "theme-nights-1216": Date.now() }); Store.save();
+  };
+
+  /* Oat energy bites was missing honey in its ingredient list (it was only in the steps). */
+  const base10 = H.applyMenuPacks;
+  H.applyMenuPacks = () => {
+    base10();
+    if ((Store.meta.packs || {})["bites-honey-1215"]) return;
+    const r = Store.get("recipe_m_bites");
+    if (r && !(r.ingredients || []).some((g) => /honey/i.test(g.item || ""))) {
+      Store.patch(r.id, { ingredients: [...(r.ingredients || []), { q: 2, unit: "tbsp", item: "Honey", aisle: "pantry" }] });
+    }
+    Store.meta.packs = Object.assign({}, Store.meta.packs, { "bites-honey-1215": Date.now() }); Store.save();
   };
 })();
