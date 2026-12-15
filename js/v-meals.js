@@ -781,17 +781,19 @@
   /* The three steps, with exactly one big next action */
   const steps = (t, items) => {
     const left = items.filter((g) => !g.got).length;
+    const pickupDay = U.iso(U.addDays(U.parse(t.start), L.shopDay ? L.shopDay() : 3));
+    const forRange = `<div class="small" style="font-weight:600;color:var(--forest);margin:2px 0 8px">📅 Groceries for ${md(t.start)} – ${md(t.end)} · 🛒 ${t.rec && t.rec.pickupDate ? `Pickup ${U.esc(pickupText(t.rec))}` : `Wed pickup ${md(pickupDay)}`}</div>`;
     const pill = (n, label, done, on) => `<li class="${done ? "done" : ""} ${on ? "on" : ""}"><span class="sp-n">${done ? "✓" : n}</span>${label}</li>`;
     let body = "";
-    if (t.step === 1) body = `<div class="ns-h">Pick ${U.plural(t.empty.length, "more dinner")} first</div><div class="small muted">The list builds itself from the dinners you pick.</div>
+    if (t.step === 1) body = `<div class="ns-h">Pick ${U.plural(t.empty.length, "more dinner")} first</div>${forRange}<div class="small muted">The list builds itself from the dinners you pick.</div>
       <div class="st-b"><a class="btn primary big" href="#meals">🍽️ Pick dinners</a><button class="btn ghost" data-act="gSkipPlan" data-trip="${t.start}">Order anyway</button></div>`;
-    else if (t.step === 2) body = `<div class="ns-h">Order on Fry’s</div>
+    else if (t.step === 2) body = `<div class="ns-h">Order on Fry’s</div>${forRange}
       <ol class="howto"><li><b>Copy the list</b> (or tap 🔍 next to each item to find it on Fry’s)</li><li><b>Add it all</b> to your Fry’s pickup cart</li><li>Come back and tap <b>I placed the order</b></li></ol>
       <div class="st-b"><button class="btn big" data-act="copyList">${I.copy} Copy list</button><a class="btn big" href="${FRYS}" target="_blank" rel="noopener">Open Fry’s ↗</a><button class="btn primary big" data-act="gOrdered" data-trip="${t.start}">${I.check} I placed the order</button></div>
       <div class="small muted">${left ? `${U.plural(left, "item")} on the list` : "Everything’s checked off"}</div>`;
-    else if (t.step === 3) body = `<div class="ns-h">Pick up${t.rec.pickupDate ? ` ${U.esc(pickupText(t.rec))}` : ""}</div><div class="small muted">${t.rec.pickupDate ? "It’s on the calendar, and Home will remind you that day." : "Add the pickup time so it shows on the calendar."}${t.late.length ? ` · ⚠️ Not in the order: ${t.late.map((p) => U.esc((Store.get(p.recipe) || {}).name || "")).join(", ")}` : ""}</div>
+    else if (t.step === 3) body = `<div class="ns-h">Pick up${t.rec.pickupDate ? ` ${U.esc(pickupText(t.rec))}` : ""}</div>${forRange}<div class="small muted">${t.rec.pickupDate ? "It’s on the calendar, and Home will remind you that day." : "Add the pickup time so it shows on the calendar."}${t.late.length ? ` · ⚠️ Not in the order: ${t.late.map((p) => U.esc((Store.get(p.recipe) || {}).name || "")).join(", ")}` : ""}</div>
       <div class="st-b"><button class="btn primary big" data-act="gPicked" data-trip="${t.start}">${I.check} Picked up</button><button class="btn" data-act="gOrdered" data-trip="${t.start}">${t.rec.pickupDate ? "Change pickup" : "Add pickup time"}</button></div>`;
-    else body = `<div class="ns-h">Done! Groceries are home 🎉</div><div class="small muted">Picked up ${U.relDayIn(new Date(t.rec.pickedAt))}. Nice work.</div>
+    else body = `<div class="ns-h">Done! Groceries are home 🎉</div>${forRange}<div class="small muted">Picked up ${U.relDayIn(new Date(t.rec.pickedAt))}. Nice work.</div>
       <div class="st-b"><button class="btn primary big" data-act="wkNav" data-d="1">Plan next week ›</button><button class="btn ghost" data-act="gUnpick" data-trip="${t.start}">Not picked up yet</button></div>`;
     return `<section class="steps card"><ol class="step-pills">${pill(1, "Pick dinners", t.step > 1, t.step === 1)}${pill(2, "Order on Fry’s", t.step > 2, t.step === 2)}${pill(3, "Pick up", t.step > 3, t.step === 3)}</ol><div class="st-body">${body}</div></section>`;
   };
@@ -896,7 +898,7 @@
       ${pantryCheck(t)}
       ${ordered ? `<details class="card ordered-list"><summary class="h3">📦 What we ordered <span class="chip">${items.length}</span></summary><div style="margin-top:12px">${byCat(items).map(([k, l, e, list]) => `<div class="gcat"><div class="gcat-h"><span class="e">${e}</span><div class="h3">${l}</div></div>${list.map((g) => gRow(g, true)).join("")}</div>`).join("")}</div></details>
           <div class="small muted" style="margin:12px 4px">Need something extra? Switch to next week to add it.</div>`
-      : `<div class="sec-h"><h2 class="h2">Shopping list</h2><span class="small muted">${leftSum}</span></div>
+      : `<div class="sec-h"><div><h2 class="h2">Shopping list</h2><div class="small muted">For ${md(t.start)} – ${md(t.end)}</div></div><span class="small muted">${leftSum}</span></div>
       ${items.length ? `<div class="seg gshow" role="tablist" aria-label="Show">${[["all", `All ${items.length}`], ["left", `To get ${left.length}`], ["meals", `For meals ${mealItems.length}`], ["other", `Other ${otherItems.length}`], ["got", `Checked ${got.length}`]].map(([k, l]) => `<button role="tab" class="${gst.show === k ? "on" : ""}" aria-selected="${gst.show === k}" data-act="gShow" data-s="${k}">${l}</button>`).join("")}</div>` : ""}
       <form class="add-bar" id="gadd" autocomplete="off"><input class="input big" name="name" placeholder="Add a one-time item… (2 lb grapes, birthday candles)" aria-label="Add one-time grocery item"><button class="btn primary big">${I.plus} Add</button></form>
       ${shown.length ? `<div class="gcats">${byCat(shown).map(([k, l, e, list]) => { const n = list.filter((g) => !g.got).length; return ui.fold("gcat_" + k, `<span class="e">${e}</span><div class="h3">${l}</div><span class="chip ${n ? "" : "ok"}">${n ? n : "✓"}</span>`, list.map((g) => gRow(g)).join(""), { cls: "gcat", max: "min(55vh, 460px)", open: n > 0 }); }).join("")}</div>` : `<div class="card empty"><div class="art">🧺</div>${!items.length ? "No groceries yet. Pick some dinners and the list fills in." : gst.show === "got" ? "Nothing checked off yet." : gst.show === "other" ? "No other items added this week." : gst.show === "meals" ? "No meal items on the list." : "Everything’s checked off. 🎉"}</div>`}
