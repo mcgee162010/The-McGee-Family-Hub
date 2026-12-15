@@ -516,9 +516,11 @@
     return n;
   };
   L.leftoverServings = (p) => (p && p.leftover ? L.diners(p.date, p.slot).length : 0);
-  /* Shopping trips start on the family shop day (default Wednesday). */
-  L.tripStart = (d = U.today()) => { const sd = Store.settings().shopDay ?? 3; const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() - sd + 7) % 7)); return x; };
-  /* A shopping trip covers shop day → the day before the next shop day. Ordering records a "trip" so every screen knows what's stocked. */
+  /* Meals & Grocery weeks run Sunday → Saturday (matching the rest of the hub); pickup is shopDay (default Wednesday). */
+  L.shopDay = () => Store.settings().shopDay ?? 3;
+  L.tripStart = (d = U.today()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - x.getDay()); return x; };
+  L.shopDate = (d = U.today()) => U.addDays(L.tripStart(d), L.shopDay());
+  /* A week covers Sunday → Saturday. Ordering records a "trip" so every screen knows what's stocked. */
   L.trip = (d = U.today()) => { const s = L.tripStart(d); return { start: U.iso(s), end: U.iso(U.addDays(s, 6)), startD: s }; };
   L.tripRec = (startIso) => Store.get("trip_" + startIso);
   L.tripMeals = (startIso) => { const out = []; for (let i = 0; i < 7; i++) { const k = U.iso(U.addDays(U.parse(startIso), i)); L.planFor(k).forEach((p) => { if (!p.leftover && p.recipe && Store.get(p.recipe)) out.push(p); }); } return out; };
@@ -533,7 +535,7 @@
     const cur = L.trip(d), rec = L.tripRec(cur.start), next = U.iso(U.addDays(cur.startD, 7)), nextRec = L.tripRec(next);
     const missing = rec ? L.tripMeals(cur.start).filter((p) => p.date >= U.iso(d) && !L.inOrder(p)) : [];
     const stockedThrough = nextRec ? U.iso(U.addDays(U.parse(next), 6)) : rec ? cur.end : null;
-    return { ...cur, rec, next, nextRec, missing, stockedThrough, daysToNext: U.daysBetween(d, U.parse(next)), shopToday: U.iso(d) === cur.start && !rec };
+    return { ...cur, rec, next, nextRec, missing, stockedThrough, daysToNext: U.daysBetween(d, U.parse(next)), shopToday: d.getDay() === L.shopDay() && !rec };
   };
   /* Store package sizes, so "7 cups spinach" becomes "2 × 5 oz tub". */
   L.BUY = {

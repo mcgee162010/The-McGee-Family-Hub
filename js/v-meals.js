@@ -180,7 +180,7 @@
       ${outKpis(start)}
       <div class="sec-h"><h2 class="h2">Dinners</h2><span class="small muted">Tap for the recipe · hold and drag to move a dinner</span></div>
       <section class="dinners">${days.map((d) => {
-        const iso = U.iso(d), p = dn(iso), r = p && Store.get(p.recipe), isT = iso === tIso, shop = iso === L.trip(d).start;
+        const iso = U.iso(d), p = dn(iso), r = p && Store.get(p.recipe), isT = iso === tIso, shop = d.getDay() === (L.shopDay ? L.shopDay() : 3);
         return `<article class="dcard ${isT ? "today" : ""} ${r ? "" : "empty"}" data-drop="${iso}|dinner">
           <div class="dc-day"><span class="dc-dw">${isT ? "Today" : U.dayName(d, "long")}</span><span class="dc-dt">${U.fmtDate(d, { month: "short", day: "numeric" })}</span>${(() => { const th = L.themeFor(iso); return th ? `<span class="theme-chip t-${th.key}">${th.emoji} ${th.name}</span>` : ""; })()}${shop ? `<span class="dc-shop" title="Grocery day">🛒</span>` : ""}</div>
           ${r ? `<button class="dc-main" data-act="openPlan" data-id="${p.id}" ${p.leftover ? "" : `draggable="true" data-drag="${p.id}"`}><span class="dc-e">${r.emoji || "🍽️"}</span><span class="dc-txt"><span class="dc-t">${p.leftover ? "Leftovers: " : ""}${U.esc(r.name)}</span><span class="dc-s">${(() => { const rr = H.recipeRating ? H.recipeRating(r.id) : { avg: 0 }; return [rr.avg ? `<b class="dc-star">★ ${rr.avg.toFixed(1)}</b>` : "", time(r) ? `${time(r)} min` : L.isOut(p) ? "No cooking" : "", p.cook && p.cook !== "family" ? U.esc((H.member(p.cook) || {}).name || "") : ""].filter(Boolean).join(" · "); })()}</span></span></button>
@@ -797,18 +797,19 @@
   };
 
   const orderCountdown = () => {
-    const todayD = U.today();
+    const todayD = U.today(), sd = L.shopDay ? L.shopDay() : 3;
     let target = L.tripStart(todayD);
     for (let i = 0; i < 4; i++) {
       if (tripState(U.iso(target)).step < 3) break;
       target = U.addDays(target, 7);
     }
-    const orderBy = U.addDays(target, -1);
+    const pickup = U.addDays(target, sd);
+    const orderBy = U.addDays(pickup, -1);
     const daysLeft = U.daysBetween(todayD, orderBy);
     const due = daysLeft < 0, soon = daysLeft <= 1;
     const big = due ? "Now" : daysLeft === 0 ? "Today" : `${daysLeft}d`;
     const lbl = due ? "Order due now" : daysLeft === 0 ? "Order today" : daysLeft === 1 ? "Order tomorrow" : `Order by ${U.fmtDate(orderBy, { weekday: "short", month: "short", day: "numeric" })}`;
-    const sub = `for ${U.fmtDate(target, { weekday: "short", month: "short", day: "numeric" })} pickup`;
+    const sub = `for ${U.fmtDate(pickup, { weekday: "short", month: "short", day: "numeric" })} pickup`;
     return `<button type="button" class="g-cd ${due ? "due" : soon ? "soon" : ""}" data-act="gJumpTrip" data-trip="${U.iso(target)}"><span class="g-cd-n num">${big}</span><span><b>${lbl}</b><span class="small muted">${sub}</span></span></button>`;
   };
 
