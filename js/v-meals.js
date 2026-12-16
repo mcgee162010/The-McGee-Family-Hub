@@ -450,7 +450,7 @@
 
   /* Recipe box */
   /* ---------- Family recipe book: search + filters (time, ease, meal, diet) ---------- */
-  const rbs = { q: "", time: 0, ease: 0, meal: "", diets: new Set(), fav: false, top: false };
+  const rbs = { q: "", time: 0, ease: 0, meal: "", diets: new Set(), fav: false, top: false, more: false, sort: "best" };
   const RBX = () => H.RB || { DIETS: [], EASE: [], TIME: [] };
   /* Fill in ease/diets for recipes that don't have them (menu recipes, family additions) */
   const totalMin = (r) => (r.prep || 0) + (r.cook || 0);
@@ -486,23 +486,41 @@
       if (rbs.top && !(H.recipeRating && H.recipeRating(r.id).avg >= 4)) return false;
       for (const d of rbs.diets) if (!m.diets.includes(d)) return false;
       return true;
-    }).sort((a, b) => { const ra = H.recipeRating ? H.recipeRating(a.id).avg : 0, rb = H.recipeRating ? H.recipeRating(b.id).avg : 0; return (rbs.top ? rb - ra : 0) || (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || rb - ra || (b.source ? 1 : 0) - (a.source ? 1 : 0) || a.name.localeCompare(b.name); });
-    const active = rbs.time || rbs.ease || rbs.meal || rbs.diets.size || rbs.fav || rbs.top || q;
+    }).sort((a, b) => {
+      if (rbs.sort === "az") return a.name.localeCompare(b.name);
+      if (rbs.sort === "quick") return (H.recipeMeta(a).mins || 999) - (H.recipeMeta(b).mins || 999) || a.name.localeCompare(b.name);
+      const ra = H.recipeRating ? H.recipeRating(a.id).avg : 0, rb = H.recipeRating ? H.recipeRating(b.id).avg : 0;
+      return (rbs.top ? rb - ra : 0) || (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || rb - ra || (b.photo ? 1 : 0) - (a.photo ? 1 : 0) || (b.source ? 1 : 0) - (a.source ? 1 : 0) || a.name.localeCompare(b.name);
+    });
+    const advCount = (rbs.time ? 1 : 0) + (rbs.ease ? 1 : 0) + rbs.diets.size;
+    const active = advCount || rbs.meal || rbs.fav || rbs.top || q;
     const chip = (act, val, label, on) => `<button class="fchip ${on ? "on" : ""}" data-act="${act}" data-v="${val}" aria-pressed="${!!on}">${label}</button>`;
+    const showFilters = rbs.more || advCount > 0;
     return `<div class="rb">
-      <div class="rb-search"><input class="input big" id="rbq" type="search" placeholder="Search recipes or ingredients… (chicken, sweet potato)" value="${U.esc(rbs.q)}" aria-label="Search recipes"></div>
-      <div class="rb-filters">
+      <div class="rb-bar">
+        <div class="rb-search"><input class="input big" id="rbq" type="search" placeholder="Search recipes or ingredients… (chicken, sweet potato)" value="${U.esc(rbs.q)}" aria-label="Search recipes">${q ? `<button class="rb-search-clear" data-act="rbClearQ" aria-label="Clear search">×</button>` : ""}</div>
+        <button class="rb-filter-btn ${showFilters ? "on" : ""}" data-act="rbMore" aria-expanded="${showFilters}">🎛️ Filters${advCount ? `<span class="rb-badge">${advCount}</span>` : ""}</button>
+      </div>
+      <div class="rb-quick">
+        ${chip("rbAll", 1, "All", !rbs.meal && !rbs.fav && !rbs.top)}
+        ${[["dinner", "Dinner"], ["breakfast", "Breakfast"], ["lunch", "Lunch"], ["school-lunch", "🎒 School lunch"], ["soup", "Soups"], ["side", "Sides"], ["snack", "Snacks"]].map(([v, l]) => chip("rbMeal", v, l, rbs.meal === v)).join("")}
+        ${chip("rbFav", 1, "❤️ Favorites", rbs.fav)}
+        ${chip("rbTop", 1, "⭐ 4+ stars", rbs.top)}
+      </div>
+      ${showFilters ? `<div class="rb-filters">
         <div class="frow"><span class="flbl">⏱️ Time</span>${X.TIME.map(([v, l]) => chip("rbTime", v, l, rbs.time === v)).join("")}</div>
         <div class="frow"><span class="flbl">👌 Ease</span>${X.EASE.map(([v, l]) => chip("rbEase", v, l, rbs.ease === v)).join("")}</div>
-        <div class="frow"><span class="flbl">🍽️ Meal</span>${[["breakfast", "Breakfast"], ["lunch", "Lunch"], ["school-lunch", "🎒 School lunch"], ["dinner", "Dinner"], ["soup", "Soups"], ["side", "Sides"], ["snack", "Snacks"]].map(([v, l]) => chip("rbMeal", v, l, rbs.meal === v)).join("")}${chip("rbFav", 1, "❤️ Favorites", rbs.fav)}${chip("rbTop", 1, "⭐ 4+ stars", rbs.top)}</div>
         <div class="frow"><span class="flbl">🥗 Diet</span>${X.DIETS.map(([v, l, e]) => chip("rbDiet", v, `${e} ${l}`, rbs.diets.has(v))).join("")}</div>
+      </div>` : ""}
+      <div class="rb-count">
+        <div class="rb-count-l"><b>${U.plural(list.length, "recipe")}</b>${active ? ` <button class="link" data-act="rbClear">Clear filters</button>` : ""}</div>
+        <div class="rb-sort" role="group" aria-label="Sort recipes">${[["best", "Best"], ["az", "A–Z"], ["quick", "Quickest"]].map(([k, l]) => `<button class="${rbs.sort === k ? "on" : ""}" data-act="rbSort" data-v="${k}">${l}</button>`).join("")}</div>
       </div>
-      <div class="rb-count"><b>${U.plural(list.length, "recipe")}</b>${active ? ` <button class="link" data-act="rbClear">Clear filters</button>` : ""}</div>
       ${list.length ? `<div class="rb-grid">${list.map((r) => { const m = H.recipeMeta(r); return `<button class="rcard" data-act="viewRecipe" data-id="${r.id}">
-        <div class="rc-ph" style="${r.g ? `--g:${r.g}` : ""}">${photo(r)}${r.fav ? `<span class="rc-fav">❤️</span>` : ""}${r.source && /family/i.test(r.source) ? `<span class="rc-fam">Family</span>` : ""}</div>
+        <div class="rc-ph ${r.photo ? "has-photo" : ""}" style="${r.g ? `--g:${r.g}` : ""}">${photo(r)}${r.fav ? `<span class="rc-fav">❤️</span>` : ""}${r.source && /family/i.test(r.source) ? `<span class="rc-fam">Family</span>` : ""}</div>
         <div class="rc-tx"><div class="rc-t">${U.esc(r.name)}</div>
           ${(() => { const rr = H.recipeRating ? H.recipeRating(r.id) : { avg: 0 }; return rr.avg ? `<div class="rc-stars" aria-label="Family rating ${rr.avg} of 5">${"★".repeat(Math.round(rr.avg))}<span class="faint">${"★".repeat(5 - Math.round(rr.avg))}</span> <b>${rr.avg.toFixed(1)}</b> <span class="small muted">· ${U.plural(rr.nights, "night")}</span></div>` : ""; })()}<div class="rc-m"><span>⏱️ ${m.mins >= 120 ? Math.round(m.mins / 60) + " hr" : m.mins + " min"}</span><span class="ease e${m.ease}">${EASE_LBL[m.ease]}</span><span>👥 ${r.serves || "?"}</span></div>
-          <div class="rc-d">${m.diets.slice(0, 3).map((d) => { const x = X.DIETS.find((y) => y[0] === d); return x ? `<span title="${x[1]}">${x[2]} ${x[1]}</span>` : ""; }).join("")}</div></div></button>`; }).join("")}</div>`
+          ${m.diets.length ? `<div class="rc-d">${m.diets.slice(0, 3).map((d) => { const x = X.DIETS.find((y) => y[0] === d); return x ? `<span title="${x[1]}">${x[2]} ${x[1]}</span>` : ""; }).join("")}</div>` : ""}</div></button>`; }).join("")}</div>`
       : `<div class="card empty" style="padding:40px"><div class="art">🔎</div>No recipes match. <button class="link" data-act="rbClear">Clear filters</button></div>`}
     </div>`;
   };
@@ -510,9 +528,13 @@
   H.act("rbTime", (el) => toggle("time", +el.dataset.v));
   H.act("rbEase", (el) => toggle("ease", +el.dataset.v));
   H.act("rbMeal", (el) => toggle("meal", el.dataset.v));
+  H.act("rbAll", () => { rbs.meal = ""; rbs.fav = false; rbs.top = false; H.render(); });
   H.act("rbFav", () => { rbs.fav = !rbs.fav; H.render(); });
   H.act("rbTop", () => { rbs.top = !rbs.top; H.render(); });
   H.act("rbDiet", (el) => { const v = el.dataset.v; rbs.diets.has(v) ? rbs.diets.delete(v) : rbs.diets.add(v); H.render(); });
+  H.act("rbMore", () => { rbs.more = !rbs.more; H.render(); });
+  H.act("rbSort", (el) => { rbs.sort = el.dataset.v; H.render(); });
+  H.act("rbClearQ", () => { rbs.q = ""; H.render(); });
   H.act("rbClear", () => { Object.assign(rbs, { q: "", time: 0, ease: 0, meal: "", fav: false, top: false }); rbs.diets.clear(); H.render(); });
   document.addEventListener("input", (e) => { if (e.target.id !== "rbq") return; rbs.q = e.target.value; const pos = e.target.selectionStart; clearTimeout(rbs._t); rbs._t = setTimeout(() => { H.render(); const n = document.getElementById("rbq"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 250); });
 
