@@ -328,6 +328,15 @@
   };
 
   /* Pick a recipe for a slot */
+  /* Leftovers default: a planned dinner becomes the next day's lunch unless a lunch is already chosen. */
+  const autoLeftover = (dinner) => {
+    if (!dinner || dinner.slot !== "dinner" || dinner.leftover || !dinner.recipe || dinner.recipe === L.OUT_ID || !Store.get(dinner.recipe)) return false;
+    const nd = U.iso(U.addDays(U.parse(dinner.date), 1));
+    if (L.planFor(nd).some((x) => x.slot === "lunch")) return false;
+    Store.put("plan", { date: nd, slot: "lunch", recipe: dinner.recipe, leftover: true, cook: "family", auto: true });
+    return true;
+  };
+  H.autoLeftover = autoLeftover;
   const mpDiets = new Set();   /* diet filters in the meal picker; stay on between picks until cleared */
   H.mealPick = ({ date, slot, planId }) => {
     const all = H.recipesList().filter((r) => !/^dinner out$/i.test(r.name) || slot === "dinner").sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || a.name.localeCompare(b.name));
@@ -340,6 +349,16 @@
         <div class="frow" id="mpf" style="margin-bottom:12px"><button type="button" class="fchip" data-f="quick">⏱️ 30 min or less</button><button type="button" class="fchip" data-f="fav">❤️ Favorites</button><button type="button" class="fchip" data-f="all">Show all meals</button></div>
         <div class="frow mp-diets" id="mpd" role="group" aria-label="Diet filters"><span class="flbl">🥗 Diet</span>${((H.RB || {}).DIETS || []).map(([v, l, e]) => `<button type="button" class="fchip ${mpDiets.has(v) ? "on" : ""}" data-d="${v}" aria-pressed="${mpDiets.has(v)}">${e} ${l}</button>`).join("")}</div>
         <div class="mp-count small muted" id="mpc" aria-live="polite"></div>
+        ${(() => {
+          if (slot !== "lunch") return "";
+          const prev = L.planFor(U.iso(U.addDays(U.parse(date), -1))).find((x) => x.slot === "dinner" && !x.leftover);
+          const pr = prev && prev.recipe !== L.OUT_ID && Store.get(prev.recipe); if (!pr) return "";
+          const isCur = cur && cur.leftover && cur.recipe === pr.id;
+          return `<button type="button" class="lo-pick ${isCur ? "on" : ""}" data-leftover="${pr.id}" aria-pressed="${!!isCur}">
+            <span class="lo-thumb">${ui.recipeThumb(pr)}</span>
+            <span class="lo-tx"><span class="lo-k">🍱 Leftovers${isCur ? " · planned" : " · suggested"}</span><b>${U.esc(pr.name)}</b><span class="small muted">From ${prev.date === U.iso(U.today()) ? "tonight’s" : prev.date === U.iso(U.addDays(U.today(), -1)) ? "last night’s" : `${U.esc(U.dayName(U.parse(prev.date), "long"))}’s`} dinner · no extra groceries</span></span>
+            <span class="lo-go">${isCur ? I.check : "Use"}</span></button>`;
+        })()}
         ${slot === "dinner" && !(cur && L.isOut(cur)) ? `<button type="button" class="btn ateout-pick" data-ateout>🍽️ ${past ? "We ate out instead" : "We’re eating out"}</button>` : ""}
         <div class="field"><span class="lbl">Who’s cooking?</span>${ui.whoPicker("cook", (cur && cur.cook) || "family")}</div>
         <div id="rlist" class="grid" style="grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px"></div>`,
@@ -373,15 +392,22 @@
             const existing = planId ? Store.get(planId) : L.planFor(date).find((x) => x.slot === slot);
             const before = existing && { ...existing };
             if (existing) Store.patch(existing.id, { recipe: b.dataset.r, cook, demo: false, leftover: false, auto: true }); else Store.put("plan", { date, slot, recipe: b.dataset.r, cook, auto: true });
-            const lo = before && before.slot === "dinner" && !before.leftover ? L.syncLeftovers(before, Store.get(before.id)) : null;
+            let lo = before && before.slot === "dinner" && !before.leftover ? L.syncLeftovers(before, Store.get(before.id)) : null;
+            if (slot === "dinner" && !lo && autoLeftover(L.planFor(date).find((x) => x.slot === "dinner"))) lo = "added";
             /* A rating belongs to what was actually eaten, so it moves with the change */
             const rt = slot === "dinner" && Store.get("rate_" + date);
             if (rt && rt.recipe !== b.dataset.r) Store.patch(rt.id, { recipe: b.dataset.r });
-            s.close(); ui.toast(past ? `${U.relDay(U.parse(date)) === "Yesterday" ? "Yesterday’s" : U.dayName(U.parse(date), "long") + "’s"} meal updated${lo === "updated" ? " · leftover lunch too" : ""}` : lo === "updated" ? "Meal planned · tomorrow’s leftover lunch updated" : "Meal planned");
+            s.close(); ui.toast(past ? `${U.relDay(U.parse(date)) === "Yesterday" ? "Yesterday’s" : U.dayName(U.parse(date), "long") + "’s"} meal updated${lo === "updated" ? " · leftover lunch too" : ""}` : lo === "updated" ? "Meal planned · tomorrow’s leftover lunch updated" : lo === "added" ? "Dinner planned · 🍱 leftovers set for tomorrow’s lunch" : "Meal planned");
           }));
         };
         q.addEventListener("input", draw); draw();
         const ao = el.querySelector("[data-ateout]"); if (ao) ao.onclick = () => { s.close(); H.markAteOut(date, planId); };
+        const lo = el.querySelector("[data-leftover]"); if (lo) lo.onclick = () => {
+          const rid = lo.dataset.leftover, existing = planId ? Store.get(planId) : L.planFor(date).find((x) => x.slot === slot);
+          if (existing) Store.patch(existing.id, { recipe: rid, leftover: true, cook: "family", demo: false, auto: true });
+          else Store.put("plan", { date, slot, recipe: rid, leftover: true, cook: "family", auto: true });
+          s.close(); ui.toast(`🍱 Leftovers for lunch: ${(Store.get(rid) || {}).name || ""}`);
+        };
         el.querySelector("[data-new]").onclick = () => { s.close(); H.recipeForm({ tags: [slot] }, { date, slot }); };
       },
     });
@@ -642,7 +668,8 @@
         const ex = L.planFor(date).find((x) => x.slot === slot);
         const before = ex && { ...ex };
         if (ex) Store.patch(ex.id, { recipe: r.id, leftover: false, auto: true }); else Store.put("plan", { date, slot, recipe: r.id, cook: "family", auto: true });
-        if (before && before.slot === "dinner" && !before.leftover) L.syncLeftovers(before, Store.get(before.id));
+        const synced = before && before.slot === "dinner" && !before.leftover ? L.syncLeftovers(before, Store.get(before.id)) : null;
+        if (slot === "dinner" && !synced) autoLeftover(L.planFor(date).find((x) => x.slot === "dinner"));
         sh.close(); ui.toast(`Added to ${U.dayName(U.parse(date), "long")}`);
       } });
   };
