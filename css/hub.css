@@ -1992,3 +1992,13 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 .tn-e .rthumb.has-photo { width: 84px; height: 84px; border-radius: 18px; box-shadow: 0 0 0 2px rgba(255,255,255,.35), 0 6px 18px rgba(0,0,0,.25); }
 .lv-big .rthumb.has-photo { width: 76px; height: 76px; border-radius: 20px; }
 @media (max-width: 640px) { .dc-e .rthumb.has-photo { width: 56px; height: 56px; } .tn-e .rthumb.has-photo { width: 68px; height: 68px; } }
+
+/* ---------- v175: grocery week = pickup day → day before next pickup (Wed → Tue), shown clearly ---------- */
+.ws-r { font: 700 20px/1.25 var(--sans); color: var(--ink); margin-top: 2px; }
+.ws-m { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 4px; font: 500 14px var(--sans); color: var(--ink-2); }
+.ws-st { padding: 3px 10px; border-radius: 999px; font: 600 13px var(--sans); background: color-mix(in srgb, var(--ink) 7%, transparent); color: var(--ink-2); }
+.ws-st.ok { background: color-mix(in srgb, var(--good) 14%, transparent); color: var(--good); }
+.ws-st.due { background: color-mix(in srgb, var(--warn) 16%, transparent); color: #8A5F14; }
+:root[data-theme="dark"] .ws-st.due { color: #E8B65A; }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] .ws-st.due { color: #E8B65A; } }
+@media (max-width: 640px) { .ws-r { font-size: 17px; } .wswitch .btn.icon { min-width: 44px; min-height: 44px; } }

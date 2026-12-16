@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   const H = window.H, U = H.U, Store = H.Store, L = H.L, ui = H.ui, I = H.icon;
-  /* Meals and Grocery share one week: the Wednesday → Tuesday shopping week. */
+  /* Meals and Grocery share one week: pickup day → the day before the next pickup (Wed → Tue by default). */
   const mst = { tab: "week", full: true, get monday() { return gst.monday; }, set monday(v) { gst.monday = v; } };
 
   const photo = (r, big) => r.photo ? `<img src="${U.esc(r.photo)}" alt="">` : `<span>${r.emoji || "🍽️"}</span>`;
@@ -24,7 +24,7 @@
   };
   H.tripState = tripState;
   /* Dinners stay drafts until that week's Fry's order is placed; ordering locks them in. */
-  const orderByFor = (startIso) => U.addDays(U.parse(startIso), (L.shopDay ? L.shopDay() : 3) - 1);
+  const orderByFor = (startIso) => U.addDays(U.parse(startIso), -1);        /* week starts on pickup day; order the day before */
   const orderByText = (startIso) => {
     const d = orderByFor(startIso), n = U.daysBetween(U.today(), d);
     if (U.iso(U.addDays(U.parse(startIso), 6)) < U.iso(U.today())) return "";   /* week is over: nothing to order */
@@ -125,11 +125,15 @@
   H.act("wkGo", (el) => { gst.monday = U.addDays(L.tripStart(U.today()), 7 * (+el.dataset.d || 0)); H.go(el.dataset.to); H.render(); });
   /* Week switcher shared by Meals and Grocery */
   const weekSwitch = () => {
-    const s = gst.monday, cur = L.tripStart(U.today()), diff = Math.round(U.daysBetween(cur, s) / 7);
-    const label = diff === 0 ? "This week" : diff === 1 ? "Next week" : diff === -1 ? "Last week" : diff > 0 ? `In ${diff} weeks` : `${-diff} weeks ago`;
-    return `<div class="wswitch"><button class="btn icon" data-act="wkNav" data-d="-1" aria-label="Previous week">${I.left}</button>
-      <div class="ws-t"><div class="ws-l">${label}</div><div class="small muted">${md(U.iso(s))} – ${md(U.iso(U.addDays(s, 6)))}</div></div>
-      <button class="btn icon" data-act="wkNav" data-d="1" aria-label="Next week">${I.right}</button>
+    const s = gst.monday, sIso = U.iso(s), eIso = U.iso(U.addDays(s, 6)), cur = L.tripStart(U.today()), diff = Math.round(U.daysBetween(cur, s) / 7);
+    const label = diff === 0 ? "This grocery week" : diff === 1 ? "Next grocery week" : diff === -1 ? "Last grocery week" : diff > 0 ? `In ${diff} weeks` : `${-diff} weeks ago`;
+    const rec = L.tripRec(sIso), ob = orderByText(sIso);
+    const status = rec ? (rec.pickedAt ? `<span class="ws-st ok">✓ Picked up</span>` : `<span class="ws-st ok">🔒 Ordered</span>`) : ob ? `<span class="ws-st due">${ob}</span>` : `<span class="ws-st">Not ordered</span>`;
+    return `<div class="wswitch"><button class="btn icon" data-act="wkNav" data-d="-1" aria-label="Previous grocery week">${I.left}</button>
+      <div class="ws-t"><div class="ws-l">${label}</div>
+        <div class="ws-r">${md(sIso)} – ${md(eIso)}</div>
+        <div class="ws-m">🛒 Pickup ${md(sIso)} ${status}</div></div>
+      <button class="btn icon" data-act="wkNav" data-d="1" aria-label="Next grocery week">${I.right}</button>
       ${diff ? `<button class="btn sm ghost ws-back" data-act="wkNav" data-d="0">Back to this week</button>` : ""}</div>`;
   };
 
@@ -923,7 +927,7 @@
   /* The three steps, with exactly one big next action */
   const steps = (t, items) => {
     const left = items.filter((g) => !g.got).length;
-    const pickupDay = U.iso(U.addDays(U.parse(t.start), L.shopDay ? L.shopDay() : 3));
+    const pickupDay = t.start;                   /* grocery weeks start on pickup day */
     const forRange = `<div class="small" style="font-weight:600;color:var(--forest);margin:2px 0 8px">📅 Groceries for ${md(t.start)} – ${md(t.end)} · 🛒 ${t.rec && t.rec.pickupDate ? `Pickup ${U.esc(pickupText(t.rec))}` : `Wed pickup ${md(pickupDay)}`}</div>`;
     const pill = (n, label, done, on) => `<li class="${done ? "done" : ""} ${on ? "on" : ""}"><span class="sp-n">${done ? "✓" : n}</span>${label}</li>`;
     let body = "";
@@ -941,13 +945,13 @@
   };
 
   const orderCountdown = () => {
-    const todayD = U.today(), sd = L.shopDay ? L.shopDay() : 3;
+    const todayD = U.today();
     let target = L.tripStart(todayD);
     for (let i = 0; i < 4; i++) {
       if (tripState(U.iso(target)).step < 3) break;
       target = U.addDays(target, 7);
     }
-    const pickup = U.addDays(target, sd);
+    const pickup = target;                       /* grocery weeks start on pickup day */
     const orderBy = U.addDays(pickup, -1);
     const daysLeft = U.daysBetween(todayD, orderBy);
     const due = daysLeft < 0, soon = daysLeft <= 1;
@@ -1194,7 +1198,7 @@
     const txt = `Fry’s order · ${md(U.iso(gst.monday))} – ${md(U.iso(U.addDays(gst.monday, 6)))}\n\n` + L.AISLES.map(([k, l]) => { const list = items.filter((g) => g.cat === k); return list.length ? `${l.toUpperCase()}\n` + list.map((g) => `☐ ${g.name}${qtyLabel(g) ? " (" + qtyLabel(g).replace(/^Buy /, "") + ")" : ""}`).join("\n") : ""; }).filter(Boolean).join("\n\n");
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => ui.toast(`List copied (${U.plural(items.length, "item")}). Paste it in Notes next to the Fry’s app.`), () => ui.download("frys-list.txt", txt, "text/plain"));
   });
-  H.act("toGrocery", () => { gst.monday = L.tripStart(U.addDays(mst.monday, 2)); H.go("grocery"); });
+  H.act("toGrocery", () => { gst.monday = L.tripStart(mst.monday); H.go("grocery"); });   /* Meals and Grocery show the same pickup week */
 
   /* Shopping mode: giant targets, aisle order, works one-handed */
   H.act("shopMode", () => {

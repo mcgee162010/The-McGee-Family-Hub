@@ -516,11 +516,12 @@
     return n;
   };
   L.leftoverServings = (p) => (p && p.leftover ? L.diners(p.date, p.slot).length : 0);
-  /* Meals & Grocery weeks run Sunday → Saturday (matching the rest of the hub); pickup is shopDay (default Wednesday). */
+  /* Meals & Grocery weeks follow the pickup: shop day (default Wednesday) → the day before the next shop day.
+     One order feeds exactly those 7 days. The rest of the hub (calendar, chores, fitness) stays Sunday → Saturday. */
   L.shopDay = () => Store.settings().shopDay ?? 3;
-  L.tripStart = (d = U.today()) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - x.getDay()); return x; };
-  L.shopDate = (d = U.today()) => U.addDays(L.tripStart(d), L.shopDay());
-  /* A week covers Sunday → Saturday. Ordering records a "trip" so every screen knows what's stocked. */
+  L.tripStart = (d = U.today()) => { const sd = L.shopDay(); const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() - sd + 7) % 7)); return x; };
+  L.shopDate = (d = U.today()) => L.tripStart(d);
+  /* A week covers pickup day → the day before the next pickup. Ordering records a "trip" so every screen knows what's stocked. */
   L.trip = (d = U.today()) => { const s = L.tripStart(d); return { start: U.iso(s), end: U.iso(U.addDays(s, 6)), startD: s }; };
   L.tripRec = (startIso) => Store.get("trip_" + startIso);
   L.tripMeals = (startIso) => { const out = []; for (let i = 0; i < 7; i++) { const k = U.iso(U.addDays(U.parse(startIso), i)); L.planFor(k).forEach((p) => { if (!p.leftover && p.recipe && Store.get(p.recipe)) out.push(p); }); } return out; };

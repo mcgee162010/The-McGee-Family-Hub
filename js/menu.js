@@ -159,6 +159,40 @@
   /* This week's groceries were already ordered on Fry's (Dec 2). Record it with an exact snapshot of the
      meals, so the hub keeps them as-is and flags anything that changes. Old timestamp: a real record from
      another device (e.g. one with a pickup time) always wins. */
+  /* v175: grocery weeks moved from Sunday → Saturday back to pickup day → day before next pickup (Wed → Tue).
+     Records saved under a Sunday week start are re-keyed to the pickup week that contains that Sunday's pickup,
+     so an order placed for "Sun Dec 13 – Sat Dec 19" (pickup Wed Dec 16) becomes the "Wed Dec 16 – Tue Dec 22" order. */
+  const baseWk = H.applyMenuPacks;
+  H.applyMenuPacks = () => {
+    baseWk && baseWk();
+    if ((Store.meta.packs || {})["pickup-weeks-v175"]) return;
+    const sd = Store.settings().shopDay ?? 3;
+    const isOldStart = (iso) => /^\d{4}-\d{2}-\d{2}$/.test(iso || "") && U.parse(iso).getDay() === 0 && sd !== 0;
+    const newStart = (iso) => U.iso(U.addDays(U.parse(iso), sd));                 // Sunday + shop day = that week's pickup
+    let moved = 0;
+    Object.values(Store.recs).filter((r) => r && !r.deleted).forEach((r) => {
+      if (r.kind === "trip" && isOldStart(r.start)) {
+        const ns = newStart(r.start), nid = "trip_" + ns;
+        if (!Store.get(nid)) {
+          /* Keep the exact snapshot of what was ordered: days the old order never covered (e.g. the next Sun–Tue) correctly show "Not in order". */
+          Store.put("trip", Object.assign({}, r, { id: nid, start: ns }));
+          const ev = Store.get("ev_pickup_" + r.start); if (ev) { Store.put("event", Object.assign({}, ev, { id: "ev_pickup_" + ns })); Store.del(ev.id); }
+          moved++;
+        }
+        Store.del(r.id);
+      } else if (r.kind === "gstate" && isOldStart(r.week)) {
+        const ns = newStart(r.week), nid = r.id.replace("gp_" + r.week + "_", "gp_" + ns + "_");
+        if (nid !== r.id && !Store.get(nid)) Store.put("gstate", Object.assign({}, r, { id: nid, week: ns }));
+        if (nid !== r.id) Store.del(r.id);
+      } else if (r.kind === "grocery" && isOldStart(r.trip)) {
+        Store.patch(r.id, { trip: newStart(r.trip) });
+      } else if (r.kind === "prep" && isOldStart(r.week)) {
+        Store.patch(r.id, { week: newStart(r.week) });
+      }
+    });
+    Store.meta.packs = Object.assign({}, Store.meta.packs, { "pickup-weeks-v175": Date.now() }); Store.save();
+    if (moved) console.info(`Grocery weeks: moved ${moved} order(s) to pickup weeks`);
+  };
   const base3 = H.applyMenuPacks;
   H.applyMenuPacks = () => {
     base3();
