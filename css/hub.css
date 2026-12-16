@@ -2002,3 +2002,9 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 :root[data-theme="dark"] .ws-st.due { color: #E8B65A; }
 @media (prefers-color-scheme: dark) { :root[data-theme="auto"] .ws-st.due { color: #E8B65A; } }
 @media (max-width: 640px) { .ws-r { font-size: 17px; } .wswitch .btn.icon { min-width: 44px; min-height: 44px; } }
+
+/* ---------- v176: diet filters in the meal picker ---------- */
+.mp-diets { flex-wrap: wrap; overflow: visible; margin: -4px 0 8px; }
+.mp-diets .flbl { width: auto; min-height: 44px; display: flex; align-items: center; margin-right: 2px; }
+.mp-count { min-height: 0; margin: -2px 2px 10px; } .mp-count:empty { display: none; }
+.now-i .rthumb.has-photo { width: 44px; height: 44px; border-radius: 12px; }

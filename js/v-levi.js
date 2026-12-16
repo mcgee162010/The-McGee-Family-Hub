@@ -258,21 +258,23 @@
   H.act("levListOpen", (el) => {
     const list = el.dataset.list;
     const isXmas = list === "xmas";
-    const s = ui.sheet({
+    ui.sheet({
       title: isXmas ? "🎄 My Christmas List" : "⭐ My Wish List",
       eyebrow: "Tap × to remove, or add something new", wide: true,
       body: `<div id="lvListBody"></div>`,
       foot: `<button type="button" class="btn" data-act="levWishPaste" data-list="${list}">📋 Paste a list</button><div class="r"><button type="button" class="btn" data-close>Done</button><button type="button" class="btn primary" data-act="levWishAdd" data-list="${list}">+ Add item</button></div>`,
-      onMount: (box) => {
+      onMount: (box, sheet) => {   /* use the handle passed in; the sheet isn't returned yet while onMount runs */
         const draw = () => {
+          if (!box.isConnected) { off(); return; }   /* sheet closed (Done, ×, or tap outside): stop listening */
           const items = listItems(list);
           box.querySelector("#lvListBody").innerHTML = items.length
             ? `<div class="lv-wishes">${items.map((w) => `<div class="lv-wish"><span>${U.esc(w.emoji || "🎁")}</span><b>${U.esc(w.title)}</b><button class="lv-x" data-act="levWishDel" data-id="${w.id}" aria-label="Remove ${U.esc(w.title)}">×</button></div>`).join("")}</div>`
             : `<div class="empty" style="padding:20px">${isXmas ? "What would you love for Christmas?" : "Something you’re saving stars or dreaming about?"}</div>`;
         };
-        const off = Store.on(draw);
-        const origClose = s.close;
-        s.close = () => { off(); origClose(); };
+        let off = () => {};
+        off = Store.on(draw);
+        const origClose = sheet.close;
+        sheet.close = () => { off(); origClose(); };
         draw();
       },
     });

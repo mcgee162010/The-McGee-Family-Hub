@@ -150,7 +150,7 @@
     return `<section class="now col-12" aria-label="Right now">
       ${tile(nextEv ? nextEv.emoji || "🕒" : "☀️", "Next up", nextEv ? U.esc(nextEv.title) : "Nothing else today", nextEv ? (nextEv.start <= hm ? "Now" : U.fmtHM(nextEv.start)) : "", "#calendar/week")}
       ${sideNow ? tile(L.sideEmoji(sideNow), "Levi", sideNow === "home" ? "Home with us" : "At Dad’s", next ? `${next.to === "home" ? "Comes home" : "Goes to Dad’s"} ${U.relDayIn(next.at)}` : "", "#calendar") : ""}
-      ${tile(th ? th.emoji : dr ? dr.emoji || "🍽️" : "🍽️", th ? th.name : "Tonight", dr ? U.esc((din.leftover ? "Leftovers: " : "") + dr.name) : "Not planned", dr ? "" : "Tap to pick dinner", dr ? "" : "#meals", dr ? `data-act="openPlan" data-id="${din.id}"` : "")}
+      ${tile(dr && dr.photo ? ui.recipeThumb(dr) : th ? th.emoji : dr ? dr.emoji || "🍽️" : "🍽️", th ? th.name : "Tonight", dr ? U.esc((din.leftover ? "Leftovers: " : "") + dr.name) : "Not planned", dr ? "" : "Tap to pick dinner", dr ? "" : "#meals", dr ? `data-act="openPlan" data-id="${din.id}"` : "")}
       ${tile(left ? "✅" : "🎉", "Chores", left ? `${left} left today` : chores.length ? "All done!" : "None today", chores.length ? `${doneCount} of ${chores.length} done` : "", "#chores")}
     </section>`;
   };

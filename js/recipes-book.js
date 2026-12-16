@@ -238,7 +238,7 @@
 
   /* Diet & ease helpers used by the recipe book filters */
   H.RB = {
-    DIETS: [["low-carb", "Low-carb", "🥬"], ["gluten-free", "Gluten-free", "🌾"], ["dairy-free", "Dairy-free", "🥛"], ["vegetarian", "Vegetarian", "🌱"], ["high-protein", "High-protein", "💪"], ["kid-friendly", "Kid-friendly", "🧒"]],
+    DIETS: [["low-carb", "Low-carb", "🥬"], ["keto", "Keto", "🥑"], ["gluten-free", "Gluten-free", "🌾"], ["dairy-free", "Dairy-free", "🥛"], ["vegetarian", "Vegetarian", "🌱"], ["high-protein", "High-protein", "💪"], ["kid-friendly", "Kid-friendly", "🧒"]],
     EASE: [[1, "Easy"], [2, "Medium"], [3, "Weekend project"]],
     TIME: [[20, "20 min or less"], [30, "30 min or less"], [60, "Under an hour"], [9999, "Over an hour"]],
   };

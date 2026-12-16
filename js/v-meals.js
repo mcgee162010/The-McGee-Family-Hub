@@ -27,7 +27,7 @@
   const orderByFor = (startIso) => U.addDays(U.parse(startIso), -1);        /* week starts on pickup day; order the day before */
   const orderByText = (startIso) => {
     const d = orderByFor(startIso), n = U.daysBetween(U.today(), d);
-    if (U.iso(U.addDays(U.parse(startIso), 6)) < U.iso(U.today())) return "";   /* week is over: nothing to order */
+    if (startIso < U.iso(U.today())) return "";   /* pickup day has passed: this week can't be ordered any more, so no "due" nag */
     return n < 0 ? "Order is due now" : n === 0 ? "Order today" : n === 1 ? "Order by tomorrow" : `Order by ${U.fmtDate(d, { weekday: "short", month: "short", day: "numeric" })}`;
   };
   const draftDinners = (startIso) => {
@@ -46,7 +46,7 @@
     if (t.step === 3 && t.rec.pickupDate === today) { tone = "bad"; icon = "🚗"; head = `Fry’s pickup today${t.rec.pickupTime ? " at " + tm(t.rec.pickupTime) : ""}`; sub = "Tap when the groceries are home."; btn = `<button class="btn primary" data-act="gPicked" data-trip="${cur}">${I.check} Picked up</button>`; }
     else if (t.step === 3) { tone = "good"; icon = "📦"; head = `Fry’s order placed${t.rec.pickupDate ? ` · pickup ${pickupText(t.rec)}` : ""}`; sub = t.late.length ? `${U.plural(t.late.length, "meal")} added after ordering. Check the pantry.` : "This week’s meals are covered."; btn = `<a class="btn" href="#grocery">Open</a>`; }
     else if (t.step === 4) { const nx = tripState(U.iso(U.addDays(U.parse(cur), 7))); tone = "good"; icon = "✅"; head = "Groceries are home for this week"; sub = nx.rec ? "Next week is ordered too." : `Next order: ${md(nx.start)}`; btn = `<button class="btn" data-act="wkGo" data-to="grocery" data-d="1">Next week ›</button>`; }
-    else if (t.step === 2) { const dr = draftDinners(cur).length; head = dr ? `${U.plural(dr, "dinner")} need review · ${orderByText(cur)}` : "Ready to order on Fry’s"; sub = `Dinners for ${md(t.start)} – ${md(t.end)} are drafts until you order on Fry’s.`; btn = `<a class="btn primary" href="#grocery">Order groceries</a>`; }
+    else if (t.step === 2) { const dr = draftDinners(cur).length; head = dr ? `${U.plural(dr, "dinner")} need review${orderByText(cur) ? ` · ${orderByText(cur)}` : ""}` : "Ready to order on Fry’s"; sub = `Dinners for ${md(t.start)} – ${md(t.end)} are drafts until you order on Fry’s.`; btn = `<a class="btn primary" href="#grocery">Order groceries</a>`; }
     else { head = `${U.plural(t.empty.length, "dinner")} still to pick`; sub = `For ${md(t.start)} – ${md(t.end)}. Then order on Fry’s.`; btn = `<a class="btn primary" href="#meals">Pick dinners</a>`; }
     return `<div class="gbanner ${tone} ${compact ? "compact" : ""}"><span class="gb-i" aria-hidden="true">${icon}</span><div class="grow"><div class="gb-h">${head}</div><div class="small muted">${sub}</div></div><div class="gb-b">${btn}</div></div>`;
   };
@@ -328,6 +328,7 @@
   };
 
   /* Pick a recipe for a slot */
+  const mpDiets = new Set();   /* diet filters in the meal picker; stay on between picks until cleared */
   H.mealPick = ({ date, slot, planId }) => {
     const all = H.recipesList().filter((r) => !/^dinner out$/i.test(r.name) || slot === "dinner").sort((a, b) => (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || a.name.localeCompare(b.name));
     const sl = L.SLOTS.find((x) => x[0] === slot);
@@ -337,6 +338,8 @@
       title: `${sl[1]} · ${U.fmtDate(U.parse(date), { weekday: "long", month: "short", day: "numeric" })}`, eyebrow: past && cur ? "What did you actually have?" : "", wide: true,
       body: `<input class="input big" id="rq" type="search" placeholder="Search recipes or ingredients…" style="margin-bottom:10px">
         <div class="frow" id="mpf" style="margin-bottom:12px"><button type="button" class="fchip" data-f="quick">⏱️ 30 min or less</button><button type="button" class="fchip" data-f="fav">❤️ Favorites</button><button type="button" class="fchip" data-f="all">Show all meals</button></div>
+        <div class="frow mp-diets" id="mpd" role="group" aria-label="Diet filters"><span class="flbl">🥗 Diet</span>${((H.RB || {}).DIETS || []).map(([v, l, e]) => `<button type="button" class="fchip ${mpDiets.has(v) ? "on" : ""}" data-d="${v}" aria-pressed="${mpDiets.has(v)}">${e} ${l}</button>`).join("")}</div>
+        <div class="mp-count small muted" id="mpc" aria-live="polite"></div>
         ${slot === "dinner" && !(cur && L.isOut(cur)) ? `<button type="button" class="btn ateout-pick" data-ateout>🍽️ ${past ? "We ate out instead" : "We’re eating out"}</button>` : ""}
         <div class="field"><span class="lbl">Who’s cooking?</span>${ui.whoPicker("cook", (cur && cur.cook) || "family")}</div>
         <div id="rlist" class="grid" style="grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px"></div>`,
@@ -345,6 +348,7 @@
         const q = el.querySelector("#rq"), list = el.querySelector("#rlist");
         const f = new Set();
         el.querySelectorAll("#mpf [data-f]").forEach((b) => (b.onclick = () => { f.has(b.dataset.f) ? f.delete(b.dataset.f) : f.add(b.dataset.f); b.classList.toggle("on"); draw(); }));
+        el.querySelectorAll("#mpd [data-d]").forEach((b) => (b.onclick = () => { const v = b.dataset.d; mpDiets.has(v) ? mpDiets.delete(v) : mpDiets.add(v); b.classList.toggle("on", mpDiets.has(v)); b.setAttribute("aria-pressed", mpDiets.has(v)); draw(); }));
         const draw = () => {
           const t = q.value.trim().toLowerCase();
           const matchTag = slot === "school" ? "school-lunch" : slot;
@@ -355,8 +359,12 @@
             if (!f.has("all") && !t && !fits(r)) return false;
             if (f.has("quick") && m.mins > 30) return false;
             if (f.has("fav") && !r.fav) return false;
+            if (mpDiets.size && (r.id === L.OUT_ID || ![...mpDiets].every((d) => (m.diets || []).includes(d)))) return false;
             return true;
           });
+          const lbl = [...mpDiets].map((d) => (((H.RB || {}).DIETS || []).find((x) => x[0] === d) || [, d])[1]).join(" + ");
+          el.querySelector("#mpc").innerHTML = mpDiets.size ? `${U.plural(rs.length, "meal")} · ${U.esc(lbl)} <button type="button" class="link" data-cleard>Clear diet</button>` : "";
+          const cd = el.querySelector("[data-cleard]"); if (cd) cd.onclick = () => { mpDiets.clear(); el.querySelectorAll("#mpd [data-d]").forEach((b) => { b.classList.remove("on"); b.setAttribute("aria-pressed", "false"); }); draw(); };
           const bySlot = rs.filter((r) => (r.tags || []).includes(matchTag)), rest = rs.filter((r) => !(r.tags || []).includes(matchTag));
           list.innerHTML = [...bySlot, ...rest].map((r) => `<button class="mcard" data-r="${r.id}" style="cursor:pointer;${r.g ? `--g:${r.g}` : ""}"><div class="ph" style="height:70px">${photo(r)}</div><div class="tx"><div class="title">${U.esc(r.name)}</div><div class="tiny">${r.prep + r.cook ? H.fmtMin(r.prep + r.cook) + " · " : ""}serves ${r.serves || "?"}</div></div>${r.fav ? '<span class="fav">❤️</span>' : ""}</button>`).join("") || `<div class="empty">No recipes match.</div>`;
           list.querySelectorAll("[data-r]").forEach((b) => (b.onclick = () => {
@@ -471,15 +479,18 @@
   const RBX = () => H.RB || { DIETS: [], TIME: [] };
   /* Fill in diets for recipes that don't have them (menu recipes, family additions) */
   const totalMin = (r) => (r.prep || 0) + (r.cook || 0);
+  /* Keto = low-carb plus none of the starchy veg / sweet sauces / regular milk that low-carb still allows. A best guess from ingredients. */
+  const NOT_KETO = /carrot|\bpeas?\b|beet|parsnip|butternut|acorn squash|plantain|ketchup|bbq sauce|barbecue sauce|teriyaki|hoisin|sweet chili|\bjam\b|jelly|syrup|\bdates?\b|raisin|cranberr|\bmilk\b|\byogurt\b/;
+  const ketoOk = (items) => !!items && !NOT_KETO.test(items.replace(/(almond|coconut|cashew|oat|soy) milk|greek yogurt|sugar[- ]free|keto[- ]friendly [a-z ]*sugar/g, ""));
   const dietsOf = (r) => {
-    if (r.diets) return r.diets;
     const items = (r.ingredients || []).map((g) => (g.item || "").toLowerCase()).join(" | ");
+    if (r.diets) return r.dietsSet || r.diets.includes("keto") || !r.diets.includes("low-carb") || !ketoOk(items) ? r.diets : [...r.diets, "keto"];
     const out = [];
     const meat = /chicken|turkey|beef|steak|pork|ham|sausage|bacon|salmon|cod|shrimp|fish|tuna|meat/.test(items);
     const gluten = /bread|bun|tortilla|pasta|spaghetti|penne|ziti|orzo|linguine|macaroni|rotini|flour|crust|breadcrumb|panko|wonton|cracker|soy sauce|brioche|challah|noodle/.test(items) && !/gluten-free|corn tortilla|coconut aminos/.test(items);
     const dairy = /cheese|milk|cream|butter|yogurt|parmesan|mozzarella|feta|ricotta|cheddar/.test(items) && !/almond milk|coconut milk/.test(items);
     const carbs = /pasta|spaghetti|rice|potato|bread|bun|tortilla|oats|quinoa|flour|sugar|maple|honey|banana|apple|grape|mango|corn|bean|lentil|chickpea|hummus|crust|noodle|orzo|couscous|cracker|granola|juice|chips|pizza/.test(items);
-    if (!carbs) out.push("low-carb"); if (!gluten) out.push("gluten-free"); if (!dairy) out.push("dairy-free");
+    if (!carbs) out.push("low-carb"); if (!carbs && ketoOk(items)) out.push("keto"); if (!gluten) out.push("gluten-free"); if (!dairy) out.push("dairy-free");
     if (!meat && items) out.push("vegetarian");
     if (/chicken|turkey|beef|steak|pork|salmon|cod|shrimp|eggs|greek yogurt|cottage/.test(items) && meat !== false) out.push("high-protein");
     if ((r.tags || []).includes("kid-favorite")) out.push("kid-friendly");
@@ -783,7 +794,7 @@
       } else if (sec === "note") notes.push(l);
     }
     const body = [name, ...head, ...ings.map((g) => g.item), ...steps, ...notes].join(" \n").toLowerCase();
-    const diets = [["low-carb", /\blow[- ]?carb\b|\bketo\b/], ["gluten-free", /\bgluten[- ]?free\b/], ["dairy-free", /\bdairy[- ]?free\b/], ["vegetarian", /\bvegetarian\b/], ["high-protein", /\bhigh[- ]?protein\b/], ["kid-friendly", /\bkid[- ]?friendly\b/]].filter(([, re]) => re.test(body)).map(([k]) => k);
+    const diets = [["low-carb", /\blow[- ]?carb\b|\bketo\b/], ["keto", /\bketo\b/], ["gluten-free", /\bgluten[- ]?free\b/], ["dairy-free", /\bdairy[- ]?free\b/], ["vegetarian", /\bvegetarian\b/], ["high-protein", /\bhigh[- ]?protein\b/], ["kid-friendly", /\bkid[- ]?friendly\b/]].filter(([, re]) => re.test(body)).map(([k]) => k);
     const tags = ["breakfast", "lunch", "dinner", "side", "snack", "instant-pot", "quick"].filter((t) => new RegExp(`\\b${t.replace("-", "[- ]?")}\\b`).test(body));
     if (DESSERT.test(name.toLowerCase()) || /\bdesserts?\b/.test(body)) tags.push("dessert");
     if (CROCK.test(body)) tags.push("crock-pot");
@@ -851,7 +862,7 @@
           if (!f.reportValidity()) return;
           const d = ui.formData(f);
           const ingredients = ui.$$(".ing-row", ings).map((rw) => ({ q: rw.querySelector("[name=q]").value.trim() === "" ? null : parseFloat(rw.querySelector("[name=q]").value.replace(/[^\d./]/g, "").replace(/^(\d+)\/(\d+)$/, (_, a, b) => a / b)) || null, unit: rw.querySelector("[name=unit]").value.trim(), item: rw.querySelector("[name=item]").value.trim(), aisle: rw.querySelector("[name=aisle]").value })).filter((g) => g.item);
-          const rec = Store.put("recipe", Object.assign({}, r, { name: d.name, emoji: d.emoji, serves: +d.serves || 1, prep: getTime("prep"), cook: getTime("cook"), tags: d.tags ? d.tags.split(",") : [], diets: d.diets ? d.diets.split(",") : [], ingredients, steps: d.steps, notes: d.notes, photo: d.photo, demo: false }));
+          const rec = Store.put("recipe", Object.assign({}, r, { name: d.name, emoji: d.emoji, serves: +d.serves || 1, prep: getTime("prep"), cook: getTime("cook"), tags: d.tags ? d.tags.split(",") : [], diets: d.diets ? d.diets.split(",") : [], dietsSet: true, ingredients, steps: d.steps, notes: d.notes, photo: d.photo, demo: false }));
           s.close(); ui.toast(isNew ? "Recipe saved" : "Recipe updated");
           if (planAfter) Store.put("plan", { date: planAfter.date, slot: planAfter.slot, recipe: rec.id, cook: "family" });
         };
@@ -932,7 +943,7 @@
     const pill = (n, label, done, on) => `<li class="${done ? "done" : ""} ${on ? "on" : ""}"><span class="sp-n">${done ? "✓" : n}</span>${label}</li>`;
     let body = "";
     if (t.step === 1) body = `<div class="ns-h">Pick ${U.plural(t.empty.length, "more dinner")} first</div>${forRange}<div class="small muted">The list builds itself from the dinners you pick.</div>
-      <div class="st-b"><a class="btn primary big" href="#meals">🍽️ Pick dinners</a><button class="btn ghost" data-act="gSkipPlan" data-trip="${t.start}">Order anyway</button></div>`;
+      <div class="st-b"><a class="btn primary big" href="#meals">🍽️ Pick dinners</a><button class="btn ghost" data-act="gSkipPlan" data-trip="${t.start}">I already ordered</button></div>`;
     else if (t.step === 2) body = `<div class="ns-h">Order on Fry’s</div>${forRange}
       <ol class="howto"><li><b>Copy the list</b> (or tap 🔍 next to each item to find it on Fry’s)</li><li><b>Add it all</b> to your Fry’s pickup cart</li><li>Come back and tap <b>I placed the order</b></li></ol>
       <div class="st-b"><button class="btn big" data-act="copyList">${I.copy} Copy list</button><a class="btn big" href="${FRYS}" target="_blank" rel="noopener">Open Fry’s ↗</a><button class="btn primary big" data-act="gOrdered" data-trip="${t.start}">${I.check} I placed the order</button></div>
@@ -948,7 +959,7 @@
     const todayD = U.today();
     let target = L.tripStart(todayD);
     for (let i = 0; i < 4; i++) {
-      if (tripState(U.iso(target)).step < 3) break;
+      if (tripState(U.iso(target)).step < 3 && U.iso(target) >= U.iso(todayD)) break;   /* skip ordered weeks and missed pickups */
       target = U.addDays(target, 7);
     }
     const pickup = target;                       /* grocery weeks start on pickup day */
