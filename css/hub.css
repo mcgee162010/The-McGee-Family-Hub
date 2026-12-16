@@ -2008,3 +2008,19 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 .mp-diets .flbl { width: auto; min-height: 44px; display: flex; align-items: center; margin-right: 2px; }
 .mp-count { min-height: 0; margin: -2px 2px 10px; } .mp-count:empty { display: none; }
 .now-i .rthumb.has-photo { width: 44px; height: 44px; border-radius: 12px; }
+
+/* ---------- v177: pick out in store (steaks etc.), left off the Fry's order ---------- */
+.g-store { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 2px 8px; border-radius: 999px; font: 600 12px var(--sans); vertical-align: 2px; background: color-mix(in srgb, var(--sky) 18%, transparent); color: var(--ink-2); white-space: nowrap; }
+.gitem.instore { box-shadow: inset 3px 0 0 var(--sky), var(--shadow-1); }
+.gitem.instore.got { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--sky) 50%, transparent); }
+.g-store-btn { opacity: .55; }
+.g-store-btn.on { opacity: 1; background: color-mix(in srgb, var(--sky) 22%, transparent); }
+.instore-card { border: 1px solid color-mix(in srgb, var(--sky) 35%, transparent); }
+.instore-card .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.g-store-note { margin: 2px 0 8px; padding: 8px 12px; border-radius: 12px; font: 500 14px var(--sans); color: var(--ink-2); background: color-mix(in srgb, var(--sky) 14%, transparent); }
+/* Phones: buttons drop to their own row so the item name keeps the full width */
+@media (max-width: 640px) {
+  .gitem { flex-wrap: wrap; row-gap: 2px; }
+  .gitem > .grow { flex: 1 1 calc(100% - 64px); min-width: 0; }
+  .gitem > a.btn { margin-left: auto; }
+}
