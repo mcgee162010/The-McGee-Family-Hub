@@ -528,11 +528,11 @@
         <div class="rb-count-l"><b>${U.plural(list.length, "recipe")}</b>${active ? ` <button class="link" data-act="rbClear">Clear filters</button>` : ""}</div>
         <div class="rb-sort" role="group" aria-label="Sort recipes">${[["best", "Best"], ["az", "A–Z"], ["quick", "Quickest"]].map(([k, l]) => `<button class="${rbs.sort === k ? "on" : ""}" data-act="rbSort" data-v="${k}">${l}</button>`).join("")}</div>
       </div>
-      ${list.length ? `<div class="rb-grid">${list.map((r) => { const m = H.recipeMeta(r); return `<button class="rcard" data-act="viewRecipe" data-id="${r.id}">
+      ${list.length ? `<div class="rb-grid">${list.map((r) => { const m = H.recipeMeta(r); return `<div class="rcard-w"><button class="rcard" data-act="viewRecipe" data-id="${r.id}">
         <div class="rc-ph ${r.photo ? "has-photo" : ""}" style="${r.g ? `--g:${r.g}` : ""}">${photo(r)}${r.fav ? `<span class="rc-fav">❤️</span>` : ""}${r.source && /family/i.test(r.source) ? `<span class="rc-fam">Family</span>` : ""}</div>
         <div class="rc-tx"><div class="rc-t">${U.esc(r.name)}</div>
           ${(() => { const rr = H.recipeRating ? H.recipeRating(r.id) : { avg: 0 }; return rr.avg ? `<div class="rc-stars" aria-label="Family rating ${rr.avg} of 5">${"★".repeat(Math.round(rr.avg))}<span class="faint">${"★".repeat(5 - Math.round(rr.avg))}</span> <b>${rr.avg.toFixed(1)}</b> <span class="small muted">· ${U.plural(rr.nights, "night")}</span></div>` : ""; })()}<div class="rc-m"><span>⏱️ ${fmtMin(m.mins)}</span><span>👥 ${r.serves || "?"}</span></div>
-          ${m.diets.length ? `<div class="rc-d">${m.diets.slice(0, 3).map((d) => { const x = X.DIETS.find((y) => y[0] === d); return x ? `<span title="${x[1]}">${x[2]} ${x[1]}</span>` : ""; }).join("")}</div>` : ""}</div></button>`; }).join("")}</div>`
+          ${m.diets.length ? `<div class="rc-d">${m.diets.slice(0, 3).map((d) => { const x = X.DIETS.find((y) => y[0] === d); return x ? `<span title="${x[1]}">${x[2]} ${x[1]}</span>` : ""; }).join("")}</div>` : ""}</div></button><button class="rc-del" data-act="deleteRecipe" data-id="${r.id}" aria-label="Delete ${U.esc(r.name)}" title="Delete recipe">${I.trash}</button></div>`; }).join("")}</div>`
       : `<div class="card empty" style="padding:40px"><div class="art">🔎</div>No recipes match. <button class="link" data-act="rbClear">Clear filters</button></div>`}
     </div>`;
   };
@@ -548,6 +548,21 @@
   H.act("rbClearQ", () => { rbs.q = ""; H.render(); });
   H.act("rbClear", () => { Object.assign(rbs, { q: "", time: 0, meal: "", fav: false, top: false }); rbs.diets.clear(); H.render(); });
   document.addEventListener("input", (e) => { if (e.target.id !== "rbq") return; rbs.q = e.target.value; const pos = e.target.selectionStart; clearTimeout(rbs._t); rbs._t = setTimeout(() => { H.render(); const n = document.getElementById("rbq"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 250); });
+
+  /* Delete a recipe (book card or Edit screen): confirm first; Undo brings back the recipe AND its planned meals */
+  H.deleteRecipe = async (r) => {
+    if (!r) return false;
+    const today = U.iso(U.today()), plans = Store.all("plan", (p) => p.recipe === r.id);
+    const upcoming = plans.filter((p) => p.date >= today).length, past = plans.length - upcoming;
+    const detail = [upcoming ? `It’s on the meal plan ${U.plural(upcoming, "time")} from today on. Those days will be empty.` : "",
+      past ? `${U.plural(past, "past meal")} and ${past === 1 ? "its rating" : "their ratings"} will be removed too.` : "",
+      (r.tags || []).includes("school-lunch") ? "It’s also one of Levi’s school-lunch choices." : ""].filter(Boolean).join(" ") || "You can undo this right after.";
+    if (!(await ui.confirm(`Delete “${r.name}”?`, { ok: "Delete recipe", detail }))) return false;
+    const snaps = plans.map((p) => Store.del(p.id)).filter(Boolean), snap = Store.del(r.id);
+    if (snap) ui.toast("Recipe deleted", { undo: () => { Store.restore(snap); snaps.forEach((x) => Store.restore(x)); } });
+    return true;
+  };
+  H.act("deleteRecipe", (el) => H.deleteRecipe(Store.get(el.dataset.id)));
 
   /* Read-only recipe card with big type; Edit / Add to a day / Favorite */
   H.act("viewRecipe", (el) => {
@@ -815,11 +830,7 @@
           if (planAfter) Store.put("plan", { date: planAfter.date, slot: planAfter.slot, recipe: rec.id, cook: "family" });
         };
         const del = el.querySelector("[data-del]");
-        if (del) del.onclick = async () => {
-          const used = Store.all("plan", (p) => p.recipe === r.id).length;
-          if (!(await ui.confirm(`Delete “${r.name}”?`, { detail: used ? `It’s on the meal plan ${U.plural(used, "time")}. Those meals will be removed too.` : "" }))) return;
-          s.close(); Store.all("plan", (p) => p.recipe === r.id).forEach((p) => Store.del(p.id)); ui.softDelete(r.id, "Recipe deleted");
-        };
+        if (del) del.onclick = async () => { if (await H.deleteRecipe(r)) s.close(); };
       },
     });
   };
