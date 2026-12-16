@@ -318,7 +318,7 @@
     const s = ui.sheet({
       title: `${sl[1]} · ${U.fmtDate(U.parse(date), { weekday: "long", month: "short", day: "numeric" })}`, eyebrow: past && cur ? "What did you actually have?" : "", wide: true,
       body: `<input class="input big" id="rq" type="search" placeholder="Search recipes or ingredients…" style="margin-bottom:10px">
-        <div class="frow" id="mpf" style="margin-bottom:12px"><button type="button" class="fchip" data-f="easy">👌 Easy</button><button type="button" class="fchip" data-f="quick">⏱️ 30 min or less</button><button type="button" class="fchip" data-f="fav">❤️ Favorites</button><button type="button" class="fchip" data-f="all">Show all meals</button></div>
+        <div class="frow" id="mpf" style="margin-bottom:12px"><button type="button" class="fchip" data-f="quick">⏱️ 30 min or less</button><button type="button" class="fchip" data-f="fav">❤️ Favorites</button><button type="button" class="fchip" data-f="all">Show all meals</button></div>
         ${slot === "dinner" && !(cur && L.isOut(cur)) ? `<button type="button" class="btn ateout-pick" data-ateout>🍽️ ${past ? "We ate out instead" : "We’re eating out"}</button>` : ""}
         <div class="field"><span class="lbl">Who’s cooking?</span>${ui.whoPicker("cook", (cur && cur.cook) || "family")}</div>
         <div id="rlist" class="grid" style="grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px"></div>`,
@@ -332,10 +332,9 @@
           const matchTag = slot === "school" ? "school-lunch" : slot;
           const fits = (r) => (r.tags || []).includes(matchTag) || (slot === "dinner" && (r.tags || []).includes("side")) || (slot === "lunch" && (r.tags || []).includes("dinner"));
           const rs = all.filter((r) => {
-            const m = H.recipeMeta ? H.recipeMeta(r) : { ease: 1, mins: 0 };
+            const m = H.recipeMeta ? H.recipeMeta(r) : { mins: 0 };
             if (t && !(r.name.toLowerCase().includes(t) || (r.ingredients || []).some((g) => (g.item || "").toLowerCase().includes(t)))) return false;
             if (!f.has("all") && !t && !fits(r)) return false;
-            if (f.has("easy") && m.ease !== 1) return false;
             if (f.has("quick") && m.mins > 30) return false;
             if (f.has("fav") && !r.fav) return false;
             return true;
@@ -449,12 +448,11 @@
   });
 
   /* Recipe box */
-  /* ---------- Family recipe book: search + filters (time, ease, meal, diet) ---------- */
-  const rbs = { q: "", time: 0, ease: 0, meal: "", diets: new Set(), fav: false, top: false, more: false, sort: "best" };
-  const RBX = () => H.RB || { DIETS: [], EASE: [], TIME: [] };
-  /* Fill in ease/diets for recipes that don't have them (menu recipes, family additions) */
+  /* ---------- Family recipe book: search + filters (time, meal, diet) ---------- */
+  const rbs = { q: "", time: 0, meal: "", diets: new Set(), fav: false, top: false, more: false, sort: "best" };
+  const RBX = () => H.RB || { DIETS: [], TIME: [] };
+  /* Fill in diets for recipes that don't have them (menu recipes, family additions) */
   const totalMin = (r) => (r.prep || 0) + (r.cook || 0);
-  const easeOf = (r) => r.ease || (totalMin(r) <= 25 && (r.ingredients || []).length <= 7 ? 1 : totalMin(r) > 75 || (r.tags || []).includes("holiday") ? 3 : 2);
   const dietsOf = (r) => {
     if (r.diets) return r.diets;
     const items = (r.ingredients || []).map((g) => (g.item || "").toLowerCase()).join(" | ");
@@ -469,10 +467,9 @@
     if ((r.tags || []).includes("kid-favorite")) out.push("kid-friendly");
     return out;
   };
-  H.recipeMeta = (r) => ({ ease: easeOf(r), diets: dietsOf(r), mins: totalMin(r) });
+  H.recipeMeta = (r) => ({ diets: dietsOf(r), mins: totalMin(r) });
   /* One card per recipe: hide leftover starter samples that duplicate a real recipe */
   H.recipesList = () => { const all = Store.all("recipe"), real = new Set(all.filter((r) => !r.demo).map((r) => r.name.toLowerCase())); return all.filter((r) => !(r.demo && real.has(r.name.toLowerCase()))); };
-  const EASE_LBL = { 1: "Easy", 2: "Medium", 3: "Weekend project" };
   /* 90 → "1 hr 30 min", 120 → "2 hr", 45 → "45 min" */
   const fmtMin = (m) => { m = Math.round(m || 0); const h = Math.floor(m / 60), r = m % 60; return h ? `${h} hr${r ? ` ${r} min` : ""}` : `${r} min`; };
   H.fmtMin = fmtMin;
@@ -483,7 +480,6 @@
       const m = H.recipeMeta(r);
       if (q && !(r.name.toLowerCase().includes(q) || (r.ingredients || []).some((g) => (g.item || "").toLowerCase().includes(q)))) return false;
       if (rbs.time && (rbs.time === 9999 ? m.mins <= 60 : m.mins > rbs.time)) return false;
-      if (rbs.ease && m.ease !== rbs.ease) return false;
       if (rbs.meal && !(r.tags || []).includes(rbs.meal)) return false;
       if (rbs.fav && !r.fav) return false;
       if (rbs.top && !(H.recipeRating && H.recipeRating(r.id).avg >= 4)) return false;
@@ -495,7 +491,7 @@
       const ra = H.recipeRating ? H.recipeRating(a.id).avg : 0, rb = H.recipeRating ? H.recipeRating(b.id).avg : 0;
       return (rbs.top ? rb - ra : 0) || (b.fav ? 1 : 0) - (a.fav ? 1 : 0) || rb - ra || (b.photo ? 1 : 0) - (a.photo ? 1 : 0) || (b.source ? 1 : 0) - (a.source ? 1 : 0) || a.name.localeCompare(b.name);
     });
-    const advCount = (rbs.time ? 1 : 0) + (rbs.ease ? 1 : 0) + rbs.diets.size;
+    const advCount = (rbs.time ? 1 : 0) + rbs.diets.size;
     const active = advCount || rbs.meal || rbs.fav || rbs.top || q;
     const chip = (act, val, label, on) => `<button class="fchip ${on ? "on" : ""}" data-act="${act}" data-v="${val}" aria-pressed="${!!on}">${label}</button>`;
     const showFilters = rbs.more || advCount > 0;
@@ -512,7 +508,6 @@
       </div>
       ${showFilters ? `<div class="rb-filters">
         <div class="frow"><span class="flbl">⏱️ Time</span>${X.TIME.map(([v, l]) => chip("rbTime", v, l, rbs.time === v)).join("")}</div>
-        <div class="frow"><span class="flbl">👌 Ease</span>${X.EASE.map(([v, l]) => chip("rbEase", v, l, rbs.ease === v)).join("")}</div>
         <div class="frow"><span class="flbl">🥗 Diet</span>${X.DIETS.map(([v, l, e]) => chip("rbDiet", v, `${e} ${l}`, rbs.diets.has(v))).join("")}</div>
       </div>` : ""}
       <div class="rb-count">
@@ -522,14 +517,13 @@
       ${list.length ? `<div class="rb-grid">${list.map((r) => { const m = H.recipeMeta(r); return `<button class="rcard" data-act="viewRecipe" data-id="${r.id}">
         <div class="rc-ph ${r.photo ? "has-photo" : ""}" style="${r.g ? `--g:${r.g}` : ""}">${photo(r)}${r.fav ? `<span class="rc-fav">❤️</span>` : ""}${r.source && /family/i.test(r.source) ? `<span class="rc-fam">Family</span>` : ""}</div>
         <div class="rc-tx"><div class="rc-t">${U.esc(r.name)}</div>
-          ${(() => { const rr = H.recipeRating ? H.recipeRating(r.id) : { avg: 0 }; return rr.avg ? `<div class="rc-stars" aria-label="Family rating ${rr.avg} of 5">${"★".repeat(Math.round(rr.avg))}<span class="faint">${"★".repeat(5 - Math.round(rr.avg))}</span> <b>${rr.avg.toFixed(1)}</b> <span class="small muted">· ${U.plural(rr.nights, "night")}</span></div>` : ""; })()}<div class="rc-m"><span>⏱️ ${fmtMin(m.mins)}</span><span class="ease e${m.ease}">${EASE_LBL[m.ease]}</span><span>👥 ${r.serves || "?"}</span></div>
+          ${(() => { const rr = H.recipeRating ? H.recipeRating(r.id) : { avg: 0 }; return rr.avg ? `<div class="rc-stars" aria-label="Family rating ${rr.avg} of 5">${"★".repeat(Math.round(rr.avg))}<span class="faint">${"★".repeat(5 - Math.round(rr.avg))}</span> <b>${rr.avg.toFixed(1)}</b> <span class="small muted">· ${U.plural(rr.nights, "night")}</span></div>` : ""; })()}<div class="rc-m"><span>⏱️ ${fmtMin(m.mins)}</span><span>👥 ${r.serves || "?"}</span></div>
           ${m.diets.length ? `<div class="rc-d">${m.diets.slice(0, 3).map((d) => { const x = X.DIETS.find((y) => y[0] === d); return x ? `<span title="${x[1]}">${x[2]} ${x[1]}</span>` : ""; }).join("")}</div>` : ""}</div></button>`; }).join("")}</div>`
       : `<div class="card empty" style="padding:40px"><div class="art">🔎</div>No recipes match. <button class="link" data-act="rbClear">Clear filters</button></div>`}
     </div>`;
   };
   const toggle = (k, v) => { rbs[k] = rbs[k] === v ? (typeof v === "number" ? 0 : "") : v; H.render(); };
   H.act("rbTime", (el) => toggle("time", +el.dataset.v));
-  H.act("rbEase", (el) => toggle("ease", +el.dataset.v));
   H.act("rbMeal", (el) => toggle("meal", el.dataset.v));
   H.act("rbAll", () => { rbs.meal = ""; rbs.fav = false; rbs.top = false; H.render(); });
   H.act("rbFav", () => { rbs.fav = !rbs.fav; H.render(); });
@@ -538,7 +532,7 @@
   H.act("rbMore", () => { rbs.more = !rbs.more; H.render(); });
   H.act("rbSort", (el) => { rbs.sort = el.dataset.v; H.render(); });
   H.act("rbClearQ", () => { rbs.q = ""; H.render(); });
-  H.act("rbClear", () => { Object.assign(rbs, { q: "", time: 0, ease: 0, meal: "", fav: false, top: false }); rbs.diets.clear(); H.render(); });
+  H.act("rbClear", () => { Object.assign(rbs, { q: "", time: 0, meal: "", fav: false, top: false }); rbs.diets.clear(); H.render(); });
   document.addEventListener("input", (e) => { if (e.target.id !== "rbq") return; rbs.q = e.target.value; const pos = e.target.selectionStart; clearTimeout(rbs._t); rbs._t = setTimeout(() => { H.render(); const n = document.getElementById("rbq"); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }, 250); });
 
   /* Read-only recipe card with big type; Edit / Add to a day / Favorite */
@@ -553,7 +547,7 @@
           const cm = H.recipeComments ? H.recipeComments(r.id).slice(0, 6) : [];
           const cmts = cm.length ? `<div class="rv-cmts"><div class="h3" style="margin-bottom:6px">💬 Family comments</div>${cm.map((c) => { const who = H.member(c.who); return `<div class="rv-cmt">${ui.avatar(who, 26)}<div><div class="small muted">${U.esc((who && who.name) || "")} · ${U.fmtDate(U.parse(c.date), { month: "short", day: "numeric" })}${c.score ? ` · ★ ${c.score.toFixed(1)}` : ""}</div><div>${U.esc(c.text)}</div></div></div>`; }).join("")}</div>` : "";
           return hero + stars + cmts + gal; })()}
-        <div class="rv-meta"><span class="chip">⏱️ ${fmtMin(m.mins)}${r.prep && r.cook ? ` (${fmtMin(r.prep)} prep + ${fmtMin(r.cook)} cook)` : ""}</span><span class="chip ease e${m.ease}">${EASE_LBL[m.ease]}</span><span class="chip">👥 Serves ${r.serves || "?"}</span>${m.diets.map((d) => { const x = X.DIETS.find((y) => y[0] === d); return x ? `<span class="chip">${x[2]} ${x[1]}</span>` : ""; }).join("")}</div>
+        <div class="rv-meta"><span class="chip">⏱️ ${fmtMin(m.mins)}${r.prep && r.cook ? ` (${fmtMin(r.prep)} prep + ${fmtMin(r.cook)} cook)` : ""}</span><span class="chip">👥 Serves ${r.serves || "?"}</span>${m.diets.map((d) => { const x = X.DIETS.find((y) => y[0] === d); return x ? `<span class="chip">${x[2]} ${x[1]}</span>` : ""; }).join("")}</div>
         <div class="rv">
           <div><div class="h3">Ingredients</div><ul class="rv-ing">${(r.ingredients || []).map((g) => `<li><b>${U.esc(L.qtyText(g.q, g.unit))}</b> ${U.esc(g.item)}</li>`).join("") || "<li class='muted'>None listed</li>"}</ul></div>
           <div><div class="h3">Steps</div><ol class="rv-steps">${steps.map((x) => `<li>${U.esc(x)}</li>`).join("") || "<li class='muted'>No steps yet</li>"}</ol>
@@ -756,7 +750,6 @@
           ${[["prep", "Prep"], ["cook", "Cook"]].map(([k, l]) => { const v = r[k] || 0; return `<div class="field"><span class="lbl">${l} time</span><div class="hm"><label class="hm-f"><input class="input" type="number" name="${k}H" min="0" inputmode="numeric" value="${Math.floor(v / 60) || ""}" placeholder="0" aria-label="${l} hours"><span>hr</span></label><label class="hm-f"><input class="input" type="number" name="${k}M" min="0" max="59" inputmode="numeric" value="${v % 60 || ""}" placeholder="0" aria-label="${l} minutes"><span>min</span></label></div></div>`; }).join("")}
         </div>
         <div class="total-time" id="rtotal" aria-live="polite"></div>
-        <div class="field"><span class="lbl">How easy?</span>${ui.textPicker("ease", (H.recipeMeta ? H.recipeMeta(r).ease : 1), (H.RB || { EASE: [[1, "Easy"], [2, "Medium"], [3, "Weekend project"]] }).EASE)}</div>
         <div class="field"><span class="lbl">Diet</span><div class="pick text" data-pick="diets" data-multi="1"><input type="hidden" name="diets" value="${(H.recipeMeta ? H.recipeMeta(r).diets : []).join(",")}">${((H.RB || {}).DIETS || []).map(([v, l, e]) => `<button type="button" class="${(H.recipeMeta ? H.recipeMeta(r).diets : []).includes(v) ? "on" : ""}" data-v="${v}">${e} ${l}</button>`).join("")}</div></div>
         <div class="field"><span class="lbl">Good for</span><div class="pick text" data-pick="tags" data-multi="1"><input type="hidden" name="tags" value="${(r.tags || []).join(",")}">${["breakfast", "lunch", "school-lunch", "dinner", "side", "snack", "dessert", "make-ahead", "leftovers", "kid-favorite", "quick", "instant-pot"].map((t) => `<button type="button" class="${(r.tags || []).includes(t) ? "on" : ""}" data-v="${t}">${t}</button>`).join("")}</div></div>
         <div class="field"><span class="lbl">Ingredients <span class="faint">(these build the grocery list)</span></span><div id="ings">${ing.map(row).join("")}</div><button type="button" class="btn sm soft" id="addIng">${I.plus} Add ingredient</button></div>
@@ -799,7 +792,7 @@
           if (!f.reportValidity()) return;
           const d = ui.formData(f);
           const ingredients = ui.$$(".ing-row", ings).map((rw) => ({ q: rw.querySelector("[name=q]").value.trim() === "" ? null : parseFloat(rw.querySelector("[name=q]").value.replace(/[^\d./]/g, "").replace(/^(\d+)\/(\d+)$/, (_, a, b) => a / b)) || null, unit: rw.querySelector("[name=unit]").value.trim(), item: rw.querySelector("[name=item]").value.trim(), aisle: rw.querySelector("[name=aisle]").value })).filter((g) => g.item);
-          const rec = Store.put("recipe", Object.assign({}, r, { name: d.name, emoji: d.emoji, serves: +d.serves || 1, prep: getTime("prep"), cook: getTime("cook"), tags: d.tags ? d.tags.split(",") : [], ease: +d.ease || 1, diets: d.diets ? d.diets.split(",") : [], ingredients, steps: d.steps, notes: d.notes, photo: d.photo, demo: false }));
+          const rec = Store.put("recipe", Object.assign({}, r, { name: d.name, emoji: d.emoji, serves: +d.serves || 1, prep: getTime("prep"), cook: getTime("cook"), tags: d.tags ? d.tags.split(",") : [], diets: d.diets ? d.diets.split(",") : [], ingredients, steps: d.steps, notes: d.notes, photo: d.photo, demo: false }));
           s.close(); ui.toast(isNew ? "Recipe saved" : "Recipe updated");
           if (planAfter) Store.put("plan", { date: planAfter.date, slot: planAfter.slot, recipe: rec.id, cook: "family" });
         };

@@ -983,8 +983,6 @@ a.btn { text-decoration: none; }
 .rc-t { font: 600 17px/1.25 var(--sans); color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rc-m { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 14px; color: var(--ink-2); }
 .rc-d { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--ink-3); margin-top: auto; padding-top: 2px; } .rc-d span { padding: 3px 8px; border-radius: 8px; background: color-mix(in srgb, var(--ink) 5%, transparent); }
-.ease { font-weight: 600; } .ease.e1 { color: var(--good); } .ease.e2 { color: #8A5F14; } .ease.e3 { color: var(--clay); }
-.chip.ease.e1 { background: color-mix(in srgb, var(--good) 14%, transparent); }
 .rv-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
 .rv { display: grid; grid-template-columns: 1fr 1.4fr; gap: 24px; }
 .rv-ing { margin: 8px 0 0; padding-left: 0; list-style: none; font-size: 17px; line-height: 1.6; } .rv-ing li { padding: 6px 0; border-bottom: 1px solid var(--hair); }
