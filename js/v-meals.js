@@ -463,7 +463,7 @@
 
   /* Recipe box */
   /* ---------- Family recipe book: search + filters (time, meal, diet) ---------- */
-  const rbs = { q: "", time: 0, meal: "", diets: new Set(), fav: false, top: false, more: false, sort: "best" };
+  const rbs = { q: "", time: 0, meal: "", diets: new Set(), fav: false, top: false, more: false, sort: "best", sel: false, picked: new Set() };
   const RBX = () => H.RB || { DIETS: [], TIME: [] };
   /* Fill in diets for recipes that don't have them (menu recipes, family additions) */
   const totalMin = (r) => (r.prep || 0) + (r.cook || 0);
@@ -525,15 +525,17 @@
         <div class="frow"><span class="flbl">🥗 Diet</span>${X.DIETS.map(([v, l, e]) => chip("rbDiet", v, `${e} ${l}`, rbs.diets.has(v))).join("")}</div>
       </div>` : ""}
       <div class="rb-count">
-        <div class="rb-count-l"><b>${U.plural(list.length, "recipe")}</b>${active ? ` <button class="link" data-act="rbClear">Clear filters</button>` : ""}</div>
+        <div class="rb-count-l"><b>${rbs.sel ? `${rbs.picked.size} selected` : U.plural(list.length, "recipe")}</b>${rbs.sel ? `<button class="link" data-act="rbSelAll">${list.length && list.every((r) => rbs.picked.has(r.id)) ? "Clear selection" : `Select all ${list.length}`}</button>` : active ? ` <button class="link" data-act="rbClear">Clear filters</button>` : ""}</div>
+        <button class="btn sm ${rbs.sel ? "primary" : ""} rb-selbtn" data-act="rbSel" aria-pressed="${rbs.sel}">${rbs.sel ? "Done" : "Select"}</button>
         <div class="rb-sort" role="group" aria-label="Sort recipes">${[["best", "Best"], ["az", "A–Z"], ["quick", "Quickest"]].map(([k, l]) => `<button class="${rbs.sort === k ? "on" : ""}" data-act="rbSort" data-v="${k}">${l}</button>`).join("")}</div>
       </div>
-      ${list.length ? `<div class="rb-grid">${list.map((r) => { const m = H.recipeMeta(r); return `<div class="rcard-w"><button class="rcard" data-act="viewRecipe" data-id="${r.id}">
+      ${list.length ? `<div class="rb-grid">${list.map((r) => { const m = H.recipeMeta(r); const on = rbs.picked.has(r.id); return `<div class="rcard-w ${rbs.sel ? "selecting" : ""} ${on ? "picked" : ""}"><button class="rcard" data-act="${rbs.sel ? "rbPick" : "viewRecipe"}" data-id="${r.id}" ${rbs.sel ? `role="checkbox" aria-checked="${on}"` : ""}>${rbs.sel ? `<span class="rc-check" aria-hidden="true">${on ? I.check : ""}</span>` : ""}
         <div class="rc-ph ${r.photo ? "has-photo" : ""}" style="${r.g ? `--g:${r.g}` : ""}">${photo(r)}${r.fav ? `<span class="rc-fav">❤️</span>` : ""}${r.source && /family/i.test(r.source) ? `<span class="rc-fam">Family</span>` : ""}</div>
         <div class="rc-tx"><div class="rc-t">${U.esc(r.name)}</div>
           ${(() => { const rr = H.recipeRating ? H.recipeRating(r.id) : { avg: 0 }; return rr.avg ? `<div class="rc-stars" aria-label="Family rating ${rr.avg} of 5">${"★".repeat(Math.round(rr.avg))}<span class="faint">${"★".repeat(5 - Math.round(rr.avg))}</span> <b>${rr.avg.toFixed(1)}</b> <span class="small muted">· ${U.plural(rr.nights, "night")}</span></div>` : ""; })()}<div class="rc-m"><span>⏱️ ${fmtMin(m.mins)}</span><span>👥 ${r.serves || "?"}</span></div>
-          ${m.diets.length ? `<div class="rc-d">${m.diets.slice(0, 3).map((d) => { const x = X.DIETS.find((y) => y[0] === d); return x ? `<span title="${x[1]}">${x[2]} ${x[1]}</span>` : ""; }).join("")}</div>` : ""}</div></button><button class="rc-del" data-act="deleteRecipe" data-id="${r.id}" aria-label="Delete ${U.esc(r.name)}" title="Delete recipe">${I.trash}</button></div>`; }).join("")}</div>`
+          ${m.diets.length ? `<div class="rc-d">${m.diets.slice(0, 3).map((d) => { const x = X.DIETS.find((y) => y[0] === d); return x ? `<span title="${x[1]}">${x[2]} ${x[1]}</span>` : ""; }).join("")}</div>` : ""}</div></button>${rbs.sel ? "" : `<button class="rc-del" data-act="deleteRecipe" data-id="${r.id}" aria-label="Delete ${U.esc(r.name)}" title="Delete recipe">${I.trash}</button>`}</div>`; }).join("")}</div>`
       : `<div class="card empty" style="padding:40px"><div class="art">🔎</div>No recipes match. <button class="link" data-act="rbClear">Clear filters</button></div>`}
+      ${rbs.sel ? `<div class="rb-selbar" role="toolbar" aria-label="Selected recipes"><span class="rb-sel-n"><b>${rbs.picked.size}</b> selected</span><button class="btn" data-act="rbSel">Cancel</button><button class="btn danger" data-act="rbDelPicked" ${rbs.picked.size ? "" : "disabled"}>${I.trash} Delete${rbs.picked.size ? ` ${rbs.picked.size}` : ""}</button></div>` : ""}
     </div>`;
   };
   const toggle = (k, v) => { rbs[k] = rbs[k] === v ? (typeof v === "number" ? 0 : "") : v; H.render(); };
@@ -563,6 +565,26 @@
     return true;
   };
   H.act("deleteRecipe", (el) => H.deleteRecipe(Store.get(el.dataset.id)));
+  /* Multi-select delete: Select → tap cards → Delete N → one confirm → one Undo for everything */
+  H.act("rbSel", () => { rbs.sel = !rbs.sel; rbs.picked.clear(); H.render(); });
+  H.act("rbPick", (el) => { const id = el.dataset.id; rbs.picked.has(id) ? rbs.picked.delete(id) : rbs.picked.add(id); H.render(); });
+  H.act("rbSelAll", () => {
+    const shown = [...document.querySelectorAll(".rb-grid [data-act=rbPick]")].map((b) => b.dataset.id);
+    const all = shown.length && shown.every((id) => rbs.picked.has(id));
+    shown.forEach((id) => (all ? rbs.picked.delete(id) : rbs.picked.add(id))); H.render();
+  });
+  H.act("rbDelPicked", async () => {
+    const recs = [...rbs.picked].map((id) => Store.get(id)).filter(Boolean); if (!recs.length) return;
+    const today = U.iso(U.today()), ids = new Set(recs.map((r) => r.id)), plans = Store.all("plan", (p) => ids.has(p.recipe));
+    const upcoming = plans.filter((p) => p.date >= today).length, past = plans.length - upcoming, lunch = recs.filter((r) => (r.tags || []).includes("school-lunch")).length;
+    const names = recs.slice(0, 4).map((r) => r.name).join(", ") + (recs.length > 4 ? ` and ${recs.length - 4} more` : "");
+    const detail = [names + ".", upcoming ? `${U.plural(upcoming, "planned day")} from today on will be empty.` : "", past ? `${U.plural(past, "past meal")} and ${past === 1 ? "its rating" : "their ratings"} go too.` : "",
+      lunch ? (lunch === 1 ? "1 is one of Levi’s school-lunch choices." : `${lunch} are Levi’s school-lunch choices.`) : ""].filter(Boolean).join(" ");
+    if (!(await ui.confirm(`Delete ${U.plural(recs.length, "recipe")}?`, { ok: `Delete ${recs.length}`, detail }))) return;
+    const snaps = [...plans.map((p) => Store.del(p.id)), ...recs.map((r) => Store.del(r.id))].filter(Boolean);
+    rbs.sel = false; rbs.picked.clear(); H.render();
+    ui.toast(`${U.plural(recs.length, "recipe")} deleted`, { undo: () => snaps.forEach((x) => Store.restore(x)), ms: 8000 });
+  });
 
   /* Read-only recipe card with big type; Edit / Add to a day / Favorite */
   H.act("viewRecipe", (el) => {
