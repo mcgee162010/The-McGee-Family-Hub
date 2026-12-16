@@ -23,6 +23,20 @@
     return { start: startIso, end: U.iso(U.addDays(U.parse(startIso), 6)), rec, empty, step, late: rec ? L.tripMeals(startIso).filter((p) => !L.inOrder(p) && p.date >= U.iso(U.today())) : [] };
   };
   H.tripState = tripState;
+  /* Dinners stay drafts until that week's Fry's order is placed; ordering locks them in. */
+  const orderByFor = (startIso) => U.addDays(U.parse(startIso), (L.shopDay ? L.shopDay() : 3) - 1);
+  const orderByText = (startIso) => {
+    const d = orderByFor(startIso), n = U.daysBetween(U.today(), d);
+    if (U.iso(U.addDays(U.parse(startIso), 6)) < U.iso(U.today())) return "";   /* week is over: nothing to order */
+    return n < 0 ? "Order is due now" : n === 0 ? "Order today" : n === 1 ? "Order by tomorrow" : `Order by ${U.fmtDate(d, { weekday: "short", month: "short", day: "numeric" })}`;
+  };
+  const draftDinners = (startIso) => {
+    if (L.tripRec(startIso)) return [];
+    const today = U.iso(U.today());
+    return [...Array(7)].map((_, i) => U.iso(U.addDays(U.parse(startIso), i))).filter((d) => d >= today)
+      .map((d) => L.planFor(d).find((p) => p.slot === "dinner")).filter((p) => p && !p.leftover && Store.get(p.recipe) && !L.isOut(p));
+  };
+  H.draftDinners = draftDinners;
   const pickupText = (rec) => rec && rec.pickupDate ? `${U.relDayIn(U.parse(rec.pickupDate))}${rec.pickupTime ? " at " + tm(rec.pickupTime) : ""}` : "";
 
   /* Compact status for Home and Meals: one line, one button */
@@ -32,7 +46,7 @@
     if (t.step === 3 && t.rec.pickupDate === today) { tone = "bad"; icon = "🚗"; head = `Fry’s pickup today${t.rec.pickupTime ? " at " + tm(t.rec.pickupTime) : ""}`; sub = "Tap when the groceries are home."; btn = `<button class="btn primary" data-act="gPicked" data-trip="${cur}">${I.check} Picked up</button>`; }
     else if (t.step === 3) { tone = "good"; icon = "📦"; head = `Fry’s order placed${t.rec.pickupDate ? ` · pickup ${pickupText(t.rec)}` : ""}`; sub = t.late.length ? `${U.plural(t.late.length, "meal")} added after ordering. Check the pantry.` : "This week’s meals are covered."; btn = `<a class="btn" href="#grocery">Open</a>`; }
     else if (t.step === 4) { const nx = tripState(U.iso(U.addDays(U.parse(cur), 7))); tone = "good"; icon = "✅"; head = "Groceries are home for this week"; sub = nx.rec ? "Next week is ordered too." : `Next order: ${md(nx.start)}`; btn = `<button class="btn" data-act="wkGo" data-to="grocery" data-d="1">Next week ›</button>`; }
-    else if (t.step === 2) { head = "Ready to order on Fry’s"; sub = `All dinners picked for ${md(t.start)} – ${md(t.end)}.`; btn = `<a class="btn primary" href="#grocery">Order groceries</a>`; }
+    else if (t.step === 2) { const dr = draftDinners(cur).length; head = dr ? `${U.plural(dr, "dinner")} need review · ${orderByText(cur)}` : "Ready to order on Fry’s"; sub = `Dinners for ${md(t.start)} – ${md(t.end)} are drafts until you order on Fry’s.`; btn = `<a class="btn primary" href="#grocery">Order groceries</a>`; }
     else { head = `${U.plural(t.empty.length, "dinner")} still to pick`; sub = `For ${md(t.start)} – ${md(t.end)}. Then order on Fry’s.`; btn = `<a class="btn primary" href="#meals">Pick dinners</a>`; }
     return `<div class="gbanner ${tone} ${compact ? "compact" : ""}"><span class="gb-i" aria-hidden="true">${icon}</span><div class="grow"><div class="gb-h">${head}</div><div class="small muted">${sub}</div></div><div class="gb-b">${btn}</div></div>`;
   };
@@ -161,11 +175,11 @@
     /* Bought-but-not-cooked tag is tappable: "we used those groceries anyway" clears it from the waste count */
     const skipTag = (p) => { const w = Store.get(L.skippedRecipe(p)); return `<button class="dc-ord miss dc-skip" data-act="groceriesUsed" data-id="${p.id}" title="Groceries were bought for ${U.esc(w ? w.name : "this dinner")}. Tap if you used them anyway.">🛒 Bought: ${U.esc(w ? w.name : "another meal")}</button>`; };
     const outTag = (p) => (L.skippedRecipe(p) ? skipTag(p) : `<span class="dc-ord">${p.ateOut ? "Ate out" : "Planned night out"}</span>`);
-    const ord = (p, d) => (!p || p.leftover || !L.tripRec(L.trip(d).start) ? "" : L.inOrder(p) ? `<span class="dc-ord ok">✓ In Fry’s order</span>` : p.date < tIso ? (L.skippedRecipe(p) ? skipTag(p) : `<span class="dc-ord">✎ Updated</span>`) : `<span class="dc-ord miss">Not in order</span>`);
+    const ord = (p, d) => (!p || p.leftover ? "" : !L.tripRec(L.trip(d).start) ? (p.date >= tIso ? `<span class="dc-ord draft" title="Not locked in yet. Order the groceries to lock in this week.">Draft</span>` : "") : L.inOrder(p) ? `<span class="dc-ord ok" title="Groceries ordered for this dinner">🔒 Locked in</span>` : p.date < tIso ? (L.skippedRecipe(p) ? skipTag(p) : `<span class="dc-ord">✎ Updated</span>`) : `<span class="dc-ord miss">Not in order</span>`);
     const time = (r) => (r.prep || 0) + (r.cook || 0);
     const nextStep = t.step === 1
-      ? `<div class="nextstep"><div class="ns-n">1</div><div class="grow"><div class="ns-h">${U.plural(t.empty.length, "dinner")} to pick</div><div class="small muted">Pick them yourself, or let the hub choose favorites you haven’t had lately.</div></div><button class="btn primary big" data-act="fillWeek">✨ Pick for me</button></div>`
-      : t.step === 2 ? `<div class="nextstep good"><div class="ns-n">✓</div><div class="grow"><div class="ns-h">All 7 dinners picked</div><div class="small muted">Next: order the groceries on Fry’s.</div></div><a class="btn primary big" href="#grocery">${I.cart} Order groceries</a></div>`
+      ? `<div class="nextstep"><div class="ns-n">1</div><div class="grow"><div class="ns-h">${U.plural(t.empty.length, "dinner")} to pick</div><div class="small muted">Pick them yourself, or let the hub choose favorites you haven’t had lately. ${orderByText(t.start) ? `${orderByText(t.start)} to lock in the week.` : ""}</div></div><button class="btn primary big" data-act="fillWeek">✨ Pick for me</button></div>`
+      : t.step === 2 ? (() => { const dr = draftDinners(t.start).length; if (!orderByText(t.start)) return ""; return `<div class="nextstep review"><div class="ns-n">✎</div><div class="grow"><div class="ns-h">${dr ? `${dr} of 7 dinners need review` : "All dinners picked"} · ${orderByText(t.start)}</div><div class="small muted">These are drafts. Swap anything you want, then order on Fry’s to lock in the week.</div></div><a class="btn primary big" href="#grocery">${I.cart} Review & order</a></div>`; })()
       : H.groceryBanner();
     return `${head}
       ${weekSwitch()}

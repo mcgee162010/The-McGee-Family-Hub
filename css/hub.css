@@ -1950,3 +1950,8 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
   .time-row > .field:first-child { grid-column: 1 / -1; }
   .emoji-pick button { width: 46px; height: 46px; font-size: 22px; }
 }
+
+/* ---------- v171: Draft → Locked in (dinners lock when the Fry's order is placed) ---------- */
+.dc-ord.draft { background: transparent; color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--hair-2); font-weight: 600; }
+.nextstep.review { background: color-mix(in srgb, var(--warn) 12%, var(--card-solid)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--warn) 32%, transparent); }
+.nextstep.review .ns-n { background: var(--warn); }
