@@ -184,7 +184,7 @@
     return `${head}
       ${weekSwitch()}
       ${tr ? `<section class="tonight" data-act="openPlan" data-id="${tonight.id}" role="button">
-          <div class="tn-e">${tr.emoji || "🍽️"}</div>
+          <div class="tn-e">${ui.recipeThumb(tr)}</div>
           <div class="grow"><div class="eyebrow">Tonight</div><div class="tn-t">${tonight.leftover ? "Leftovers: " : ""}${U.esc(tr.name)}</div>
             <div class="tn-s">${time(tr) ? `⏱️ ${H.fmtMin(time(tr))}` : ""}${L.servings(tonight) ? ` · Serves ${L.servings(tonight)}` : ""}${tonight.cook && tonight.cook !== "family" ? ` · ${U.esc((H.member(tonight.cook) || {}).name || "")} cooks` : ""}</div>
             ${tmr ? `<div class="tn-next">Tomorrow: <b>${U.esc(tmr.name)}</b>${meat.length ? ` · 🧊 If the ${U.esc(meat[0])} is frozen, move it to the fridge tonight.` : ""}</div>` : ""}</div>
@@ -197,7 +197,7 @@
         const iso = U.iso(d), p = dn(iso), r = p && Store.get(p.recipe), isT = iso === tIso, shop = d.getDay() === (L.shopDay ? L.shopDay() : 3);
         return `<article class="dcard ${isT ? "today" : ""} ${r ? "" : "empty"}" data-drop="${iso}|dinner">
           <div class="dc-day"><span class="dc-dw">${isT ? "Today" : U.dayName(d, "long")}</span><span class="dc-dt">${U.fmtDate(d, { month: "short", day: "numeric" })}</span>${(() => { const th = L.themeFor(iso); return th ? `<span class="theme-chip t-${th.key}">${th.emoji} ${th.name}</span>` : ""; })()}${shop ? `<span class="dc-shop" title="Grocery day">🛒</span>` : ""}</div>
-          ${r ? `<button class="dc-main" data-act="openPlan" data-id="${p.id}" ${p.leftover ? "" : `draggable="true" data-drag="${p.id}"`}><span class="dc-e">${r.emoji || "🍽️"}</span><span class="dc-txt"><span class="dc-t">${p.leftover ? "Leftovers: " : ""}${U.esc(r.name)}</span><span class="dc-s">${(() => { const rr = H.recipeRating ? H.recipeRating(r.id) : { avg: 0 }; return [rr.avg ? `<b class="dc-star">★ ${rr.avg.toFixed(1)}</b>` : "", time(r) ? H.fmtMin(time(r)) : L.isOut(p) ? "No cooking" : "", p.cook && p.cook !== "family" ? U.esc((H.member(p.cook) || {}).name || "") : ""].filter(Boolean).join(" · "); })()}</span></span></button>
+          ${r ? `<button class="dc-main" data-act="openPlan" data-id="${p.id}" ${p.leftover ? "" : `draggable="true" data-drag="${p.id}"`}><span class="dc-e">${ui.recipeThumb(r)}</span><span class="dc-txt"><span class="dc-t">${p.leftover ? "Leftovers: " : ""}${U.esc(r.name)}</span><span class="dc-s">${(() => { const rr = H.recipeRating ? H.recipeRating(r.id) : { avg: 0 }; return [rr.avg ? `<b class="dc-star">★ ${rr.avg.toFixed(1)}</b>` : "", time(r) ? H.fmtMin(time(r)) : L.isOut(p) ? "No cooking" : "", p.cook && p.cook !== "family" ? U.esc((H.member(p.cook) || {}).name || "") : ""].filter(Boolean).join(" · "); })()}</span></span></button>
               <div class="dc-foot">${L.isOut(p) ? outTag(p) : ord(p, d)}${iso <= tIso && !L.isOut(p) ? `<button class="btn sm ghost" data-act="ateOut" data-date="${iso}" data-id="${p.id}">🍽️ Ate out</button>` : ""}<button class="btn sm ghost" data-act="swapPlan" data-id="${p.id}">${iso < tIso ? "Change" : L.tripRec(L.trip(d).start) ? "🔒 Change" : "Swap"}</button></div>`
             : `<button class="dc-add" data-act="planSlot" data-date="${iso}" data-slot="dinner">${I.plus}<span>Pick dinner</span></button>`}
         </article>`; }).join("")}</section>

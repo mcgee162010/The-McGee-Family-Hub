@@ -158,7 +158,7 @@
     const iso = U.iso(U.today()), p = L.planFor(iso).find((x) => x.slot === "dinner"), r = p && Store.get(p.recipe);
     const th = L.themeFor && L.themeFor(iso);
     return `<section class="lv-card lv-dinner">
-      <div class="lv-big">${r ? r.emoji || "🍽️" : "🤔"}</div>
+      <div class="lv-big">${r ? ui.recipeThumb(r) : "🤔"}</div>
       <div><div class="lv-lbl">${th ? th.name + "!" : "Tonight’s dinner"}</div><div class="lv-h">${r ? U.esc(r.name) : "Mom and Dad are deciding"}</div></div>
     </section>`;
   };
@@ -170,7 +170,7 @@
     const p = L.planFor(nd.iso).find((x) => x.slot === "school"), r = p && Store.get(p.recipe);
     const label = U.daysBetween(U.today(), nd.d) === 1 ? "Tomorrow’s lunch" : `${U.dayName(nd.d, "long")}’s lunch`;
     return `<section class="lv-card lv-lunch">
-      <div class="lv-big">${r ? r.emoji || "🎒" : "🎒"}</div>
+      <div class="lv-big">${r ? ui.recipeThumb(r, "", "🎒") : "🎒"}</div>
       <div class="grow"><div class="lv-lbl">${label}</div><div class="lv-h">${r ? U.esc(r.name) : "Pick your lunch!"}</div></div>
       <button class="lv-btn" data-act="levLunch" data-date="${nd.iso}">${r ? "Change" : "Pick"}</button>
     </section>`;

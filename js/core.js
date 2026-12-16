@@ -366,6 +366,13 @@
   };
 
   /* Image → compressed data URL (keeps local storage small) */
+  /* Recipe thumbnail: the photo when there is one, else the emoji. A broken photo falls back to the emoji. */
+  ui.recipeThumb = (r, cls = "", fallback = "🍽️") => {
+    const e = U.esc((r && r.emoji) || fallback);
+    return r && r.photo
+      ? `<span class="rthumb has-photo ${cls}" data-e="${e}"><img src="${U.esc(r.photo)}" alt="" loading="lazy" decoding="async" onerror="this.parentNode.classList.remove('has-photo');this.parentNode.textContent=this.parentNode.dataset.e"></span>`
+      : `<span class="rthumb ${cls}">${e}</span>`;
+  };
   ui.readImage = (file, max = 900, q = 0.78) => new Promise((res, rej) => {
     const fr = new FileReader();
     fr.onload = () => {
