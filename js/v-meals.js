@@ -172,7 +172,7 @@
       ${tr ? `<section class="tonight" data-act="openPlan" data-id="${tonight.id}" role="button">
           <div class="tn-e">${tr.emoji || "🍽️"}</div>
           <div class="grow"><div class="eyebrow">Tonight</div><div class="tn-t">${tonight.leftover ? "Leftovers: " : ""}${U.esc(tr.name)}</div>
-            <div class="tn-s">${time(tr) ? `⏱️ ${time(tr)} min` : ""}${L.servings(tonight) ? ` · Serves ${L.servings(tonight)}` : ""}${tonight.cook && tonight.cook !== "family" ? ` · ${U.esc((H.member(tonight.cook) || {}).name || "")} cooks` : ""}</div>
+            <div class="tn-s">${time(tr) ? `⏱️ ${H.fmtMin(time(tr))}` : ""}${L.servings(tonight) ? ` · Serves ${L.servings(tonight)}` : ""}${tonight.cook && tonight.cook !== "family" ? ` · ${U.esc((H.member(tonight.cook) || {}).name || "")} cooks` : ""}</div>
             ${tmr ? `<div class="tn-next">Tomorrow: <b>${U.esc(tmr.name)}</b>${meat.length ? ` · 🧊 If the ${U.esc(meat[0])} is frozen, move it to the fridge tonight.` : ""}</div>` : ""}</div>
           <span class="btn primary">Recipe</span></section>${new Date().getHours() >= 17 && H.rateBlock ? `<section class="card tonight-rate"><div class="h3" style="margin-bottom:6px">How was it? ⭐</div>${H.rateBlock(tIso)}</section>` : ""}` : ""}
       ${nextStep}
@@ -183,7 +183,7 @@
         const iso = U.iso(d), p = dn(iso), r = p && Store.get(p.recipe), isT = iso === tIso, shop = d.getDay() === (L.shopDay ? L.shopDay() : 3);
         return `<article class="dcard ${isT ? "today" : ""} ${r ? "" : "empty"}" data-drop="${iso}|dinner">
           <div class="dc-day"><span class="dc-dw">${isT ? "Today" : U.dayName(d, "long")}</span><span class="dc-dt">${U.fmtDate(d, { month: "short", day: "numeric" })}</span>${(() => { const th = L.themeFor(iso); return th ? `<span class="theme-chip t-${th.key}">${th.emoji} ${th.name}</span>` : ""; })()}${shop ? `<span class="dc-shop" title="Grocery day">🛒</span>` : ""}</div>
-          ${r ? `<button class="dc-main" data-act="openPlan" data-id="${p.id}" ${p.leftover ? "" : `draggable="true" data-drag="${p.id}"`}><span class="dc-e">${r.emoji || "🍽️"}</span><span class="dc-txt"><span class="dc-t">${p.leftover ? "Leftovers: " : ""}${U.esc(r.name)}</span><span class="dc-s">${(() => { const rr = H.recipeRating ? H.recipeRating(r.id) : { avg: 0 }; return [rr.avg ? `<b class="dc-star">★ ${rr.avg.toFixed(1)}</b>` : "", time(r) ? `${time(r)} min` : L.isOut(p) ? "No cooking" : "", p.cook && p.cook !== "family" ? U.esc((H.member(p.cook) || {}).name || "") : ""].filter(Boolean).join(" · "); })()}</span></span></button>
+          ${r ? `<button class="dc-main" data-act="openPlan" data-id="${p.id}" ${p.leftover ? "" : `draggable="true" data-drag="${p.id}"`}><span class="dc-e">${r.emoji || "🍽️"}</span><span class="dc-txt"><span class="dc-t">${p.leftover ? "Leftovers: " : ""}${U.esc(r.name)}</span><span class="dc-s">${(() => { const rr = H.recipeRating ? H.recipeRating(r.id) : { avg: 0 }; return [rr.avg ? `<b class="dc-star">★ ${rr.avg.toFixed(1)}</b>` : "", time(r) ? H.fmtMin(time(r)) : L.isOut(p) ? "No cooking" : "", p.cook && p.cook !== "family" ? U.esc((H.member(p.cook) || {}).name || "") : ""].filter(Boolean).join(" · "); })()}</span></span></button>
               <div class="dc-foot">${L.isOut(p) ? outTag(p) : ord(p, d)}${iso <= tIso && !L.isOut(p) ? `<button class="btn sm ghost" data-act="ateOut" data-date="${iso}" data-id="${p.id}">🍽️ Ate out</button>` : ""}<button class="btn sm ghost" data-act="swapPlan" data-id="${p.id}">${iso < tIso ? "Change" : L.tripRec(L.trip(d).start) ? "🔒 Change" : "Swap"}</button></div>`
             : `<button class="dc-add" data-act="planSlot" data-date="${iso}" data-slot="dinner">${I.plus}<span>Pick dinner</span></button>`}
         </article>`; }).join("")}</section>
@@ -233,7 +233,7 @@
         </div>
         <p class="tiny faint" style="margin:10px 0 0">Drag a meal to another day to move it.</p>
         <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button class="btn sm" data-act="copyWeek">${I.copy} Copy last week</button><button class="btn sm soft" data-act="newPrep">${I.plus} Prep task</button>${prepTasks.length ? "" : `<button class="btn sm ghost" data-act="suggestPrep">Suggest prep</button>`}</div>
-        ${prepTasks.length ? `<div class="list" style="margin-top:12px">${prepTasks.map((t) => `<div class="item ${t.done ? "done" : ""}"><input type="checkbox" class="check" ${t.done ? "checked" : ""} data-act="togglePrep" data-id="${t.id}" aria-label="${U.esc(t.title)}"><div class="grow"><div class="title">${U.esc(t.title)}</div><div class="small muted">${t.date ? U.relDay(U.parse(t.date)) : "Any day"}${t.mins ? ` · ${t.mins} min` : ""}</div></div><button class="btn sm icon ghost" data-act="editPrep" data-id="${t.id}" aria-label="Edit">${I.edit}</button></div>`).join("")}</div>` : ""}
+        ${prepTasks.length ? `<div class="list" style="margin-top:12px">${prepTasks.map((t) => `<div class="item ${t.done ? "done" : ""}"><input type="checkbox" class="check" ${t.done ? "checked" : ""} data-act="togglePrep" data-id="${t.id}" aria-label="${U.esc(t.title)}"><div class="grow"><div class="title">${U.esc(t.title)}</div><div class="small muted">${t.date ? U.relDay(U.parse(t.date)) : "Any day"}${t.mins ? ` · ${H.fmtMin(t.mins)}` : ""}</div></div><button class="btn sm icon ghost" data-act="editPrep" data-id="${t.id}" aria-label="Edit">${I.edit}</button></div>`).join("")}</div>` : ""}
       </div>`;
   };
   H.act("mealsTab", (el) => { mst.tab = el.dataset.t; H.render(); });
@@ -341,7 +341,7 @@
             return true;
           });
           const bySlot = rs.filter((r) => (r.tags || []).includes(matchTag)), rest = rs.filter((r) => !(r.tags || []).includes(matchTag));
-          list.innerHTML = [...bySlot, ...rest].map((r) => `<button class="mcard" data-r="${r.id}" style="cursor:pointer;${r.g ? `--g:${r.g}` : ""}"><div class="ph" style="height:70px">${photo(r)}</div><div class="tx"><div class="title">${U.esc(r.name)}</div><div class="tiny">${r.prep + r.cook ? r.prep + r.cook + " min · " : ""}serves ${r.serves || "?"}</div></div>${r.fav ? '<span class="fav">❤️</span>' : ""}</button>`).join("") || `<div class="empty">No recipes match.</div>`;
+          list.innerHTML = [...bySlot, ...rest].map((r) => `<button class="mcard" data-r="${r.id}" style="cursor:pointer;${r.g ? `--g:${r.g}` : ""}"><div class="ph" style="height:70px">${photo(r)}</div><div class="tx"><div class="title">${U.esc(r.name)}</div><div class="tiny">${r.prep + r.cook ? H.fmtMin(r.prep + r.cook) + " · " : ""}serves ${r.serves || "?"}</div></div>${r.fav ? '<span class="fav">❤️</span>' : ""}</button>`).join("") || `<div class="empty">No recipes match.</div>`;
           list.querySelectorAll("[data-r]").forEach((b) => (b.onclick = () => {
             if (slot === "dinner" && b.dataset.r === L.OUT_ID) { s.close(); H.markAteOut(date, planId); return; }
             const cook = el.querySelector("input[name=cook]").value || "family";
@@ -473,6 +473,9 @@
   /* One card per recipe: hide leftover starter samples that duplicate a real recipe */
   H.recipesList = () => { const all = Store.all("recipe"), real = new Set(all.filter((r) => !r.demo).map((r) => r.name.toLowerCase())); return all.filter((r) => !(r.demo && real.has(r.name.toLowerCase()))); };
   const EASE_LBL = { 1: "Easy", 2: "Medium", 3: "Weekend project" };
+  /* 90 → "1 hr 30 min", 120 → "2 hr", 45 → "45 min" */
+  const fmtMin = (m) => { m = Math.round(m || 0); const h = Math.floor(m / 60), r = m % 60; return h ? `${h} hr${r ? ` ${r} min` : ""}` : `${r} min`; };
+  H.fmtMin = fmtMin;
   const recipeBox = () => {
     const X = RBX(), q = rbs.q.trim().toLowerCase();
     const all = H.recipesList().filter((r) => !/^dinner out$/i.test(r.name));
@@ -503,7 +506,7 @@
       </div>
       <div class="rb-quick">
         ${chip("rbAll", 1, "All", !rbs.meal && !rbs.fav && !rbs.top)}
-        ${[["dinner", "Dinner"], ["breakfast", "Breakfast"], ["lunch", "Lunch"], ["school-lunch", "🎒 School lunch"], ["soup", "Soups"], ["side", "Sides"], ["snack", "Snacks"]].map(([v, l]) => chip("rbMeal", v, l, rbs.meal === v)).join("")}
+        ${[["dinner", "Dinner"], ["breakfast", "Breakfast"], ["lunch", "Lunch"], ["school-lunch", "🎒 School lunch"], ["soup", "Soups"], ["side", "Sides"], ["snack", "Snacks"], ["dessert", "🍰 Desserts"]].map(([v, l]) => chip("rbMeal", v, l, rbs.meal === v)).join("")}
         ${chip("rbFav", 1, "❤️ Favorites", rbs.fav)}
         ${chip("rbTop", 1, "⭐ 4+ stars", rbs.top)}
       </div>
@@ -519,7 +522,7 @@
       ${list.length ? `<div class="rb-grid">${list.map((r) => { const m = H.recipeMeta(r); return `<button class="rcard" data-act="viewRecipe" data-id="${r.id}">
         <div class="rc-ph ${r.photo ? "has-photo" : ""}" style="${r.g ? `--g:${r.g}` : ""}">${photo(r)}${r.fav ? `<span class="rc-fav">❤️</span>` : ""}${r.source && /family/i.test(r.source) ? `<span class="rc-fam">Family</span>` : ""}</div>
         <div class="rc-tx"><div class="rc-t">${U.esc(r.name)}</div>
-          ${(() => { const rr = H.recipeRating ? H.recipeRating(r.id) : { avg: 0 }; return rr.avg ? `<div class="rc-stars" aria-label="Family rating ${rr.avg} of 5">${"★".repeat(Math.round(rr.avg))}<span class="faint">${"★".repeat(5 - Math.round(rr.avg))}</span> <b>${rr.avg.toFixed(1)}</b> <span class="small muted">· ${U.plural(rr.nights, "night")}</span></div>` : ""; })()}<div class="rc-m"><span>⏱️ ${m.mins >= 120 ? Math.round(m.mins / 60) + " hr" : m.mins + " min"}</span><span class="ease e${m.ease}">${EASE_LBL[m.ease]}</span><span>👥 ${r.serves || "?"}</span></div>
+          ${(() => { const rr = H.recipeRating ? H.recipeRating(r.id) : { avg: 0 }; return rr.avg ? `<div class="rc-stars" aria-label="Family rating ${rr.avg} of 5">${"★".repeat(Math.round(rr.avg))}<span class="faint">${"★".repeat(5 - Math.round(rr.avg))}</span> <b>${rr.avg.toFixed(1)}</b> <span class="small muted">· ${U.plural(rr.nights, "night")}</span></div>` : ""; })()}<div class="rc-m"><span>⏱️ ${fmtMin(m.mins)}</span><span class="ease e${m.ease}">${EASE_LBL[m.ease]}</span><span>👥 ${r.serves || "?"}</span></div>
           ${m.diets.length ? `<div class="rc-d">${m.diets.slice(0, 3).map((d) => { const x = X.DIETS.find((y) => y[0] === d); return x ? `<span title="${x[1]}">${x[2]} ${x[1]}</span>` : ""; }).join("")}</div>` : ""}</div></button>`; }).join("")}</div>`
       : `<div class="card empty" style="padding:40px"><div class="art">🔎</div>No recipes match. <button class="link" data-act="rbClear">Clear filters</button></div>`}
     </div>`;
@@ -550,7 +553,7 @@
           const cm = H.recipeComments ? H.recipeComments(r.id).slice(0, 6) : [];
           const cmts = cm.length ? `<div class="rv-cmts"><div class="h3" style="margin-bottom:6px">💬 Family comments</div>${cm.map((c) => { const who = H.member(c.who); return `<div class="rv-cmt">${ui.avatar(who, 26)}<div><div class="small muted">${U.esc((who && who.name) || "")} · ${U.fmtDate(U.parse(c.date), { month: "short", day: "numeric" })}${c.score ? ` · ★ ${c.score.toFixed(1)}` : ""}</div><div>${U.esc(c.text)}</div></div></div>`; }).join("")}</div>` : "";
           return hero + stars + cmts + gal; })()}
-        <div class="rv-meta"><span class="chip">⏱️ ${m.mins} min${r.prep && r.cook ? ` (${r.prep} prep + ${r.cook} cook)` : ""}</span><span class="chip ease e${m.ease}">${EASE_LBL[m.ease]}</span><span class="chip">👥 Serves ${r.serves || "?"}</span>${m.diets.map((d) => { const x = X.DIETS.find((y) => y[0] === d); return x ? `<span class="chip">${x[2]} ${x[1]}</span>` : ""; }).join("")}</div>
+        <div class="rv-meta"><span class="chip">⏱️ ${fmtMin(m.mins)}${r.prep && r.cook ? ` (${fmtMin(r.prep)} prep + ${fmtMin(r.cook)} cook)` : ""}</span><span class="chip ease e${m.ease}">${EASE_LBL[m.ease]}</span><span class="chip">👥 Serves ${r.serves || "?"}</span>${m.diets.map((d) => { const x = X.DIETS.find((y) => y[0] === d); return x ? `<span class="chip">${x[2]} ${x[1]}</span>` : ""; }).join("")}</div>
         <div class="rv">
           <div><div class="h3">Ingredients</div><ul class="rv-ing">${(r.ingredients || []).map((g) => `<li><b>${U.esc(L.qtyText(g.q, g.unit))}</b> ${U.esc(g.item)}</li>`).join("") || "<li class='muted'>None listed</li>"}</ul></div>
           <div><div class="h3">Steps</div><ol class="rv-steps">${steps.map((x) => `<li>${U.esc(x)}</li>`).join("") || "<li class='muted'>No steps yet</li>"}</ol>
@@ -587,30 +590,43 @@
   H.act("editRecipe", (el) => H.recipeForm(Store.get(el.dataset.id)));
   H.act("newRecipe", () => H.recipeForm({}));
 
-  /* Recipe form + Paste-from-Claude importer */
+  /* Recipe form + Paste-from-Claude / website importer */
+  /* Any duration → minutes: 45, "45 min", "1 HR 30 MINS", "1h30m", "1.5 hours", "PT1H30M" */
+  const toMin = (v) => {
+    if (typeof v === "number") return Math.max(0, Math.round(v));
+    const s = String(v || "").toLowerCase().trim(); if (!s) return 0;
+    const iso = s.match(/^p(?:(\d+)d)?(?:t(?:(\d+)h)?(?:(\d+)m)?)?$/);
+    if (iso) return (+iso[1] || 0) * 1440 + (+iso[2] || 0) * 60 + (+iso[3] || 0);
+    const h = s.match(/([\d.]+)\s*(?:hours?|hrs?|h)(?![a-z])/), m = s.match(/(\d+)\s*(?:minutes?|mins?|m)(?![a-z])/);
+    if (!h && !m) { const n = parseFloat(s); return isNaN(n) ? 0 : Math.round(n); }
+    return Math.round((h ? +h[1] * 60 : 0) + (m ? +m[1] : 0));
+  };
+  /* Food icons, grouped: breakfast · drinks · mains · meat & fish · veggies · fruit · desserts */
+  const EMO = ["🍽️", "🍳", "🥞", "🧇", "🥓", "🥚", "🥯", "🥐", "🍞", "🥖", "🧀", "🥣", "🥛", "☕", "🍵", "🧃", "🥤", "🧋",
+    "🥗", "🥪", "🌯", "🌮", "🫔", "🍔", "🌭", "🍕", "🍟", "🥙", "🧆", "🍝", "🍜", "🍲", "🥘", "🍛", "🍚", "🍙", "🍱", "🍣", "🥟", "🥡", "🍤", "🫕",
+    "🍗", "🍖", "🥩", "🦃", "🐖", "🐄", "🐔", "🐟", "🐠", "🦐", "🦀", "🦞",
+    "🥦", "🥕", "🌽", "🥔", "🍠", "🍅", "🫑", "🌶️", "🥒", "🥬", "🧅", "🧄", "🍄", "🫘", "🥜", "🫛", "🥑", "🍆", "🫒",
+    "🍎", "🍏", "🍌", "🍓", "🫐", "🍇", "🍉", "🍊", "🍋", "🍑", "🍒", "🍍", "🥭", "🥝", "🍐", "🥥",
+    "🍰", "🎂", "🧁", "🍪", "🍩", "🥧", "🍫", "🍮", "🍨", "🍦", "🍬", "🍭", "🍯", "🥨", "🍿"];
+  /* Best-guess icon from a recipe name (most specific first) */
+  const EMOJI_GUESS = [[/birthday cake/, "🎂"], [/cheesecake|cake/, "🍰"], [/cupcake|muffin/, "🧁"], [/cookie/, "🍪"], [/brownie|fudge|chocolate/, "🍫"], [/pot pie/, "🍲"], [/\bpie\b|cobbler/, "🥧"], [/donut|doughnut/, "🍩"],
+    [/ice cream|gelato/, "🍨"], [/pudding|custard|flan/, "🍮"], [/pancake/, "🥞"], [/waffle/, "🧇"], [/omelet|scramble|frittata/, "🍳"], [/egg/, "🥚"], [/bacon/, "🥓"], [/bagel/, "🥯"], [/oat|granola|cereal|porridge/, "🥣"],
+    [/smoothie|shake/, "🥤"], [/salad/, "🥗"], [/sandwich|panini|melt/, "🥪"], [/burrito|wrap/, "🌯"], [/taco/, "🌮"], [/burger|slider/, "🍔"], [/hot dog/, "🌭"], [/pizza|flatbread/, "🍕"],
+    [/pasta|spaghetti|penne|lasagna|ziti|mac\b|macaroni|alfredo|orzo/, "🍝"], [/ramen|noodle|pho|lo mein/, "🍜"], [/soup|stew|chili|chowder/, "🍲"], [/curry|tikka|masala/, "🍛"], [/sushi/, "🍣"], [/dumpling|potsticker/, "🥟"],
+    [/stir.?fry|fried rice/, "🥡"], [/rice|risotto/, "🍚"], [/shrimp|prawn/, "🍤"], [/salmon|fish|cod|tilapia|tuna|halibut/, "🐟"], [/crab/, "🦀"], [/lobster/, "🦞"], [/turkey/, "🦃"],
+    [/chicken|wings?\b/, "🍗"], [/steak|beef|brisket/, "🥩"], [/pork|ribs|ham\b/, "🍖"], [/sweet potato/, "🍠"], [/potato|fries/, "🥔"], [/broccoli/, "🥦"], [/carrot/, "🥕"], [/corn/, "🌽"],
+    [/avocado|guac/, "🥑"], [/strawberr/, "🍓"], [/berr/, "🫐"], [/banana/, "🍌"], [/apple/, "🍎"], [/lemon/, "🍋"], [/bread|toast/, "🍞"]];
+  const guessEmoji = (name) => { const t = (name || "").toLowerCase(); const hit = EMOJI_GUESS.find(([re]) => re.test(t)); return hit ? hit[1] : ""; };
+
   const parseRecipeText = (raw) => {
     const txt = (raw || "").trim();
     if (!txt) return null;
-    const jsonMatch = txt.match(/```(?:json)?\s*([\s\S]*?)```/i);
-    const maybeJson = jsonMatch ? jsonMatch[1].trim() : txt;
-    if (maybeJson.startsWith("{")) {
-      try {
-        const j = JSON.parse(maybeJson);
-        return {
-          name: j.name || j.title || "", emoji: j.emoji || "", serves: +j.serves || +j.servings || 3,
-          prep: +j.prep || 0, cook: +j.cook || 0,
-          diets: Array.isArray(j.diets) ? j.diets : Array.isArray(j.diet) ? j.diet : [],
-          tags: Array.isArray(j.tags) ? j.tags : [],
-          ingredients: (j.ingredients || []).map((g) => Array.isArray(g) ? { q: g[0], unit: g[1] || "", item: g[2] || "", aisle: g[3] || "other" } : { q: g.q ?? g.qty ?? null, unit: g.unit || "", item: g.item || "", aisle: g.aisle || "other" }),
-          steps: Array.isArray(j.steps) ? j.steps.join("\n") : (j.steps || j.instructions || ""),
-          notes: j.notes || "",
-        };
-      } catch {}
-    }
     const FRAC = { "½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": 0.125, "⅜": 0.375, "⅝": 0.625, "⅞": 0.875 };
-    const UNITS = { tbsp: "tbsp", tablespoon: "tbsp", tablespoons: "tbsp", tbs: "tbsp", tsp: "tsp", teaspoon: "tsp", teaspoons: "tsp", cup: "cups", cups: "cups", c: "cups", lb: "lb", lbs: "lb", pound: "lb", pounds: "lb", oz: "oz", ounce: "oz", ounces: "oz", g: "g", kg: "kg", ml: "ml", l: "l", can: "cans", cans: "cans", pack: "packs", packs: "packs", package: "packs", packages: "packs", pkg: "packs", clove: "cloves", cloves: "cloves", bunch: "bunches", bunches: "bunches", slice: "slices", slices: "slices", head: "heads", heads: "heads", pinch: "pinch", dash: "dash", sprig: "sprigs", sprigs: "sprigs", stalk: "stalks", stalks: "stalks" };
+    const UNITS = { tbsp: "tbsp", tablespoon: "tbsp", tablespoons: "tbsp", tbs: "tbsp", tsp: "tsp", teaspoon: "tsp", teaspoons: "tsp", cup: "cups", cups: "cups", c: "cups", lb: "lb", lbs: "lb", pound: "lb", pounds: "lb", oz: "oz", ounce: "oz", ounces: "oz", g: "g", kg: "kg", ml: "ml", l: "l", can: "cans", cans: "cans", pack: "packs", packs: "packs", package: "packs", packages: "packs", pkg: "packs", block: "blocks", blocks: "blocks", stick: "sticks", sticks: "sticks", clove: "cloves", cloves: "cloves", bunch: "bunches", bunches: "bunches", slice: "slices", slices: "slices", head: "heads", heads: "heads", pinch: "pinch", dash: "dash", sprig: "sprigs", sprigs: "sprigs", stalk: "stalks", stalks: "stalks" };
     const guessAisle = (s) => {
       const t = s.toLowerCase();
+      if (/\b(flour|baking soda|baking powder|extract|cooking spray|salt|sugar|swerve|cocoa|spice|seasoning)\b/.test(t)) return "pantry";
+      if (/\b(almond|oat|coconut|soy) milk\b/.test(t)) return "dairy";
       if (/\b(chicken|beef|steak|pork|sausage|bacon|turkey|salmon|shrimp|fish|tuna|ground|lamb|ham|meatball)\b/.test(t)) return "meat";
       if (/\b(milk|butter|cheese|cheddar|mozzarella|parmesan|cream|yogurt|egg|eggs|sour cream|ricotta|feta|ghee)\b/.test(t)) return "dairy";
       if (/\b(frozen|ice cream|edamame)\b/.test(t)) return "frozen";
@@ -635,39 +651,93 @@
       const m = s.match(/^((?:\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?|[½¼¾⅓⅔⅛⅜⅝⅞])(?:\s*[-–to]+\s*(?:\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?|[½¼¾⅓⅔⅛⅜⅝⅞]))?)\s*(.*)$/);
       let q = null, rest = s;
       if (m && m[1]) { q = parseQty(m[1].split(/[-–]|to/i)[0]); rest = m[2].trim(); }
+      rest = rest.replace(/^\([^)]*\)\s*/, ""); /* "(8-oz.) blocks…", "(1 stick) butter" */
       const wm = rest.match(/^([a-zA-Z]+)\.?\s+(.*)$/);
       let unit = "", item = rest;
-      if (wm && UNITS[wm[1].toLowerCase()]) { unit = UNITS[wm[1].toLowerCase()]; item = wm[2].replace(/^of\s+/i, "").trim(); }
+      if (wm && UNITS[wm[1].toLowerCase()]) { unit = UNITS[wm[1].toLowerCase()]; item = wm[2].replace(/^of\s+/i, "").replace(/^\([^)]*\)\s*/, "").trim(); }
       return { q: q !== null ? Math.round(q * 1000) / 1000 : null, unit, item, aisle: guessAisle(item) };
     };
-    const lines = txt.split(/\r?\n/).map((l) => l.trim());
-    let name = "", emoji = "", serves = 3, prep = 0, cook = 0, sec = "head";
-    const ings = [], steps = [], notes = [];
-    for (const rawLine of lines) {
-      if (!rawLine) continue;
-      const clean = rawLine.replace(/^#+\s*/, "").replace(/\*\*/g, "").trim();
-      if (/^(ingredients|what you('ll)? need)\s*:?$/i.test(clean)) { sec = "ing"; continue; }
-      if (/^(instructions|directions|steps|method|preparation)\s*:?$/i.test(clean)) { sec = "step"; continue; }
-      if (/^(notes|tips|chef'?s? notes?)\s*:?$/i.test(clean)) { sec = "note"; continue; }
-      const sv = clean.match(/^(?:serves|servings|yield)\s*:?\s*(\d+)/i); if (sv && sec === "head") { serves = +sv[1]; continue; }
-      const pr = clean.match(/^prep(?:\s*time)?\s*:?\s*(\d+)/i); if (pr && sec === "head") { prep = +pr[1]; continue; }
-      const ck = clean.match(/^cook(?:\s*time)?\s*:?\s*(\d+)/i); if (ck && sec === "head") { cook = +ck[1]; continue; }
-      if (sec === "head" && !name) {
-        const em = clean.match(/^(\p{Extended_Pictographic})\s+(.*)$/u);
-        if (em) { emoji = em[1]; name = em[2]; } else name = clean;
-        continue;
-      }
-      if (sec === "ing") { const g = parseIng(rawLine); if (g && g.item) ings.push(g); }
-      else if (sec === "step") { steps.push(rawLine.replace(/^[-*•]\s*/, "").replace(/^\d+[.)]\s*/, "").replace(/\*\*/g, "").trim()); }
-      else if (sec === "note") { notes.push(clean.replace(/^[-*•]\s*/, "")); }
+    const DESSERT = /\b(desserts?|cakes?|cheesecake|cupcakes?|cookies?|brownies?|blondies?|fudge|pudding|cobbler|tarts?|truffles?|ice cream|frosting|buttercream|sweet treats?)\b|\bpie\b(?<!pot pie)/;
+
+    /* 1) JSON: our own format, or schema.org Recipe (what most recipe websites embed) */
+    const jsonMatch = txt.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    const maybeJson = jsonMatch ? jsonMatch[1].trim() : txt;
+    if (maybeJson.startsWith("{") || maybeJson.startsWith("[")) {
+      try {
+        let j = JSON.parse(maybeJson);
+        const isRecipe = (x) => x && [].concat(x["@type"] || []).includes("Recipe");
+        if (Array.isArray(j)) j = j.find(isRecipe) || j[0];
+        if (j["@graph"]) j = j["@graph"].find(isRecipe) || j;
+        const ingredients = j.recipeIngredient ? j.recipeIngredient.map((s) => parseIng(String(s))).filter((g) => g && g.item)
+          : (j.ingredients || []).map((g) => typeof g === "string" ? parseIng(g) : Array.isArray(g) ? { q: g[0], unit: g[1] || "", item: g[2] || "", aisle: g[3] || "other" } : { q: g.q ?? g.qty ?? null, unit: g.unit || "", item: g.item || "", aisle: g.aisle || "other" }).filter((g) => g && g.item);
+        const stepList = j.recipeInstructions ? [].concat(j.recipeInstructions).flatMap((s) => typeof s === "string" ? [s] : s.itemListElement ? s.itemListElement.map((x) => x.text || "") : [s.text || ""]) : [].concat(j.steps || j.instructions || []);
+        let prep = toMin(j.prep ?? j.prepTime), cook = toMin(j.cook ?? j.cookTime);
+        const total = toMin(j.total ?? j.totalTime);
+        if (!cook && total > prep) cook = total - prep;
+        const name = j.name || j.title || "";
+        const tags = Array.isArray(j.tags) ? j.tags : [];
+        if (DESSERT.test(`${name} ${[].concat(j.recipeCategory || []).join(" ")}`.toLowerCase()) && !tags.includes("dessert")) tags.push("dessert");
+        return {
+          name, emoji: j.emoji || "", serves: parseInt([].concat(j.serves ?? j.servings ?? j.recipeYield ?? 3)[0], 10) || 3, prep, cook,
+          diets: Array.isArray(j.diets) ? j.diets : Array.isArray(j.diet) ? j.diet : [], tags, ingredients,
+          steps: stepList.map((s) => String(s).trim()).filter(Boolean).join("\n"), notes: j.notes || "",
+        };
+      } catch {}
     }
-    const low = txt.toLowerCase();
-    const diets = [["low-carb", /\blow[- ]?carb\b|\bketo\b/], ["gluten-free", /\bgluten[- ]?free\b/], ["dairy-free", /\bdairy[- ]?free\b/], ["vegetarian", /\bvegetarian\b/], ["high-protein", /\bhigh[- ]?protein\b/], ["kid-friendly", /\bkid[- ]?friendly\b/]].filter(([, re]) => re.test(low)).map(([k]) => k);
-    const tags = ["breakfast", "lunch", "dinner", "side", "snack", "instant-pot", "quick"].filter((t) => new RegExp(`\\b${t.replace("-", "[- ]?")}\\b`).test(low));
+
+    /* 2) Plain text, Markdown, or a whole copied web page */
+    const JUNK = /^(skip to (main )?content|newsletter|search|sign in|log ?in|sign up|subscribe|menu|home|save|saved|print|share|pin( it)?|jump to (recipe|video)|i made it|rate( this( recipe)?| it)?|reviews?|\d+(\.\d+)?|\d+ (ratings?|reviews?)|be the first to rate|see all nutritional information|advertisement.*|updated:?.*|approved by.*)$/i;
+    const END = /^(you'?ll also love|readers also read|you may also like|related( recipes)?|more recipes|we'?ve got more|advertisement|rate it|comments?|reviews?|nutrition( facts| info(rmation)?)?|see all nutritional information|leave a (comment|review))\b/i;
+    const ING_H = /^(ingredients|what you('ll)? need)\b\s*(\(.*\))?\s*:?$/i;
+    const STEP_H = /^(instructions|directions|steps|method|preparation|how to make( it)?)\s*:?$/i;
+    const NOTE_H = /^(notes|tips|chef'?s? notes?|cook'?s? notes?)\s*:?$/i;
+    const clean = (l) => l.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/\*\*|__/g, "").replace(/\t+/g, " ").replace(/^#+\s*/, "").replace(/^[\s•·◦▪*–-]+(?=\S)/, "").replace(/\s{2,}/g, " ").trim();
+    const lines = txt.split(/\r?\n/).map(clean).filter((l) => /[\p{L}\p{N}]/u.test(l));
+    let headEnd = lines.findIndex((l) => ING_H.test(l) || STEP_H.test(l)); if (headEnd < 0) headEnd = lines.length;
+    const head = lines.slice(0, headEnd), flat = head.join(" ");
+
+    /* Title: the line just above "By <author>" on most sites, else the first title-like line */
+    const isTitle = (l) => !JUNK.test(l) && l.length >= 3 && l.length <= 90 && !/^(prep|cook|total|serves|servings|yields?|makes)\b/i.test(l) && !/[.!?:]$/.test(l);
+    let nameLine = "";
+    const byIdx = head.findIndex((l) => /^[Bb]y\s+\p{Lu}/u.test(l));
+    if (byIdx > 0) for (let i = byIdx - 1; i >= 0 && !nameLine; i--) if (isTitle(head[i])) nameLine = head[i];
+    const mixed = (l) => isTitle(l) && l !== l.toUpperCase() && !/^\d+\s/.test(l); /* skip ALL-CAPS nav links + breadcrumbs */
+    if (!nameLine) nameLine = head.find(mixed) || head.find(isTitle) || lines.find(isTitle) || "";
+    let name = nameLine, emoji = "";
+    const em = nameLine.match(/^(\p{Extended_Pictographic}\uFE0F?)\s*(.*)$/u); if (em) { emoji = em[1]; name = em[2]; }
+
+    /* Times + servings: labels and numbers may sit on separate lines ("PREP TIME:" / "15 MINS") */
+    const DUR = "([\\d.]+\\s*(?:(?:hours?|hrs?|h|minutes?|mins?|m|and)\\.?\\s*[\\d.]*\\s*){0,3})";
+    const grab = (label) => { const m = flat.match(new RegExp(`\\b${label}\\s*:?[^\\d]{0,12}?${DUR}`, "i")); return m ? toMin(m[1]) : 0; };
+    const prep = grab("prep(?:aration)?(?:\\s*time)?"), total = grab("total(?:\\s*time)?");
+    let cook = grab("(?:cook(?:ing)?|bake|baking)(?:\\s*time)?");
+    if (!cook && total > prep) cook = total - prep;
+    const sv = flat.match(/\b(?:serves|servings?|yields?|makes)\s*:?\s*(\d+)/i) || flat.match(/(\d+)\s*servings?\b/i);
+    const serves = sv ? +sv[1] : 3;
+
+    let sec = "skip";
+    const ings = [], steps = [], notes = [];
+    for (const l of lines.slice(headEnd)) {
+      if (ING_H.test(l)) { sec = "ing"; continue; }
+      if (STEP_H.test(l)) { sec = "step"; continue; }
+      if (NOTE_H.test(l)) { sec = "note"; continue; }
+      if (END.test(l)) { sec = "skip"; continue; }
+      if (sec === "ing") {
+        const subHead = (/^for (the )?/i.test(l) && !/\d/.test(l)) || (/:$/.test(l) && l.length < 40) || (l === l.toUpperCase() && /\p{Lu}/u.test(l) && !/\d/.test(l));
+        if (subHead || JUNK.test(l)) continue;
+        const g = parseIng(l); if (g && g.item) ings.push(g);
+      } else if (sec === "step") {
+        if (/^(\d+\s*)?step\s*\d+\s*:?$/i.test(l) || JUNK.test(l)) continue;
+        const s = l.replace(/^(?:step\s*\d+\s*[.:)-]?|\d+\s*[.)])\s*/i, "").trim(); if (s) steps.push(s);
+      } else if (sec === "note") notes.push(l);
+    }
+    const body = [name, ...head, ...ings.map((g) => g.item), ...steps, ...notes].join(" \n").toLowerCase();
+    const diets = [["low-carb", /\blow[- ]?carb\b|\bketo\b/], ["gluten-free", /\bgluten[- ]?free\b/], ["dairy-free", /\bdairy[- ]?free\b/], ["vegetarian", /\bvegetarian\b/], ["high-protein", /\bhigh[- ]?protein\b/], ["kid-friendly", /\bkid[- ]?friendly\b/]].filter(([, re]) => re.test(body)).map(([k]) => k);
+    const tags = ["breakfast", "lunch", "dinner", "side", "snack", "instant-pot", "quick"].filter((t) => new RegExp(`\\b${t.replace("-", "[- ]?")}\\b`).test(body));
+    if (DESSERT.test(name.toLowerCase()) || /\bdesserts?\b/.test(body)) tags.push("dessert");
     return { name, emoji, serves, prep, cook, diets, tags, ingredients: ings, steps: steps.join("\n"), notes: notes.join("\n") };
   };
 
-  const EMO = ["🍳", "🥞", "🧁", "🥣", "🫐", "🥤", "🥗", "🥪", "🌮", "🍔", "🍝", "🍲", "🐟", "🍗", "🥩", "🍋", "🫑", "🍕", "🍎", "🥚", "🥡", "🍪"];
   H.recipeForm = (r = {}, planAfter) => {
     const isNew = !r.id;
     const ing = (r.ingredients && r.ingredients.length ? r.ingredients : [{}, {}, {}]);
@@ -680,11 +750,15 @@
         <div class="recipe-ph" id="rph" style="height:150px;${r.g ? `--g:${r.g}` : ""}">${photo(r, true)}<label class="btn sm" style="position:absolute;right:12px;bottom:12px">${I.upload} Photo<input type="file" accept="image/*" hidden id="rphoto"></label></div>
         <input type="hidden" name="photo" value="${U.esc(r.photo || "")}">
         <div class="field"><label>Meal name</label><input class="input" name="name" required value="${U.esc(r.name || "")}" placeholder="Grandma’s chili"></div>
-        <div class="field"><span class="lbl">Icon</span>${ui.emojiPicker("emoji", r.emoji || "🍽️", EMO)}</div>
-        <div class="row3"><div class="field"><label>Serves</label><input class="input" type="number" name="serves" min="1" value="${r.serves || 3}"></div><div class="field"><label>Prep (min)</label><input class="input" type="number" name="prep" min="0" value="${r.prep || 0}"></div><div class="field"><label>Cook (min)</label><input class="input" type="number" name="cook" min="0" value="${r.cook || 0}"></div></div>
+        <div class="field"><span class="lbl">Icon <span class="faint">(scroll for more)</span></span><div class="emo-scroll">${ui.emojiPicker("emoji", r.emoji || "🍽️", EMO.includes(r.emoji || "🍽️") ? EMO : [r.emoji, ...EMO])}</div></div>
+        <div class="time-row">
+          <div class="field"><label>Serves</label><input class="input" type="number" name="serves" min="1" inputmode="numeric" value="${r.serves || 3}"></div>
+          ${[["prep", "Prep"], ["cook", "Cook"]].map(([k, l]) => { const v = r[k] || 0; return `<div class="field"><span class="lbl">${l} time</span><div class="hm"><label class="hm-f"><input class="input" type="number" name="${k}H" min="0" inputmode="numeric" value="${Math.floor(v / 60) || ""}" placeholder="0" aria-label="${l} hours"><span>hr</span></label><label class="hm-f"><input class="input" type="number" name="${k}M" min="0" max="59" inputmode="numeric" value="${v % 60 || ""}" placeholder="0" aria-label="${l} minutes"><span>min</span></label></div></div>`; }).join("")}
+        </div>
+        <div class="total-time" id="rtotal" aria-live="polite"></div>
         <div class="field"><span class="lbl">How easy?</span>${ui.textPicker("ease", (H.recipeMeta ? H.recipeMeta(r).ease : 1), (H.RB || { EASE: [[1, "Easy"], [2, "Medium"], [3, "Weekend project"]] }).EASE)}</div>
         <div class="field"><span class="lbl">Diet</span><div class="pick text" data-pick="diets" data-multi="1"><input type="hidden" name="diets" value="${(H.recipeMeta ? H.recipeMeta(r).diets : []).join(",")}">${((H.RB || {}).DIETS || []).map(([v, l, e]) => `<button type="button" class="${(H.recipeMeta ? H.recipeMeta(r).diets : []).includes(v) ? "on" : ""}" data-v="${v}">${e} ${l}</button>`).join("")}</div></div>
-        <div class="field"><span class="lbl">Good for</span><div class="pick text" data-pick="tags" data-multi="1"><input type="hidden" name="tags" value="${(r.tags || []).join(",")}">${["breakfast", "lunch", "school-lunch", "dinner", "side", "snack", "make-ahead", "leftovers", "kid-favorite", "quick", "instant-pot"].map((t) => `<button type="button" class="${(r.tags || []).includes(t) ? "on" : ""}" data-v="${t}">${t}</button>`).join("")}</div></div>
+        <div class="field"><span class="lbl">Good for</span><div class="pick text" data-pick="tags" data-multi="1"><input type="hidden" name="tags" value="${(r.tags || []).join(",")}">${["breakfast", "lunch", "school-lunch", "dinner", "side", "snack", "dessert", "make-ahead", "leftovers", "kid-favorite", "quick", "instant-pot"].map((t) => `<button type="button" class="${(r.tags || []).includes(t) ? "on" : ""}" data-v="${t}">${t}</button>`).join("")}</div></div>
         <div class="field"><span class="lbl">Ingredients <span class="faint">(these build the grocery list)</span></span><div id="ings">${ing.map(row).join("")}</div><button type="button" class="btn sm soft" id="addIng">${I.plus} Add ingredient</button></div>
         <div class="field"><label>Steps <span class="faint">(one per line)</span></label><textarea class="input" name="steps" rows="6">${U.esc(r.steps || "")}</textarea></div>
         <div class="field"><label>Notes</label><textarea class="input" name="notes">${U.esc(r.notes || "")}</textarea></div>
@@ -692,14 +766,18 @@
       foot: `${!isNew ? `<button class="btn danger" data-del>${I.trash} Delete</button>` : ""}<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>${isNew ? "Save recipe" : "Save"}</button></div>`,
       onMount: (el, s) => {
         const f = el.querySelector("#recf"), ings = el.querySelector("#ings");
+        const getTime = (k) => (+f[k + "H"].value || 0) * 60 + (+f[k + "M"].value || 0);
+        const showTotal = () => { const p = getTime("prep"), c = getTime("cook"); el.querySelector("#rtotal").innerHTML = p + c ? `⏱️ Total time <b>${fmtMin(p + c)}</b>` : `<span class="faint">⏱️ Add prep and cook time so the total shows on the recipe card</span>`; };
+        const setTime = (k, mins) => { if (!mins) return; f[k + "H"].value = Math.floor(mins / 60) || ""; f[k + "M"].value = mins % 60 || ""; showTotal(); };
+        f.addEventListener("input", (e) => { if (/^(prep|cook)[HM]$/.test(e.target.name)) showTotal(); });
+        showTotal();
         const fillBtn = el.querySelector("#fillFromPaste");
         if (fillBtn) fillBtn.onclick = () => {
           const p = parseRecipeText(el.querySelector("#rpaste").value);
           if (!p || (!p.name && !p.ingredients.length && !p.steps)) { ui.toast("Couldn’t find a recipe in that text"); return; }
           if (p.name) f.name.value = p.name;
           if (p.serves) f.serves.value = p.serves;
-          if (p.prep) f.prep.value = p.prep;
-          if (p.cook) f.cook.value = p.cook;
+          setTime("prep", p.prep); setTime("cook", p.cook);
           if (p.steps) f.steps.value = p.steps;
           if (p.notes) f.notes.value = p.notes;
           const setMulti = (key, vals) => {
@@ -708,13 +786,11 @@
             wrap.querySelectorAll("button").forEach((b) => b.classList.toggle("on", vals.includes(b.dataset.v)));
           };
           setMulti("diets", p.diets); setMulti("tags", p.tags);
-          if (p.emoji) {
-            const ep = f.querySelector('[data-pick="emoji"]');
-            if (ep) { const hit = ep.querySelector(`button[data-v="${p.emoji}"]`); if (hit) hit.click(); }
-          }
+          const emo = p.emoji || guessEmoji(p.name);
+          if (emo) { const hit = f.querySelector(`[data-pick="emoji"] button[data-v="${emo}"]`); if (hit) { hit.click(); hit.scrollIntoView({ block: "nearest", inline: "center" }); } }
           if (p.ingredients.length) ings.innerHTML = p.ingredients.map(row).join("");
           el.querySelector(".paste-box").open = false;
-          ui.toast("Recipe filled — review and tap Save");
+          ui.toast(`Filled: ${U.plural(p.ingredients.length, "ingredient")}, ${U.plural(p.steps ? p.steps.split("\n").length : 0, "step")}${p.prep + p.cook ? `, ${fmtMin(p.prep + p.cook)}` : ""}. Review and tap Save`);
         };
         el.querySelector("#addIng").onclick = () => { ings.insertAdjacentHTML("beforeend", row()); ings.lastElementChild.querySelector("[name=q]").focus(); };
         ings.addEventListener("click", (e) => { const b = e.target.closest("[data-rm]"); if (b) b.parentElement.remove(); });
@@ -723,7 +799,7 @@
           if (!f.reportValidity()) return;
           const d = ui.formData(f);
           const ingredients = ui.$$(".ing-row", ings).map((rw) => ({ q: rw.querySelector("[name=q]").value.trim() === "" ? null : parseFloat(rw.querySelector("[name=q]").value.replace(/[^\d./]/g, "").replace(/^(\d+)\/(\d+)$/, (_, a, b) => a / b)) || null, unit: rw.querySelector("[name=unit]").value.trim(), item: rw.querySelector("[name=item]").value.trim(), aisle: rw.querySelector("[name=aisle]").value })).filter((g) => g.item);
-          const rec = Store.put("recipe", Object.assign({}, r, { name: d.name, emoji: d.emoji, serves: +d.serves || 1, prep: +d.prep || 0, cook: +d.cook || 0, tags: d.tags ? d.tags.split(",") : [], ease: +d.ease || 1, diets: d.diets ? d.diets.split(",") : [], ingredients, steps: d.steps, notes: d.notes, photo: d.photo, demo: false }));
+          const rec = Store.put("recipe", Object.assign({}, r, { name: d.name, emoji: d.emoji, serves: +d.serves || 1, prep: getTime("prep"), cook: getTime("cook"), tags: d.tags ? d.tags.split(",") : [], ease: +d.ease || 1, diets: d.diets ? d.diets.split(",") : [], ingredients, steps: d.steps, notes: d.notes, photo: d.photo, demo: false }));
           s.close(); ui.toast(isNew ? "Recipe saved" : "Recipe updated");
           if (planAfter) Store.put("plan", { date: planAfter.date, slot: planAfter.slot, recipe: rec.id, cook: "family" });
         };
