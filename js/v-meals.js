@@ -610,6 +610,7 @@
     [/stir.?fry|fried rice/, "🥡"], [/rice|risotto/, "🍚"], [/shrimp|prawn/, "🍤"], [/salmon|fish|cod|tilapia|tuna|halibut/, "🐟"], [/crab/, "🦀"], [/lobster/, "🦞"], [/turkey/, "🦃"],
     [/chicken|wings?\b/, "🍗"], [/steak|beef|brisket/, "🥩"], [/pork|ribs|ham\b/, "🍖"], [/sweet potato/, "🍠"], [/potato|fries/, "🥔"], [/broccoli/, "🥦"], [/carrot/, "🥕"], [/corn/, "🌽"],
     [/avocado|guac/, "🥑"], [/strawberr/, "🍓"], [/berr/, "🫐"], [/banana/, "🍌"], [/apple/, "🍎"], [/lemon/, "🍋"], [/bread|toast/, "🍞"]];
+  const CROCK = /\bcrock[- ]?pot\b|\bslow[- ]?cooker\b/i;
   const guessEmoji = (name) => { const t = (name || "").toLowerCase(); const hit = EMOJI_GUESS.find(([re]) => re.test(t)); return hit ? hit[1] : ""; };
 
   const parseRecipeText = (raw) => {
@@ -671,6 +672,7 @@
         const name = j.name || j.title || "";
         const tags = Array.isArray(j.tags) ? j.tags : [];
         if (DESSERT.test(`${name} ${[].concat(j.recipeCategory || []).join(" ")}`.toLowerCase()) && !tags.includes("dessert")) tags.push("dessert");
+        if (CROCK.test(`${name} ${stepList.join(" ")}`) && !tags.includes("crock-pot")) tags.push("crock-pot");
         return {
           name, emoji: j.emoji || "", serves: parseInt([].concat(j.serves ?? j.servings ?? j.recipeYield ?? 3)[0], 10) || 3, prep, cook,
           diets: Array.isArray(j.diets) ? j.diets : Array.isArray(j.diet) ? j.diet : [], tags, ingredients,
@@ -729,11 +731,13 @@
     const diets = [["low-carb", /\blow[- ]?carb\b|\bketo\b/], ["gluten-free", /\bgluten[- ]?free\b/], ["dairy-free", /\bdairy[- ]?free\b/], ["vegetarian", /\bvegetarian\b/], ["high-protein", /\bhigh[- ]?protein\b/], ["kid-friendly", /\bkid[- ]?friendly\b/]].filter(([, re]) => re.test(body)).map(([k]) => k);
     const tags = ["breakfast", "lunch", "dinner", "side", "snack", "instant-pot", "quick"].filter((t) => new RegExp(`\\b${t.replace("-", "[- ]?")}\\b`).test(body));
     if (DESSERT.test(name.toLowerCase()) || /\bdesserts?\b/.test(body)) tags.push("dessert");
+    if (CROCK.test(body)) tags.push("crock-pot");
     return { name, emoji, serves, prep, cook, diets, tags, ingredients: ings, steps: steps.join("\n"), notes: notes.join("\n") };
   };
 
   H.recipeForm = (r = {}, planAfter) => {
     const isNew = !r.id;
+    const goodFor = [...(r.tags || [])]; if (!goodFor.includes("crock-pot") && CROCK.test(`${r.name || ""} ${r.steps || ""}`)) goodFor.push("crock-pot");
     const ing = (r.ingredients && r.ingredients.length ? r.ingredients : [{}, {}, {}]);
     const row = (g = {}) => `<div class="ing-row"><input class="input" name="q" inputmode="decimal" placeholder="Qty" value="${g.q ?? ""}"><input class="input" name="unit" placeholder="Unit" value="${U.esc(g.unit || "")}"><input class="input" name="item" placeholder="Ingredient" value="${U.esc(g.item || "")}">
       <select class="input aisle" name="aisle">${L.AISLES.map(([k, l]) => `<option value="${k}" ${g.aisle === k ? "selected" : ""}>${l}</option>`).join("")}</select><button type="button" class="btn sm icon ghost" data-rm aria-label="Remove">${I.close}</button></div>`;
@@ -751,7 +755,7 @@
         </div>
         <div class="total-time" id="rtotal" aria-live="polite"></div>
         <div class="field"><span class="lbl">Diet</span><div class="pick text" data-pick="diets" data-multi="1"><input type="hidden" name="diets" value="${(H.recipeMeta ? H.recipeMeta(r).diets : []).join(",")}">${((H.RB || {}).DIETS || []).map(([v, l, e]) => `<button type="button" class="${(H.recipeMeta ? H.recipeMeta(r).diets : []).includes(v) ? "on" : ""}" data-v="${v}">${e} ${l}</button>`).join("")}</div></div>
-        <div class="field"><span class="lbl">Good for</span><div class="pick text" data-pick="tags" data-multi="1"><input type="hidden" name="tags" value="${(r.tags || []).join(",")}">${["breakfast", "lunch", "school-lunch", "dinner", "side", "snack", "dessert", "make-ahead", "leftovers", "kid-favorite", "quick", "instant-pot"].map((t) => `<button type="button" class="${(r.tags || []).includes(t) ? "on" : ""}" data-v="${t}">${t}</button>`).join("")}</div></div>
+        <div class="field"><span class="lbl">Good for</span><div class="pick text" data-pick="tags" data-multi="1"><input type="hidden" name="tags" value="${goodFor.join(",")}">${["breakfast", "lunch", "school-lunch", "dinner", "side", "snack", "dessert", "make-ahead", "leftovers", "kid-favorite", "quick", "instant-pot", "crock-pot"].map((t) => `<button type="button" class="${goodFor.includes(t) ? "on" : ""}" data-v="${t}">${t}</button>`).join("")}</div></div>
         <div class="field"><span class="lbl">Ingredients <span class="faint">(these build the grocery list)</span></span><div id="ings">${ing.map(row).join("")}</div><button type="button" class="btn sm soft" id="addIng">${I.plus} Add ingredient</button></div>
         <div class="field"><label>Steps <span class="faint">(one per line)</span></label><textarea class="input" name="steps" rows="6">${U.esc(r.steps || "")}</textarea></div>
         <div class="field"><label>Notes</label><textarea class="input" name="notes">${U.esc(r.notes || "")}</textarea></div>
