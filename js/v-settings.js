@@ -236,7 +236,7 @@
   });
   H.act("resetAll", async () => {
     if (!(await ui.confirm("Erase everything on this device?", { ok: "Erase", detail: "Download a backup first. If sync is on, your family data stays in the cloud and comes back when you sign in." }))) return;
-    const keep = Store.recs["levi-plan"]; Store.wipe(); if (keep) { Store.recs["levi-plan"] = keep; Store.save(); } location.reload();
+    const keep = Store.recs["levi-plan"]; await Store.wipe(keep ? { "levi-plan": keep } : {}); location.reload();
   });
   H.act("notify", async () => {
     if (!("Notification" in window)) { ui.toast("Add the hub to your Home Screen first, then try again"); return; }

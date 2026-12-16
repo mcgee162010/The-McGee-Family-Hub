@@ -791,7 +791,7 @@
         };
         el.querySelector("#addIng").onclick = () => { ings.insertAdjacentHTML("beforeend", row()); ings.lastElementChild.querySelector("[name=q]").focus(); };
         ings.addEventListener("click", (e) => { const b = e.target.closest("[data-rm]"); if (b) b.parentElement.remove(); });
-        el.querySelector("#rphoto").onchange = async (e) => { const file = e.target.files[0]; if (!file) return; const src = await ui.readImage(file, 900); f.photo.value = src; el.querySelector("#rph").firstElementChild.outerHTML = `<img src="${src}" alt="">`; };
+        el.querySelector("#rphoto").onchange = async (e) => { const file = e.target.files[0]; if (!file) return; const src = await ui.readImage(file, 800, 0.72); f.photo.value = src; el.querySelector("#rph").firstElementChild.outerHTML = `<img src="${src}" alt="">`; };
         el.querySelector("[data-save]").onclick = () => {
           if (!f.reportValidity()) return;
           const d = ui.formData(f);

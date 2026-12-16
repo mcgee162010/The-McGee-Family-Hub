@@ -39,30 +39,75 @@
   U.plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
   U.nf = (n) => Number(n || 0).toLocaleString();
 
-  /* ---------- store: local-first records, optional cloud sync ---------- */
+  /* ---------- store: local-first records, optional cloud sync ----------
+     Saved in IndexedDB (hundreds of MB, so recipe photos fit). The old localStorage copy (~5 MB cap in
+     Safari) is read once to move it over, then cleared. localStorage stays as the fallback only when
+     IndexedDB isn't available (e.g. Private Browsing). */
   const KEY = "mcgee-hub-v1";
-  const Store = (H.Store = { recs: {}, listeners: new Set(), dirty: new Set() });
-  Store.load = () => {
+  const Store = (H.Store = { recs: {}, listeners: new Set(), dirty: new Set(), meta: {}, backend: "none" });
+  const idb = (() => {
+    let dbp = null;
+    const open = () => dbp || (dbp = new Promise((res, rej) => {
+      if (!("indexedDB" in window)) return rej(new Error("IndexedDB not available"));
+      const rq = indexedDB.open("mcgee-hub", 1);
+      rq.onupgradeneeded = () => rq.result.createObjectStore("kv");
+      rq.onsuccess = () => { const db = rq.result; db.onversionchange = () => db.close(); res(db); };
+      rq.onerror = () => rej(rq.error); rq.onblocked = () => rej(new Error("IndexedDB blocked"));
+    }).catch((e) => { dbp = null; throw e; }));
+    const tx = (mode, fn) => open().then((db) => new Promise((res, rej) => {
+      const t = db.transaction("kv", mode), rq = fn(t.objectStore("kv")); let out;
+      if (rq) rq.onsuccess = () => (out = rq.result);
+      t.oncomplete = () => res(out); t.onerror = t.onabort = () => rej(t.error || new Error("IndexedDB write aborted"));
+    }));
+    return { get: (k) => tx("readonly", (st) => st.get(k)), set: (k, v) => tx("readwrite", (st) => st.put(v, k)) };
+  })();
+  const snapshot = () => ({ recs: Store.recs, dirty: [...Store.dirty], meta: Store.meta });
+  const apply = (raw) => { raw = raw || {}; Store.recs = raw.recs || {}; Store.dirty = new Set(raw.dirty || []); Store.meta = raw.meta || {}; };
+  Store.load = async () => {
+    let legacy = null;
+    try { legacy = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { console.warn("old store unreadable", e); }
     try {
-      const raw = JSON.parse(localStorage.getItem(KEY) || "{}");
-      Store.recs = raw.recs || {};
-      Store.dirty = new Set(raw.dirty || []);
-      Store.meta = raw.meta || {};
-    } catch (e) { console.warn("store load failed", e); Store.recs = {}; Store.meta = {}; }
+      const saved = await idb.get("state");
+      const legacyNewer = legacy && (!saved || ((legacy.meta || {}).savedAt || 0) > ((saved.meta || {}).savedAt || 0));
+      if (legacyNewer) { apply(legacy); await idb.set("state", snapshot()); }   /* one-time move from localStorage */
+      else apply(saved);
+      Store.backend = "idb";
+      if (legacy) { try { localStorage.removeItem(KEY); } catch {} }            /* frees the 5 MB for small per-device settings */
+      if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    } catch (e) {
+      console.warn("IndexedDB unavailable, saving to localStorage", e);
+      Store.backend = "local"; apply(legacy);
+    }
     return Store;
   };
-  const persist = U.debounce(() => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify({ recs: Store.recs, dirty: [...Store.dirty], meta: Store.meta }));
-      Store.meta.savedAt = Date.now();
-    } catch (e) {
-      H.ui && H.ui.toast("Storage is full. Remove a few photos or connect sync in Settings.");
-      console.error(e);
-    }
-  }, 120);
-  const persistNow = () => { try { localStorage.setItem(KEY, JSON.stringify({ recs: Store.recs, dirty: [...Store.dirty], meta: Store.meta })); Store.meta.savedAt = Date.now(); } catch (e) { persist(); } };
+  /* One save at a time; changes made during a save are written right after it */
+  let writing = null, again = false, warnedAt = 0;
+  const writeNow = () => {
+    if (writing) { again = true; return writing; }
+    writing = (async () => {
+      do {
+        again = false;
+        try {
+          if (Store.backend === "idb") await idb.set("state", snapshot());
+          else if (Store.backend === "local") localStorage.setItem(KEY, JSON.stringify(snapshot()));
+          else return;
+          Store.meta.savedAt = Date.now();
+        } catch (e) {
+          console.error("save failed", e);
+          if (Date.now() - warnedAt > 60000) {
+            warnedAt = Date.now();
+            H.ui && H.ui.toast(Store.backend === "local" ? "Couldn’t save on this device. Turn off Private Browsing, or connect sync in Settings." : "This device is out of storage. Free up space in iPadOS Settings. Sync keeps a copy in the cloud.");
+          }
+        }
+      } while (again);
+    })().finally(() => { writing = null; });
+    return writing;
+  };
+  const persist = U.debounce(writeNow, 120);
+  const persistNow = () => { writeNow(); };
   Store.save = persist;
   Store.saveNow = persistNow;
+  Store.flush = writeNow;
   addEventListener("pagehide", persistNow);
   document.addEventListener("visibilitychange", () => { if (document.hidden) persistNow(); });
   const emit = U.debounce(() => Store.listeners.forEach((fn) => fn()), 30);
@@ -115,7 +160,7 @@
     persist(); emit(); H.Sync && H.Sync.schedule();
     return data.records.length;
   };
-  Store.wipe = () => { Store.recs = {}; Store.dirty = new Set(); Store.meta = {}; localStorage.removeItem(KEY); };
+  Store.wipe = async (keep = {}) => { Store.recs = keep; Store.dirty = new Set(); Store.meta = {}; try { localStorage.removeItem(KEY); } catch {} await writeNow(); };
 
   /* ---------- members ---------- */
   H.members = () => Store.all("member").sort((a, b) => (a.order ?? 9) - (b.order ?? 9));

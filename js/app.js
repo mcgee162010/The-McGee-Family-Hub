@@ -68,8 +68,8 @@
     document.scrollingElement.scrollTop = keep;
   };
   const rerender = U.debounce(() => { if (!document.querySelector(".scrim") && !document.querySelector(".shop")) H.render(); else H.pending = true; }, 60);
-  H.boot = () => {
-    Store.load();
+  H.boot = async () => {
+    await Store.load();
     H.seed();
     H.applyMenuPacks && H.applyMenuPacks();
     H.applyPrivatePatches && H.applyPrivatePatches();

@@ -156,7 +156,7 @@
     const f = el.files && el.files[0]; if (!f) return;
     const iso = el.dataset.date, p = dinnerOn(iso); if (!p) return;
     try {
-      const src = await ui.readImage(f, 1100, 0.8);
+      const src = await ui.readImage(f, 900, 0.74);
       const cur = Store.get(rateId(iso)) || { id: rateId(iso), date: iso, scores: {} };
       Store.put("rating", Object.assign({}, cur, { date: iso, plan: p.id, recipe: p.recipe, photo: src }));
       const r = Store.get(p.recipe);
@@ -166,7 +166,7 @@
   });
   H.act("recipePhoto", async (el) => {
     const f = el.files && el.files[0]; if (!f) return;
-    try { const src = await ui.readImage(f, 1100, 0.8); Store.patch(el.dataset.id, { photo: src }); ui.closeAll(); ui.toast("Recipe photo saved"); }
+    try { const src = await ui.readImage(f, 900, 0.74); Store.patch(el.dataset.id, { photo: src }); ui.closeAll(); ui.toast("Recipe photo saved"); }
     catch (e) { ui.toast("Couldn’t read that photo"); }
   });
   H.recipePhotos = (rid) => Store.all("rating", (r) => r.recipe === rid && r.photo).sort((a, b) => (a.date < b.date ? 1 : -1));
