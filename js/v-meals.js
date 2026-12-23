@@ -713,9 +713,11 @@
     const UNITS = { tbsp: "tbsp", tablespoon: "tbsp", tablespoons: "tbsp", tbs: "tbsp", tsp: "tsp", teaspoon: "tsp", teaspoons: "tsp", cup: "cups", cups: "cups", c: "cups", lb: "lb", lbs: "lb", pound: "lb", pounds: "lb", oz: "oz", ounce: "oz", ounces: "oz", g: "g", kg: "kg", ml: "ml", l: "l", can: "cans", cans: "cans", pack: "packs", packs: "packs", package: "packs", packages: "packs", pkg: "packs", block: "blocks", blocks: "blocks", stick: "sticks", sticks: "sticks", clove: "cloves", cloves: "cloves", bunch: "bunches", bunches: "bunches", slice: "slices", slices: "slices", head: "heads", heads: "heads", pinch: "pinch", dash: "dash", sprig: "sprigs", sprigs: "sprigs", stalk: "stalks", stalks: "stalks" };
     const guessAisle = (s) => {
       const t = s.toLowerCase();
-      if (/\b(flour|baking soda|baking powder|extract|cooking spray|salt|sugar|swerve|cocoa|spice|seasoning)\b/.test(t)) return "pantry";
+      if (/\b(flour|baking soda|baking powder|extract|cooking spray|salt|sugar|swerve|cocoa|spice|seasoning|broth|stock|bouillon|olive oil|vinegar|soy sauce|worcestershire|mustard|ketchup|mayo|mayonnaise|honey|maple syrup|paprika|cumin|oregano|thyme|rosemary|cinnamon|nutmeg|peppercorn|garlic powder|onion powder)\b/.test(t)) return "pantry";
+      if (/\b(black|white|cayenne|red|chili|crushed red)\s+pepper(s| flakes)?\b/.test(t)) return "pantry";
+      if (/\b(tomato paste|tomato sauce|sun-dried tomato(es)?|(crushed|diced|stewed|whole peeled) tomato(es)?)\b/.test(t)) return "pantry";
       if (/\b(almond|oat|coconut|soy) milk\b/.test(t)) return "dairy";
-      if (/\b(chicken|beef|steak|pork|sausage|bacon|turkey|salmon|shrimp|fish|tuna|ground|lamb|ham|meatball)\b/.test(t)) return "meat";
+      if (/\b(chicken|beef|steak|pork|sausage|bacon|turkey|salmon|shrimp|fish|tuna|lamb|ham|meatball)\b|\bground\s+(beef|turkey|chicken|pork|lamb|meat|sausage)\b/.test(t)) return "meat";
       if (/\b(milk|butter|cheese|cheddar|mozzarella|parmesan|cream|yogurt|egg|eggs|sour cream|ricotta|feta|ghee)\b/.test(t)) return "dairy";
       if (/\b(frozen|ice cream|edamame)\b/.test(t)) return "frozen";
       if (/\b(bread|bun|buns|tortilla|tortillas|bagel|roll|rolls|pita|croissant|brioche)\b/.test(t)) return "bakery";
@@ -786,7 +788,7 @@
     const head = lines.slice(0, headEnd), flat = head.join(" ");
 
     /* Title: the line just above "By <author>" on most sites, else the first title-like line */
-    const isTitle = (l) => !JUNK.test(l) && l.length >= 3 && l.length <= 90 && !/^(prep|cook|total|serves|servings|yields?|makes)\b/i.test(l) && !/[.!?:]$/.test(l);
+    const isTitle = (l) => !JUNK.test(l) && l.length >= 3 && l.length <= 90 && !/^(prep|cook|total|serves|servings|yields?|makes|cooking for)\b/i.test(l) && !/^(breakfast|lunch|dinner|snack)\s*[·•|–-]/i.test(l) && !/^\p{Extended_Pictographic}/u.test(l) && !/[.!?:]$/.test(l);
     let nameLine = "";
     const byIdx = head.findIndex((l) => /^[Bb]y\s+\p{Lu}/u.test(l));
     if (byIdx > 0) for (let i = byIdx - 1; i >= 0 && !nameLine; i--) if (isTitle(head[i])) nameLine = head[i];
@@ -801,7 +803,7 @@
     const prep = grab("prep(?:aration)?(?:\\s*time)?"), total = grab("total(?:\\s*time)?");
     let cook = grab("(?:cook(?:ing)?|bake|baking)(?:\\s*time)?");
     if (!cook && total > prep) cook = total - prep;
-    const sv = flat.match(/\b(?:serves|servings?|yields?|makes)\s*:?\s*(\d+)/i) || flat.match(/(\d+)\s*servings?\b/i);
+    const sv = flat.match(/\b(?:serves|servings?|yields?|makes|cooking\s+for)\s*:?\s*(\d+)/i) || flat.match(/(\d+)\s*servings?\b/i);
     const serves = sv ? +sv[1] : 3;
 
     let sec = "skip";
@@ -820,9 +822,13 @@
         const s = l.replace(/^(?:step\s*\d+\s*[.:)-]?|\d+\s*[.)])\s*/i, "").trim(); if (s) steps.push(s);
       } else if (sec === "note") notes.push(l);
     }
-    const body = [name, ...head, ...ings.map((g) => g.item), ...steps, ...notes].join(" \n").toLowerCase();
+    const headBody = [name, ...head].join(" \n").toLowerCase();
+    const body = [headBody, ...ings.map((g) => g.item), ...steps, ...notes].join(" \n").toLowerCase();
     const diets = [["low-carb", /\blow[- ]?carb\b|\bketo\b/], ["keto", /\bketo\b/], ["gluten-free", /\bgluten[- ]?free\b/], ["dairy-free", /\bdairy[- ]?free\b/], ["vegetarian", /\bvegetarian\b/], ["high-protein", /\bhigh[- ]?protein\b/], ["kid-friendly", /\bkid[- ]?friendly\b/]].filter(([, re]) => re.test(body)).map(([k]) => k);
-    const tags = ["breakfast", "lunch", "dinner", "side", "snack", "instant-pot", "quick"].filter((t) => new RegExp(`\\b${t.replace("-", "[- ]?")}\\b`).test(body));
+    const tags = [
+      ...["breakfast", "lunch", "dinner", "side", "snack"].filter((t) => new RegExp(`\\b${t}\\b`).test(headBody)),
+      ...["instant-pot", "quick"].filter((t) => new RegExp(`\\b${t.replace("-", "[- ]?")}\\b`).test(body)),
+    ];
     if (DESSERT.test(name.toLowerCase()) || /\bdesserts?\b/.test(body)) tags.push("dessert");
     if (CROCK.test(body)) tags.push("crock-pot");
     return { name, emoji, serves, prep, cook, diets, tags, ingredients: ings, steps: steps.join("\n"), notes: notes.join("\n") };
