@@ -679,6 +679,105 @@
     });
   });
 
+  /* ---------- Tin Can Phone Contacts (friends & family numbers for Levi) ---------- */
+  let phoneGroup = "all";
+  const PHONE_EMO = ["👩", "👨", "👵", "👴", "👧", "👦", "🧒", "👶", "🐶", "☎️", "💛", "🌟"];
+  const phoneContacts = () => Store.all("contact", (x) => !x.who || x.who === KID)
+    .sort((a, b) => (a.group === b.group ? (a.name || "").localeCompare(b.name || "") : a.group === "friend" ? 1 : -1));
+  const phoneCard = () => {
+    const all = phoneContacts();
+    const shown = phoneGroup === "all" ? all : all.filter((c) => (c.group || "family") === phoneGroup);
+    return `<section class="lv-card lv-phone"><div class="grow">
+      <div class="lv-lt" style="flex-wrap:wrap;gap:8px">
+        <div class="lv-lbl">☎️ My Tin Can Phone</div>
+        <span class="lv-count">${all.length}</span>
+        ${all.length ? `<div class="lv-snav">
+          <button type="button" class="lv-sbtn ${phoneGroup === "all" ? "on" : ""}" data-act="levPhoneFilter" data-g="all">All</button>
+          <button type="button" class="lv-sbtn ${phoneGroup === "family" ? "on" : ""}" data-act="levPhoneFilter" data-g="family">💛 Family</button>
+          <button type="button" class="lv-sbtn ${phoneGroup === "friend" ? "on" : ""}" data-act="levPhoneFilter" data-g="friend">🤝 Friends</button>
+        </div>` : ""}
+        <button type="button" class="lv-btn" style="margin-left:auto;min-height:44px;font-size:15px;padding:0 14px" data-act="levPhoneAdd">+ Add number</button>
+      </div>
+      ${shown.length ? `<div class="lv-phone-grid">${shown.map((c) => {
+        const grp = c.group === "friend" ? "friend" : "family";
+        return `<button type="button" class="lv-contact" data-act="levPhoneOpen" data-id="${c.id}">
+          <span class="lv-c-emo">${c.emoji || "☎️"}</span>
+          <div class="lv-c-info">
+            <div class="lv-c-top"><b class="lv-c-name">${U.esc(c.name)}</b><span class="lv-c-tag ${grp}">${grp === "friend" ? "Friend" : "Family"}</span></div>
+            ${c.note ? `<div class="lv-c-note">${U.esc(c.note)}</div>` : ""}
+            <div class="lv-c-num num">${U.esc(c.phone)}</div>
+          </div>
+        </button>`;
+      }).join("")}</div>`
+        : all.length ? `<div class="lv-s" style="margin-top:8px">No ${phoneGroup === "friend" ? "friends" : "family"} numbers here yet — tap <b>+ Add number</b>!</div>`
+        : `<div class="lv-s" style="margin-top:8px">Dial friends &amp; family on your Tin Can Phone! Tap <b>+ Add number</b> to save Mom, Dad, and your favorite people. ☎️</div>`}
+    </div></section>`;
+  };
+  const openPhoneForm = (existing) => {
+    let grp = (existing && existing.group) || "family";
+    const s = ui.sheet({
+      title: existing ? "Edit contact ☎️" : "Add a Tin Can number ☎️",
+      eyebrow: "Friends & family Levi can call",
+      body: `<form id="lpf">
+        <div class="field"><label>Name</label><input class="input lv-in" name="name" required maxlength="40" value="${existing ? U.esc(existing.name) : ""}" placeholder="Mom, Grandma, Leo…" autocomplete="off"></div>
+        <div class="field"><label>Phone / Tin Can Number</label><input class="input lv-in" name="phone" type="tel" inputmode="tel" required maxlength="30" value="${existing ? U.esc(existing.phone) : ""}" placeholder="480-555-0123 or 101" autocomplete="off"></div>
+        <div class="field"><label>Who are they?</label>
+          <div class="lv-chips" id="lpGrp">
+            <button type="button" class="lv-chip ${grp === "family" ? "on" : ""}" data-grp="family">💛 Family</button>
+            <button type="button" class="lv-chip ${grp === "friend" ? "on" : ""}" data-grp="friend">🤝 Friend</button>
+          </div>
+        </div>
+        <div class="field"><label>Short note (optional)</label><input class="input lv-in" name="note" maxlength="40" value="${existing && existing.note ? U.esc(existing.note) : ""}" placeholder="Dad’s mom, soccer buddy…" autocomplete="off"></div>
+        <div class="field"><label>Picture</label>${ui.emojiPicker("emoji", (existing && existing.emoji) || "☎️", PHONE_EMO)}</div>
+      </form>`,
+      foot: `<div class="r"><button class="btn" data-close>Cancel</button><button class="btn primary" data-save>${existing ? "Save changes" : "Save number ☎️"}</button></div>`,
+      onMount: (box) => {
+        box.querySelectorAll("[data-grp]").forEach((b) => (b.onclick = () => {
+          grp = b.dataset.grp;
+          box.querySelectorAll("[data-grp]").forEach((x) => x.classList.remove("on"));
+          b.classList.add("on");
+        }));
+        const f = box.querySelector("#lpf"), save = () => {
+          if (!f.reportValidity()) return;
+          const d = ui.formData(f), rec = { name: d.name.trim(), phone: d.phone.trim(), group: grp, note: (d.note || "").trim(), emoji: d.emoji || "☎️" };
+          if (existing) Store.patch(existing.id, rec);
+          else Store.put("contact", Object.assign({ who: KID, at: Date.now() }, rec));
+          s.close();
+          fx(35, existing ? "Updated! ☎️" : `Added ${rec.name} to Levi’s phone book! ☎️`);
+        };
+        box.querySelector("[data-save]").onclick = save;
+        f.addEventListener("submit", (e) => { e.preventDefault(); save(); });
+      },
+    });
+  };
+  H.act("levPhoneFilter", (el) => { phoneGroup = el.dataset.g; H.render(); });
+  H.act("levPhoneAdd", () => openPhoneForm(null));
+  H.act("levPhoneOpen", (el) => {
+    const c = Store.get(el.dataset.id); if (!c) return;
+    const grp = c.group === "friend" ? "Friend" : "Family";
+    const s = ui.sheet({
+      title: `${c.emoji || "☎️"} ${c.name}`,
+      eyebrow: c.note ? `${grp} · ${c.note}` : grp,
+      body: `<div class="lv-dial-box">
+        <div class="lv-dial-emo">${c.emoji || "☎️"}</div>
+        <div class="lv-dial-num num">${U.esc(c.phone)}</div>
+        <div class="lv-s">Press these numbers on your Tin Can Phone! ☎️</div>
+      </div>`,
+      foot: `<div class="r" style="justify-content:space-between;width:100%">
+        <div style="display:flex;gap:8px"><button class="btn" data-edit>✏️ Edit</button><button class="btn" data-del>🗑️ Remove</button></div>
+        <button class="btn primary" data-close>Done</button>
+      </div>`,
+      onMount: (box) => {
+        box.querySelector("[data-edit]").onclick = () => { s.close(); openPhoneForm(c); };
+        box.querySelector("[data-del]").onclick = async () => {
+          if (!(await ui.confirm(`Remove ${c.name} from Levi’s Tin Can Phone?`, { ok: "Remove", danger: true }))) return;
+          s.close();
+          ui.softDelete ? ui.softDelete(c.id, `Removed ${c.name}`) : Store.del(c.id);
+        };
+      },
+    });
+  });
+
   /* ---------- Levi's Goals (check off daily devotionals, streaks, create own + age-7 suggestions) ---------- */
   const GOAL_SUGGESTIONS = [
     { title: "Daily devotional", emoji: "🙏", type: "habit", perWeek: 7, cat: "faith" },
@@ -927,6 +1026,7 @@
       ${notesCard()}
       ${questionsCard()}
       ${moodCard()}
+      ${phoneCard()}
       <div class="lv-grid">${myWeek()}${birthday()}${encourage()}${funRow()}${wordCard()}${wyrCard()}</div>
       ${H.kidBoard ? H.kidBoard(KID) : ""}
       ${starWeek()}
