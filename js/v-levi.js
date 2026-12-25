@@ -689,6 +689,55 @@
     .sort((a, b) => (a.group === b.group ? (a.name || "").localeCompare(b.name || "") : a.group === "friend" ? 1 : -1));
   const phoneOpen = () => Store.local("levPhoneOpen") !== false;
   const phoneKey = (c) => [c.name, c.note, c.phone, String(c.phone || "").replace(/\D/g, ""), c.group === "friend" ? "friend" : "family"].join(" ").toLowerCase();
+  /* ---------- Phone time: 9:00 AM – 7:00 PM (grown-ups can change via settings.phoneHours {start, end} in hours) ----------
+     Live strip (clock + countdown) updates in place every second; no re-render. */
+  const phoneHours = () => { const h = Store.settings().phoneHours || {}; return { start: h.start ?? 9, end: h.end ?? 19 }; };
+  const atHour = (d, h) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0); return x; };
+  const tm = (d) => d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const phoneStatus = (now = new Date()) => {
+    const { start, end } = phoneHours(), s = atHour(now, start), e = atHour(now, end);
+    if (now >= s && now < e) return { on: true, left: e - now, pct: ((e - now) / (e - s)) * 100, s, e };
+    const next = now < s ? s : atHour(U.addDays(now, 1), start), prevEnd = now >= e ? e : atHour(U.addDays(now, -1), end);
+    return { on: false, until: next - now, pct: ((now - prevEnd) / (next - prevEnd)) * 100, next, tomorrow: now >= e, s, e };
+  };
+  const fmtDur = (ms) => {
+    const t = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+    if (h) return `${h} hr${m ? ` ${m} min` : ""}`;
+    if (m >= 10) return `${m} min`;
+    if (m) return sec ? `${m} min ${sec} sec` : `${m} min`;
+    return `${sec} sec`;
+  };
+  const phoneTimeView = () => {
+    const now = new Date(), st = phoneStatus(now), soon = st.on && st.left <= 15 * 60e3;
+    const [clock, ampm] = tm(now).split(" ");
+    return {
+      cls: st.on ? (soon ? "soon" : "on") : "off", clock, ampm: ampm || "",
+      emoji: st.on ? (soon ? "⏰" : "📞") : "😴",
+      head: st.on ? (soon ? "Almost time to say goodbye!" : "It’s phone time!") : "Phone is sleeping",
+      sub: st.on ? `${fmtDur(st.left)} left to talk` : `You can call ${st.tomorrow ? "tomorrow " : ""}at ${tm(st.next)} · in ${fmtDur(st.until)}`,
+      pct: Math.max(0, Math.min(100, st.pct)), hours: `${tm(st.s)} – ${tm(st.e)}`, st,
+    };
+  };
+  const timeStrip = () => {
+    const v = phoneTimeView();
+    return `<div class="lv-ph-time ${v.cls}" role="status" aria-live="off">
+      <div class="lv-pt-clock"><small>Right now</small><b><span data-pt="clock">${v.clock}</span><i data-pt="ampm">${v.ampm}</i></b></div>
+      <div class="lv-pt-main">
+        <div class="lv-pt-head"><span data-pt="emoji">${v.emoji}</span> <b data-pt="head">${v.head}</b></div>
+        <div class="lv-pt-bar" aria-hidden="true"><i data-pt="bar" style="width:${v.pct}%"></i></div>
+        <div class="lv-pt-sub" data-pt="sub">${v.sub}</div>
+      </div>
+      <div class="lv-pt-hours"><small>Phone time</small><b>${v.hours}</b></div>
+    </div>`;
+  };
+  setInterval(() => {
+    const box = document.querySelector(".lv-ph-time"); if (!box) return;
+    const v = phoneTimeView(), set = (k, val) => { const el = box.querySelector(`[data-pt="${k}"]`); if (el && el.textContent !== val) el.textContent = val; };
+    if (!box.classList.contains(v.cls)) { box.classList.remove("on", "soon", "off"); box.classList.add(v.cls); }
+    set("clock", v.clock); set("ampm", v.ampm); set("emoji", v.emoji); set("head", v.head); set("sub", v.sub);
+    const bar = box.querySelector('[data-pt="bar"]'), w = v.pct.toFixed(2) + "%"; if (bar && bar.style.width !== w) bar.style.width = w;
+  }, 1000);
+
   /* Show/hide tiles in place: no re-render, so the search box keeps focus */
   const applyPhoneFilter = (root = document) => {
     const card = root.querySelector(".lv-phone"); if (!card) return;
@@ -713,9 +762,10 @@
         ${!open && peek ? `<span class="lv-ph-peek" aria-hidden="true">${peek}</span>` : ""}
         <span class="lv-ph-chev ${open ? "open" : ""}" aria-hidden="true">⌄</span>
       </button>`;
-    if (!open) return `<section class="lv-card lv-phone closed"><div class="grow">${head}</div></section>`;
+    if (!open) return `<section class="lv-card lv-phone closed"><div class="grow">${head}${timeStrip()}</div></section>`;
     return `<section class="lv-card lv-phone"><div class="grow">
       ${head}
+      ${timeStrip()}
       <div id="lvPhBody">
         <div class="lv-ph-tools">
           ${all.length ? `<label class="lv-ph-search"><span aria-hidden="true">🔍</span>
@@ -799,7 +849,9 @@
       body: `<div class="lv-dial-box">
         <div class="lv-dial-emo">${c.emoji || "☎️"}</div>
         <div class="lv-dial-num num">${U.esc(c.phone)}</div>
-        <div class="lv-s">Press these numbers on your Tin Can Phone! ☎️</div>
+        ${(() => { const st = phoneStatus(); return st.on
+          ? `<div class="lv-s">Press these numbers on your Tin Can Phone! ☎️</div><div class="lv-dial-when on">📞 Phone time · ${fmtDur(st.left)} left</div>`
+          : `<div class="lv-dial-when off">😴 The phone is sleeping. You can call ${st.tomorrow ? "tomorrow " : ""}at ${tm(st.next)}.</div>`; })()}
       </div>`,
       foot: `<div class="r" style="justify-content:space-between;width:100%">
         <div style="display:flex;gap:8px"><button class="btn" data-edit>✏️ Edit</button><button class="btn" data-del>🗑️ Remove</button></div>

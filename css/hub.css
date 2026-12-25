@@ -2096,3 +2096,35 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
   .lv-dial-num { font-size: 30px; }
 }
 @media (prefers-reduced-motion: reduce) { .lv-ph-chev { transition: none; } }
+
+/* ---------- v183: Tin Can phone time (9 AM – 7 PM) live clock + countdown ---------- */
+.lv-ph-time { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; margin: 14px 20px 0; padding: 14px 18px; border-radius: 20px; background: #fff; border: 2.5px solid #3E9E54; box-shadow: 0 4px 0 rgba(46,95,184,.14); color: #14324F; font-family: var(--round); }
+.lv-phone.closed .lv-ph-time { margin-bottom: 16px; }
+.lv-pt-clock, .lv-pt-hours { display: flex; flex-direction: column; gap: 2px; }
+.lv-pt-clock small, .lv-pt-hours small { font: 800 11px var(--round); letter-spacing: .08em; text-transform: uppercase; color: #4E6A86; }
+.lv-pt-clock b { font: 900 40px/1 var(--round); color: #14324F; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lv-pt-clock i { font-style: normal; font-size: 16px; margin-left: 4px; color: #4E6A86; }
+.lv-pt-hours { text-align: right; padding-left: 14px; border-left: 2px dashed rgba(46,95,184,.2); }
+.lv-pt-hours b { font: 800 16px/1.2 var(--round); color: #1D4290; white-space: nowrap; }
+.lv-pt-main { min-width: 0; padding-left: 16px; border-left: 2px dashed rgba(46,95,184,.2); }
+.lv-pt-head { font-size: 22px; line-height: 1.2; } .lv-pt-head b { font: 900 21px/1.2 var(--round); color: #14324F; }
+.lv-pt-bar { height: 14px; margin: 8px 0 6px; border-radius: 99px; background: #E4EEFB; overflow: hidden; }
+.lv-pt-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #3E9E54, #8EE59B); transition: width 1s linear; }
+.lv-pt-sub { font: 800 16px var(--round); color: #2F6B45; font-variant-numeric: tabular-nums; }
+.lv-ph-time.soon { border-color: #E58E3A; background: #FFF6E8; }
+.lv-ph-time.soon .lv-pt-bar i { background: linear-gradient(90deg, #E58E3A, #F6C177); }
+.lv-ph-time.soon .lv-pt-sub { color: #9A5410; }
+.lv-ph-time.off { border-color: #7C8FB5; background: #F1F4FB; }
+.lv-ph-time.off .lv-pt-bar i { background: linear-gradient(90deg, #7C8FB5, #B7C6E6); }
+.lv-ph-time.off .lv-pt-sub { color: #3F5577; }
+.lv-dial-when { margin-top: 4px; padding: 10px 16px; border-radius: 14px; font: 800 17px var(--round); }
+.lv-dial-when.on { background: #DDF6E1; color: #2F6B45; }
+.lv-dial-when.off { background: #E4EAF6; color: #3F5577; }
+@media (max-width: 640px) {
+  .lv-ph-time { grid-template-columns: 1fr auto; gap: 10px 12px; margin: 12px 12px 0; padding: 12px 14px; }
+  .lv-phone.closed .lv-ph-time { margin-bottom: 12px; }
+  .lv-pt-main { grid-column: 1 / -1; grid-row: 2; padding-left: 0; border-left: 0; }
+  .lv-pt-clock b { font-size: 32px; }
+  .lv-pt-head b { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .lv-pt-bar i { transition: none; } }
