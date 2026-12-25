@@ -679,40 +679,79 @@
     });
   });
 
-  /* ---------- Tin Can Phone Contacts (friends & family numbers for Levi) ---------- */
-  let phoneGroup = "all";
+  /* ---------- Tin Can Phone Contacts (friends & family numbers for Levi) ----------
+     Styled like his real Tin Can phone (mint green + blue). Collapsible (remembered per device),
+     the list scrolls inside the card, and search + Family/Friends filter work instantly without
+     redrawing the page (so the keyboard never closes while he types). */
+  const phone = { group: "all", q: "" };
   const PHONE_EMO = ["👩", "👨", "👵", "👴", "👧", "👦", "🧒", "👶", "🐶", "☎️", "💛", "🌟"];
   const phoneContacts = () => Store.all("contact", (x) => !x.who || x.who === KID)
     .sort((a, b) => (a.group === b.group ? (a.name || "").localeCompare(b.name || "") : a.group === "friend" ? 1 : -1));
+  const phoneOpen = () => Store.local("levPhoneOpen") !== false;
+  const phoneKey = (c) => [c.name, c.note, c.phone, String(c.phone || "").replace(/\D/g, ""), c.group === "friend" ? "friend" : "family"].join(" ").toLowerCase();
+  /* Show/hide tiles in place: no re-render, so the search box keeps focus */
+  const applyPhoneFilter = (root = document) => {
+    const card = root.querySelector(".lv-phone"); if (!card) return;
+    const q = phone.q.trim().toLowerCase(), digits = q.replace(/\D/g, "");
+    let n = 0;
+    card.querySelectorAll(".lv-contact").forEach((el) => {
+      const k = el.dataset.k || "", g = el.dataset.g;
+      const hit = (phone.group === "all" || g === phone.group) && (!q || k.includes(q) || (digits.length >= 2 && k.includes(digits)));
+      el.hidden = !hit; if (hit) n++;
+    });
+    card.querySelectorAll("[data-act='levPhoneFilter']").forEach((b) => { const on = b.dataset.g === phone.group; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    const none = card.querySelector(".lv-ph-none"); if (none) none.hidden = n > 0;
+    const clr = card.querySelector(".lv-ph-clear"); if (clr) clr.hidden = !phone.q;
+    const cnt = card.querySelector(".lv-ph-shown"); const txt = q || phone.group !== "all" ? `${n} found` : ""; if (cnt && cnt.textContent !== txt) cnt.textContent = txt;
+  };
   const phoneCard = () => {
-    const all = phoneContacts();
-    const shown = phoneGroup === "all" ? all : all.filter((c) => (c.group || "family") === phoneGroup);
+    const all = phoneContacts(), open = phoneOpen();
+    const peek = all.slice(0, 5).map((c) => `<span>${c.emoji || "☎️"}</span>`).join("");
+    const head = `<button type="button" class="lv-ph-head" data-act="levPhoneToggle" aria-expanded="${open}" aria-controls="lvPhBody">
+        <span class="lv-ph-can" aria-hidden="true">☎️</span>
+        <span class="lv-ph-title"><b>My Tin Can Phone</b><small>${all.length ? `${all.length} ${all.length === 1 ? "number" : "numbers"}${open ? "" : " · Tap to open"}` : "Add your first number!"}</small></span>
+        ${!open && peek ? `<span class="lv-ph-peek" aria-hidden="true">${peek}</span>` : ""}
+        <span class="lv-ph-chev ${open ? "open" : ""}" aria-hidden="true">⌄</span>
+      </button>`;
+    if (!open) return `<section class="lv-card lv-phone closed"><div class="grow">${head}</div></section>`;
     return `<section class="lv-card lv-phone"><div class="grow">
-      <div class="lv-lt" style="flex-wrap:wrap;gap:8px">
-        <div class="lv-lbl">☎️ My Tin Can Phone</div>
-        <span class="lv-count">${all.length}</span>
-        ${all.length ? `<div class="lv-snav">
-          <button type="button" class="lv-sbtn ${phoneGroup === "all" ? "on" : ""}" data-act="levPhoneFilter" data-g="all">All</button>
-          <button type="button" class="lv-sbtn ${phoneGroup === "family" ? "on" : ""}" data-act="levPhoneFilter" data-g="family">💛 Family</button>
-          <button type="button" class="lv-sbtn ${phoneGroup === "friend" ? "on" : ""}" data-act="levPhoneFilter" data-g="friend">🤝 Friends</button>
-        </div>` : ""}
-        <button type="button" class="lv-btn" style="margin-left:auto;min-height:44px;font-size:15px;padding:0 14px" data-act="levPhoneAdd">+ Add number</button>
+      ${head}
+      <div id="lvPhBody">
+        <div class="lv-ph-tools">
+          ${all.length ? `<label class="lv-ph-search"><span aria-hidden="true">🔍</span>
+            <input type="search" id="lvPhQ" value="${U.esc(phone.q)}" placeholder="Who do you want to call?" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search names or numbers">
+            <button type="button" class="lv-ph-clear" data-act="levPhoneClear" aria-label="Clear search" ${phone.q ? "" : "hidden"}>✕</button></label>
+          <div class="lv-ph-pills" role="group" aria-label="Show">
+            <button type="button" class="lv-ph-pill" data-act="levPhoneFilter" data-g="all">All</button>
+            <button type="button" class="lv-ph-pill" data-act="levPhoneFilter" data-g="family">💛 Family</button>
+            <button type="button" class="lv-ph-pill" data-act="levPhoneFilter" data-g="friend">🤝 Friends</button>
+          </div>` : ""}
+          <button type="button" class="lv-ph-add" data-act="levPhoneAdd">＋ Add number</button>
+        </div>
+        ${all.length ? `<div class="lv-ph-shown" aria-live="polite"></div>
+        <div class="lv-phone-grid">${all.map((c) => {
+          const grp = c.group === "friend" ? "friend" : "family";
+          return `<button type="button" class="lv-contact" data-act="levPhoneOpen" data-id="${c.id}" data-g="${grp}" data-k="${U.esc(phoneKey(c))}">
+            <span class="lv-c-emo">${c.emoji || "☎️"}</span>
+            <span class="lv-c-info">
+              <span class="lv-c-name">${U.esc(c.name)}</span>
+              <span class="lv-c-sub"><span class="lv-c-tag is-${grp}">${grp === "friend" ? "Friend" : "Family"}</span>${c.note ? `<span class="lv-c-note">${U.esc(c.note)}</span>` : ""}</span>
+              <span class="lv-c-num num">${U.esc(c.phone)}</span>
+            </span>
+          </button>`;
+        }).join("")}
+          <div class="lv-ph-none" hidden><span>🙈</span><b>Nobody found!</b><small>Try fewer letters, or tap ✕ to see everyone.</small></div>
+        </div>`
+        : `<div class="lv-s" style="margin-top:12px">Tap <b>＋ Add number</b> to save Mom, Dad, and your favorite people. ☎️</div>`}
       </div>
-      ${shown.length ? `<div class="lv-phone-grid">${shown.map((c) => {
-        const grp = c.group === "friend" ? "friend" : "family";
-        return `<button type="button" class="lv-contact" data-act="levPhoneOpen" data-id="${c.id}">
-          <span class="lv-c-emo">${c.emoji || "☎️"}</span>
-          <div class="lv-c-info">
-            <div class="lv-c-top"><b class="lv-c-name">${U.esc(c.name)}</b><span class="lv-c-tag is-${grp}">${grp === "friend" ? "Friend" : "Family"}</span></div>
-            ${c.note ? `<div class="lv-c-note">${U.esc(c.note)}</div>` : ""}
-            <div class="lv-c-num num">${U.esc(c.phone)}</div>
-          </div>
-        </button>`;
-      }).join("")}</div>`
-        : all.length ? `<div class="lv-s" style="margin-top:8px">No ${phoneGroup === "friend" ? "friends" : "family"} numbers here yet — tap <b>+ Add number</b>!</div>`
-        : `<div class="lv-s" style="margin-top:8px">Dial friends &amp; family on your Tin Can Phone! Tap <b>+ Add number</b> to save Mom, Dad, and your favorite people. ☎️</div>`}
     </div></section>`;
   };
+  H.act("levPhoneToggle", () => { Store.local("levPhoneOpen", !phoneOpen()); H.render(); });
+  H.act("levPhoneFilter", (el) => { phone.group = el.dataset.g; applyPhoneFilter(); });
+  H.act("levPhoneClear", () => { phone.q = ""; const i = document.getElementById("lvPhQ"); if (i) { i.value = ""; i.focus(); } applyPhoneFilter(); });
+  document.addEventListener("input", (e) => { if (e.target.id !== "lvPhQ") return; phone.q = e.target.value; applyPhoneFilter(); });
+  /* After any redraw of Levi's tab, re-apply the current search/filter to the fresh tiles */
+  new MutationObserver(() => { const c = document.querySelector(".lv-phone"); if (c && !c.dataset.f) { c.dataset.f = "1"; applyPhoneFilter(); } }).observe(document.body, { childList: true, subtree: true });
   const openPhoneForm = (existing) => {
     let grp = (existing && existing.group) || "family";
     const s = ui.sheet({
@@ -750,7 +789,6 @@
       },
     });
   };
-  H.act("levPhoneFilter", (el) => { phoneGroup = el.dataset.g; H.render(); });
   H.act("levPhoneAdd", () => openPhoneForm(null));
   H.act("levPhoneOpen", (el) => {
     const c = Store.get(el.dataset.id); if (!c) return;

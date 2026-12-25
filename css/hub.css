@@ -2035,26 +2035,64 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 .lo-go { flex: none; min-width: 64px; min-height: 44px; padding: 0 14px; border-radius: 12px; display: grid; place-items: center; background: var(--forest); color: var(--on-forest); font: 600 15px var(--sans); }
 .lo-go svg { width: 20px; height: 20px; }
 
-/* ---------- v180: Levi's Tin Can Phone contact card ---------- */
-.lv-phone { background: linear-gradient(155deg, #DFF4F1, #FFF5DB); align-items: flex-start; }
-.lv-phone .lv-sbtn { min-height: 44px; padding: 0 12px; }
-.lv-phone-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
-.lv-contact { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 76px; padding: 12px 14px; border-radius: 18px; border: 1.5px solid rgba(36, 98, 92, .16); background: rgba(255, 255, 255, .88); color: #1F3B38; text-align: left; cursor: pointer; font-family: var(--round); box-shadow: 0 3px 0 rgba(36, 98, 92, .10); transition: transform .12s ease; }
-.lv-contact:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(36, 98, 92, .10); }
-.lv-c-emo { font-size: 34px; line-height: 1; flex: none; }
-.lv-c-info { flex: 1; min-width: 0; }
-.lv-c-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.lv-c-name { font: 800 18px/1.15 var(--round); color: #1F3B38; }
-.lv-c-tag { display: inline-block; flex: none; font: 800 11px/1 var(--round); padding: 3px 8px; border-radius: 99px; text-transform: uppercase; letter-spacing: .04em; }
+/* ---------- v182: Levi's Tin Can Phone (mint green + blue like the real phone), collapsible, searchable, scrolls inside ---------- */
+.lv-phone { --tc-mint: #8EE59B; --tc-mint-2: #C9F4CE; --tc-blue: #2E5FB8; --tc-blue-d: #1D4290; --tc-ink: #14324F;
+  display: block; padding: 0; overflow: hidden; background: linear-gradient(160deg, var(--tc-mint-2), #EAFBEA 55%, #E4EEFB); border: 3px solid var(--tc-blue); box-shadow: 0 6px 0 var(--tc-blue-d), var(--shadow-1); min-height: 0; }
+.lv-phone > .grow { display: block; }
+.lv-ph-head { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 76px; padding: 14px 20px; border: 0; background: repeating-linear-gradient(90deg, var(--tc-mint) 0 18px, #7FD98D 18px 22px); color: var(--tc-ink); text-align: left; cursor: pointer; font-family: var(--round); }
+.lv-phone.closed .lv-ph-head { min-height: 84px; }
+.lv-ph-can { flex: none; width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; font-size: 30px; background: var(--tc-blue); box-shadow: 0 3px 0 var(--tc-blue-d); }
+.lv-ph-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lv-ph-title b { font: 900 24px/1.1 var(--round); color: var(--tc-ink); }
+.lv-ph-title small { font: 800 14px var(--round); color: var(--tc-blue-d); }
+.lv-ph-peek { display: flex; margin-left: auto; font-size: 26px; }
+.lv-ph-peek span { width: 40px; height: 40px; margin-left: -8px; border-radius: 99px; display: grid; place-items: center; background: #fff; border: 2px solid var(--tc-mint); }
+.lv-ph-chev { flex: none; margin-left: auto; width: 48px; height: 48px; border-radius: 99px; display: grid; place-items: center; background: #fff; color: var(--tc-blue); font: 900 26px/1 var(--round); padding-bottom: 8px; box-sizing: border-box; transform: rotate(0deg); transition: transform .25s var(--spring, ease); }
+.lv-ph-peek + .lv-ph-chev { margin-left: 10px; }
+.lv-ph-chev.open { transform: rotate(180deg); }
+#lvPhBody { padding: 16px 20px 20px; }
+.lv-ph-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lv-ph-search { flex: 1 1 280px; display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 8px 0 16px; border-radius: 18px; background: #fff; border: 2.5px solid var(--tc-blue); box-shadow: 0 3px 0 rgba(29,66,144,.18); font-size: 22px; }
+.lv-ph-search input { flex: 1; min-width: 0; height: 52px; border: 0; outline: 0; background: transparent; color: var(--tc-ink); font: 800 20px var(--round); -webkit-appearance: none; appearance: none; }
+.lv-ph-search input::placeholder { color: #6B84A6; font-weight: 700; }
+.lv-ph-search input::-webkit-search-cancel-button { display: none; }
+.lv-ph-search:focus-within { box-shadow: 0 0 0 4px rgba(46,95,184,.25); }
+.lv-ph-clear { flex: none; width: 44px; height: 44px; border-radius: 99px; border: 0; background: #E4EEFB; color: var(--tc-blue-d); font: 900 18px var(--round); cursor: pointer; }
+.lv-ph-pills { display: flex; gap: 8px; }
+.lv-ph-pill { min-height: 52px; padding: 0 16px; border-radius: 99px; border: 2.5px solid var(--tc-blue); background: #fff; color: var(--tc-blue-d); font: 800 16px var(--round); cursor: pointer; }
+.lv-ph-pill.on { background: var(--tc-blue); color: #fff; }
+.lv-ph-add { min-height: 52px; padding: 0 18px; border-radius: 16px; border: 0; background: var(--tc-blue); color: #fff; font: 800 17px var(--round); cursor: pointer; box-shadow: 0 4px 0 var(--tc-blue-d); margin-left: auto; }
+.lv-ph-add:active, .lv-ph-pill:active { transform: translateY(2px); }
+.lv-ph-shown { min-height: 0; margin: 10px 2px 0; font: 800 14px var(--round); color: var(--tc-blue-d); } .lv-ph-shown:empty { display: none; }
+/* The list scrolls inside the card (about 3 rows tall) so Levi's tab stays short */
+.lv-phone-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; max-height: 440px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 4px 6px 10px 2px; scroll-padding: 8px;
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 24px), transparent); mask-image: linear-gradient(#000 calc(100% - 24px), transparent); }
+.lv-phone-grid::-webkit-scrollbar { width: 8px; } .lv-phone-grid::-webkit-scrollbar-thumb { background: rgba(46,95,184,.35); border-radius: 99px; }
+.lv-contact { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 96px; padding: 12px 14px; border-radius: 20px; border: 2px solid rgba(46,95,184,.18); background: #fff; color: var(--tc-ink, #14324F); text-align: left; cursor: pointer; font-family: var(--round); box-shadow: 0 4px 0 rgba(46,95,184,.14); }
+.lv-contact[hidden] { display: none; }
+.lv-contact:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(46,95,184,.14); }
+.lv-c-emo { flex: none; width: 56px; height: 56px; border-radius: 18px; display: grid; place-items: center; font-size: 32px; line-height: 1; background: linear-gradient(160deg, #C9F4CE, #E4EEFB); }
+.lv-c-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.lv-c-name { font: 800 19px/1.15 var(--round); color: #14324F; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lv-c-sub { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.lv-c-tag { display: inline-block; flex: none; font: 800 11px/1 var(--round); padding: 4px 8px; border-radius: 99px; text-transform: uppercase; letter-spacing: .04em; }
 .lv-c-tag.is-family { background: #FFE6B3; color: #8A5208; }
-.lv-c-tag.is-friend { background: #D7EEF8; color: #1F5B78; }
-.lv-c-note { font: 700 13px/1.2 var(--round); color: #52736F; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lv-c-num { font: 900 19px/1.2 var(--round); color: #1B5E54; margin-top: 4px; letter-spacing: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.lv-dial-box { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 22px 16px; border-radius: 22px; background: linear-gradient(155deg, #DFF4F1, #FFF5DB); color: #1F3B38; }
+.lv-c-tag.is-friend { background: #D7E4FA; color: #1D4290; }
+.lv-c-note { font: 700 13px/1.2 var(--round); color: #4E6A86; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.lv-c-num { font: 900 20px/1.2 var(--round); color: #1D4290; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lv-ph-none { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 26px 12px; text-align: center; color: #14324F; font-family: var(--round); }
+.lv-ph-none[hidden] { display: none; }
+.lv-ph-none span { font-size: 48px; } .lv-ph-none b { font: 900 22px var(--round); } .lv-ph-none small { font: 700 15px var(--round); color: #4E6A86; }
+.lv-dial-box { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 22px 16px; border-radius: 22px; background: linear-gradient(160deg, #C9F4CE, #E4EEFB); border: 3px solid #2E5FB8; color: #14324F; }
 .lv-dial-emo { font-size: 64px; line-height: 1; }
-.lv-dial-num { font: 900 38px/1.15 var(--round); color: #1B5E54; letter-spacing: .02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.lv-dial-box .lv-s { color: #52736F; }
+.lv-dial-num { font: 900 38px/1.15 var(--round); color: #1D4290; letter-spacing: .02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lv-dial-box .lv-s { color: #4E6A86; }
 @media (max-width: 640px) {
-  .lv-phone-grid { grid-template-columns: 1fr; }
+  .lv-ph-head { padding: 12px 14px; gap: 10px; } .lv-ph-title b { font-size: 20px; } .lv-ph-peek { display: none; }
+  #lvPhBody { padding: 12px 12px 14px; }
+  .lv-ph-pills { width: 100%; } .lv-ph-pill { flex: 1; padding: 0 8px; font-size: 15px; }
+  .lv-ph-add { width: 100%; margin-left: 0; }
+  .lv-phone-grid { grid-template-columns: 1fr; max-height: 60vh; }
   .lv-dial-num { font-size: 30px; }
 }
+@media (prefers-reduced-motion: reduce) { .lv-ph-chev { transition: none; } }
