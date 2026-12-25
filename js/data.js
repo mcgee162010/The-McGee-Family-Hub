@@ -209,7 +209,10 @@
         filled = fillGaps(seen);
         Store.meta.syncedOnce = Date.now(); Store.save(); Store.emit();
       } else {
-        await Sync.pull(false);
+        /* One full catch-up per release picks up anything an earlier pull skipped (e.g. Levi's phone numbers). */
+        const full = Store.meta.fullPullV !== H.version;
+        await Sync.pull(full);
+        if (full) { Store.meta.fullPullV = H.version; Store.save(); }
       }
       await Sync.push();
       Sync.subscribe();
@@ -223,8 +226,13 @@
   const dropLocalSamples = () => { [...Store.dirty].forEach((id) => { const r = Store.recs[id]; if (r && r.demo && !r.deleted) { delete Store.recs[id]; Store.dirty.delete(id); } }); Store.save(); };
   Sync.join = async (code) => { const { data, error } = await Sync.client.rpc("hub_join_family", { code }); if (error) throw error; Sync.family = data; Store.meta.seeded = Date.now(); dropLocalSamples(); await Sync.start(); return data; };
   Sync.invite = async () => { const { data, error } = await Sync.client.rpc("hub_invite_code"); if (error) throw error; return data; };
+  /* Records carry the time they were made on their device, not when they reached the server. A device that
+     uploads late (asleep, offline) can land records older than this device's last pull, which a plain
+     "newer than pulledAt" pull would skip forever. So incremental pulls look back an hour (merge is
+     last-write-wins, so re-reading is harmless), and Sync now / a new release do one full catch-up. */
+  const PULL_OVERLAP = 60 * 60e3;
   Sync.pull = async (full) => {
-    const since = full ? 0 : Store.meta.pulledAt || 0;
+    const since = full ? 0 : Math.max(0, (Store.meta.pulledAt || 0) - PULL_OVERLAP);
     let from = 0, changed = 0;
     const seen = new Set();
     for (;;) {

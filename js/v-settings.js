@@ -217,7 +217,7 @@
   H.act("createFamily", async () => { try { await H.Sync.createFamily(Store.settings().familyName || "Our family"); ui.celebrate("Your family hub is live!", "☁️", "Invite Brittney from Settings."); } catch (e) { ui.toast(e.message); } });
   H.act("joinFamily", async () => { const code = (ui.$("#joinCode") || {}).value; if (!code) return; try { await H.Sync.join(code.trim()); ui.celebrate("Joined the family!", "🏡"); } catch (e) { ui.toast(e.message); } });
   H.act("inviteCode", async () => { try { const code = await H.Sync.invite(); ui.sheet({ title: "Invite code", body: `<p class="muted">On the other device, open the hub, go to Settings, sign in with email, then enter:</p><div style="font:700 44px var(--round);text-align:center;letter-spacing:.12em;margin:18px 0">${U.esc(code)}</div><p class="tiny faint" style="text-align:center">Works once and expires in 7 days.</p>` }); } catch (e) { ui.toast(e.message); } });
-  H.act("syncNow", async () => { try { await H.Sync.start(); ui.toast("Up to date"); } catch (e) { ui.toast(e.message); } });
+  H.act("syncNow", async () => { try { Store.meta.fullPullV = null; await H.Sync.start(); ui.toast(H.Sync.status === "live" ? "Up to date · everything re-checked" : (H.Sync.detail || "Couldn't reach the family database")); } catch (e) { ui.toast(e.message); } });
   H.act("signOut", () => H.Sync.signOut());
 
   /* Backup */
