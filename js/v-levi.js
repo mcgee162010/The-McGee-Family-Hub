@@ -703,7 +703,7 @@
         return `<button type="button" class="lv-contact" data-act="levPhoneOpen" data-id="${c.id}">
           <span class="lv-c-emo">${c.emoji || "☎️"}</span>
           <div class="lv-c-info">
-            <div class="lv-c-top"><b class="lv-c-name">${U.esc(c.name)}</b><span class="lv-c-tag ${grp}">${grp === "friend" ? "Friend" : "Family"}</span></div>
+            <div class="lv-c-top"><b class="lv-c-name">${U.esc(c.name)}</b><span class="lv-c-tag is-${grp}">${grp === "friend" ? "Friend" : "Family"}</span></div>
             ${c.note ? `<div class="lv-c-note">${U.esc(c.note)}</div>` : ""}
             <div class="lv-c-num num">${U.esc(c.phone)}</div>
           </div>

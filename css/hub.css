@@ -2038,21 +2038,21 @@ input.switch:checked { background: var(--good); } input.switch:checked::after { 
 /* ---------- v180: Levi's Tin Can Phone contact card ---------- */
 .lv-phone { background: linear-gradient(155deg, #DFF4F1, #FFF5DB); align-items: flex-start; }
 .lv-phone .lv-sbtn { min-height: 44px; padding: 0 12px; }
-.lv-phone-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin-top: 12px; }
+.lv-phone-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
 .lv-contact { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 76px; padding: 12px 14px; border-radius: 18px; border: 1.5px solid rgba(36, 98, 92, .16); background: rgba(255, 255, 255, .88); color: #1F3B38; text-align: left; cursor: pointer; font-family: var(--round); box-shadow: 0 3px 0 rgba(36, 98, 92, .10); transition: transform .12s ease; }
 .lv-contact:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(36, 98, 92, .10); }
-.lv-c-emo { font-size: 36px; line-height: 1; flex: none; }
+.lv-c-emo { font-size: 34px; line-height: 1; flex: none; }
 .lv-c-info { flex: 1; min-width: 0; }
 .lv-c-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .lv-c-name { font: 800 18px/1.15 var(--round); color: #1F3B38; }
-.lv-c-tag { font: 800 11px/1 var(--round); padding: 3px 8px; border-radius: 99px; text-transform: uppercase; letter-spacing: .04em; }
-.lv-c-tag.family { background: #FFE6B3; color: #8A5208; }
-.lv-c-tag.friend { background: #D7EEF8; color: #1F5B78; }
+.lv-c-tag { display: inline-block; flex: none; font: 800 11px/1 var(--round); padding: 3px 8px; border-radius: 99px; text-transform: uppercase; letter-spacing: .04em; }
+.lv-c-tag.is-family { background: #FFE6B3; color: #8A5208; }
+.lv-c-tag.is-friend { background: #D7EEF8; color: #1F5B78; }
 .lv-c-note { font: 700 13px/1.2 var(--round); color: #52736F; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lv-c-num { font: 900 20px/1.2 var(--round); color: #1B5E54; margin-top: 4px; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.lv-c-num { font: 900 19px/1.2 var(--round); color: #1B5E54; margin-top: 4px; letter-spacing: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .lv-dial-box { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 22px 16px; border-radius: 22px; background: linear-gradient(155deg, #DFF4F1, #FFF5DB); color: #1F3B38; }
 .lv-dial-emo { font-size: 64px; line-height: 1; }
-.lv-dial-num { font: 900 38px/1.15 var(--round); color: #1B5E54; letter-spacing: .04em; font-variant-numeric: tabular-nums; word-break: break-word; }
+.lv-dial-num { font: 900 38px/1.15 var(--round); color: #1B5E54; letter-spacing: .02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lv-dial-box .lv-s { color: #52736F; }
 @media (max-width: 640px) {
   .lv-phone-grid { grid-template-columns: 1fr; }
